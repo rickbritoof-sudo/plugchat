@@ -40,6 +40,8 @@ Um módulo só conta como substituído quando:
 | 12 | E-mail | `email.ts` | 370 linhas | Campanhas e descadastro | Pendente |
 | 13 | Interface | `src/app`, `src/components` | ~30.000 linhas | Já tem identidade Plugchat; menor risco jurídico por arquivo, maior custo | Pendente |
 
+Tamanho real do que ainda é derivado, por área, em [`AUDITORIA.md`](AUDITORIA.md#7-o-que-precisa-ser-reconstruído): 12.266 linhas (24,3% de `src/`). Desse total, 4.835 estão em `src/app`, 1.657 em `src/server` (fora do motor), 1.481 nos textos de i18n, 1.217 no motor, 1.199 no shadcn/ui (MIT de terceiros) e 1.877 em componentes e utilitários.
+
 ## 4. Estratégia de testes de paridade
 
 - **Puros (1, 2, 3):** testes de entrada/saída, propriedades e limites. Rodam em milissegundos.
@@ -75,5 +77,6 @@ Feito:
 Não feito, e por quê:
 
 - Os 12 módulos restantes: cada um exige contrato + testes + implementação; fazer isso de uma vez seria reescrita em massa sem verificação.
-- Remoção dos logos antigos em `docs/brand/fchat-*`: não são referenciados por nenhuma página ou guia e serão apagados quando a remoção for autorizada; as capturas em `docs/img/` já foram renomeadas para `plugchat-*`.
+- Mapa medido do código derivado: 12.266 linhas (24,3%), por área, em `AUDITORIA.md` §7.
+- Logos antigos em `docs/brand/fchat-*`: removidos (8 arquivos, nenhum referenciado); as capturas em `docs/img/` já foram renomeadas para `plugchat-*`.
 - Revisão jurídica dos termos: o texto atual descreve a situação real (uso interno + trechos sob Commons Clause); a redação final é decisão da Akane.

@@ -21,7 +21,7 @@ Registro por módulo. "Derivado" significa que o arquivo veio do FChat, mesmo qu
 | `src/app/**`, `src/components/**` (resto) | Derivado | — | Interface já com identidade Plugchat; licença ainda derivada |
 | `db/migrations/**` | Derivado | — | Schema é funcionalmente necessário; registrar como derivado |
 | `docs/img/plugchat-*.webp` | Captura do produto | 2026-12-05 | Telas da interface com identidade Plugchat; nomes migrados |
-| `docs/brand/fchat-*` | Derivado | — | Logos da origem; remover só depois de atualizar guias |
+| `docs/brand/fchat-*` | Removido | 2026-12-05 | 8 logos da origem apagados; nenhum era referenciado |
 | `.github/workflows/atualizar-plugchat.yml` | Original | 2026-12-05 | Substitui o workflow da origem |
 
 ## Como atualizar
