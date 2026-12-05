@@ -35,7 +35,7 @@ export const secrets = {
   tokenEncKey: async () => process.env.TOKEN_ENC_KEY || generated("secret_token_key", () => randomBytes(32).toString("base64")),
   /** What goes in the webhook Verify token field in Meta. */
   webhookVerify: async () =>
-    process.env.WEBHOOK_VERIFY_TOKEN?.trim() || generated("secret_webhook_verify", () => `fchat-${randomBytes(12).toString("hex")}`),
+    process.env.WEBHOOK_VERIFY_TOKEN?.trim() || generated("secret_webhook_verify", () => `plugchat-${randomBytes(12).toString("hex")}`),
 }
 
 /**

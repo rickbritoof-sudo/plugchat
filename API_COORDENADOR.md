@@ -657,7 +657,7 @@ GET desta API) e `plugchat_api_write` (POST, PATCH ou DELETE desta API).
 Exemplo no Claude Code (troque `<SUA_CHAVE>` pela chave gerada em Atendente IA › Coordenador):
 
 ```
-claude mcp add --transport http plugchat https://fchat-gilt.vercel.app/api/mcp --header "Authorization: Bearer <SUA_CHAVE>"
+claude mcp add --transport http plugchat https://SEU-DOMINIO/api/mcp --header "Authorization: Bearer <SUA_CHAVE>"
 ```
 
 Clientes que só aceitam conector com login OAuth (como os conectores personalizados do claude.ai

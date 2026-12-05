@@ -35,7 +35,7 @@ function NavSkeleton() {
   )
 }
 
-/** Strip at the top when a new FChat version is published. */
+/** Strip at the top when a new Plugchat version is published. */
 async function UpdateNotice() {
   await requireUser()
   const [u, { t }] = await Promise.all([updateInfo(), getT()])

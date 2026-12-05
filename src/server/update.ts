@@ -1,16 +1,18 @@
-// Versions and automatic updates. Each installation compares its version with the
-// official repository's. If it has the update workflow, GitHub updates it every
-// 4 hours and Vercel deploys the change.
+// Versões e atualizações automáticas. Cada instalação compara a própria versão com a
+// do repositório configurado. Se tiver o workflow, o GitHub atualiza a cada 4 horas e
+// a Vercel publica a mudança.
 
 import { cacheLife } from "next/cache"
 import pkg from "../../package.json"
 import { isNewer } from "@/lib/version"
+import { UPSTREAM_REPO } from "@/lib/repo"
 import { WORKFLOW_PATH, WORKFLOW_YAML } from "@/lib/update-workflow"
 
-export const APP_VERSION: string = pkg.version
-export const UPSTREAM_REPO = "paidbyfacu/fchat"
+export { UPSTREAM_REPO }
 
-/** Version published in the official repository, or null if GitHub does not respond. Checked at most once an hour. */
+export const APP_VERSION: string = pkg.version
+
+/** Versão publicada no repositório configurado, ou null se o GitHub não responder. Consultado no máximo uma vez por hora. */
 export async function latestVersion(): Promise<string | null> {
   "use cache"
   cacheLife("hours")
@@ -47,21 +49,21 @@ export async function updateInfo(): Promise<UpdateInfo> {
     current: APP_VERSION,
     latest,
     outdated: isNewer(latest, APP_VERSION),
-    autoUpdate: process.env.FCHAT_AUTOUPDATE === "1",
+    autoUpdate: process.env.PLUGCHAT_AUTOUPDATE === "1",
     repo,
-    // the account that publishes FChat: its repositories are the source of versions and are not updated from outside
-    isUpstream: !!repo && repo.owner.toLowerCase() === UPSTREAM_REPO.split("/")[0],
+    // o repositório que publica as versões não é atualizado por fora
+    isUpstream: !!repo && repo.owner.toLowerCase() === UPSTREAM_REPO.split("/")[0].toLowerCase(),
     onVercel: !!process.env.VERCEL,
   }
 }
 
-/** GitHub link that opens the workflow file already written: only "Commit changes" is left. */
+/** Link do GitHub que abre o arquivo do workflow já escrito: falta só "Commit changes". */
 export function createWorkflowUrl(repo: NonNullable<UpdateInfo["repo"]>): string {
   const q = new URLSearchParams({ filename: WORKFLOW_PATH, value: WORKFLOW_YAML })
   return `https://github.com/${repo.owner}/${repo.slug}/new/${encodeURIComponent(repo.branch)}?${q}`
 }
 
-/** The workflow page on GitHub, with the "Run workflow" button to update right away. */
+/** Página do workflow no GitHub, com o botão "Run workflow" para atualizar na hora. */
 export function runWorkflowUrl(repo: NonNullable<UpdateInfo["repo"]>): string {
-  return `https://github.com/${repo.owner}/${repo.slug}/actions/workflows/actualizar-fchat.yml`
+  return `https://github.com/${repo.owner}/${repo.slug}/actions/workflows/atualizar-plugchat.yml`
 }

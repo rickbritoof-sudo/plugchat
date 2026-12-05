@@ -15,7 +15,7 @@ describe("migrations", () => {
   it("two simultaneous starts apply each migration only once", async () => {
     // like the first visit to a new Vercel installation: several functions migrate together
     const db = await openDb({ pgliteDir: "memory://", url: "" })
-    dir = mkdtempSync(path.join(tmpdir(), "fchat-migr-"))
+    dir = mkdtempSync(path.join(tmpdir(), "plugchat-migr-"))
     writeFileSync(path.join(dir, "9001_tabla.sql"), "create table prueba_a (id int primary key);")
     writeFileSync(path.join(dir, "9002_columna.sql"), "alter table prueba_a add column nombre text;")
 

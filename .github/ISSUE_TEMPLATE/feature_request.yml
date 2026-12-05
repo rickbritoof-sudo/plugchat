@@ -1,11 +1,11 @@
 name: Feature request
-description: Suggest an idea or improvement for FChat.
+description: Suggest an idea or improvement for Plugchat.
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping shape FChat. Ideas that solve a real problem for creators and small businesses are the most likely to land.
+        Thanks for helping shape Plugchat. Ideas that solve a real problem for the clinics are the most likely to land.
         Want to build it yourself? Say so below: pull requests are welcome, see CONTRIBUTING.md.
   - type: textarea
     id: problem

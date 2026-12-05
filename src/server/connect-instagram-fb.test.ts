@@ -57,7 +57,7 @@ describe("Instagram unified login", () => {
       userId,
       app: APP,
       code: "CODE",
-      redirectUri: "https://fchat-gilt.vercel.app/api/instagram/callback",
+      redirectUri: "https://plugchat-gilt.vercel.app/api/instagram/callback",
       apiVersion: "v23.0",
       encKey: KEY,
       fetchImpl: meta.impl,
@@ -73,7 +73,7 @@ describe("Instagram unified login", () => {
     const exchange = meta.calls[0].url
     expect(exchange.host).toBe("graph.facebook.com")
     expect(exchange.searchParams.get("code")).toBe("CODE")
-    expect(exchange.searchParams.get("redirect_uri")).toBe("https://fchat-gilt.vercel.app/api/instagram/callback")
+    expect(exchange.searchParams.get("redirect_uri")).toBe("https://plugchat-gilt.vercel.app/api/instagram/callback")
 
     const [acc] = await db.query<{ ig_user_id: string; username: string; platform: string; access_token_enc: Uint8Array; webhooks_subscribed: boolean }>(
       `select ig_user_id, username, platform, access_token_enc, webhooks_subscribed from ig_accounts`,

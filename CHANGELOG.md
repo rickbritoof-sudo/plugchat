@@ -1,6 +1,26 @@
 # Changelog
 
-All notable changes to FChat. Installations with automatic updates get each version through the **Update FChat** workflow; the version you run is in **Settings › Updates**.
+All notable changes to Plugchat. Installations with automatic updates get each version through the **Atualizar Plugchat** workflow; the version you run is in **Settings › Updates**.
+
+Entries up to 1.1.1 describe the upstream project this code started from, kept here as history. Version 2.0.0 is the first one released as Plugchat.
+
+## 2.0.0 · 2026-12-05
+
+### Changed
+
+- The project now presents itself as Plugchat everywhere: README, license notice, terms, security policy, contribution guide, i18n, package metadata and documentation no longer use the upstream name.
+- Automatic updates point to this installation's repository (`rickbritoof-sudo/fchat`) instead of the upstream project, and the workflow was renamed to `atualizar-plugchat.yml`. `PLUGCHAT_REPO` can override the repository.
+- The terms were rewritten for the internal use of the Akane clinics, with an explicit note about the license of the parts still derived from the upstream project.
+- The language cookie is now `plugchat_lang` and generated webhook tokens use the `plugchat-` prefix. Existing browsers pick their language again on the next visit.
+
+### Added
+
+- `NOTICE.md`, `docs/plugchat/AUDITORIA.md`, `docs/plugchat/PLANO-RECONSTRUCAO.md`, `docs/plugchat/PROVENIENCIA.md` and `docs/plugchat/ENGINE-SPEC.md`, documenting origin, license, audit, provenance and the reconstruction plan.
+- An independent implementation of the graph normalizer (`src/server/engine/clean.ts`) with its own behavior tests.
+
+### Fixed
+
+- Nothing functional: the interface, database schema and API behavior are unchanged.
 
 ## 1.1.1 · 2026-11-27
 

@@ -5,11 +5,11 @@
 export const LOCALES = ["en", "es", "pt"] as const
 export type Locale = (typeof LOCALES)[number]
 
-/** Used when the browser asks for a language FChat does not have. */
+/** Used when the browser asks for a language Plugchat does not have. */
 export const DEFAULT_LOCALE: Locale = "en"
 
 /** Cookie with the language chosen in Settings. Without it, the browser decides. */
-export const LOCALE_COOKIE = "fchat_lang"
+export const LOCALE_COOKIE = "plugchat_lang"
 
 export function isLocale(v: unknown): v is Locale {
   return typeof v === "string" && (LOCALES as readonly string[]).includes(v)

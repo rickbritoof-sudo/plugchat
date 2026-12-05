@@ -2,11 +2,11 @@ import type { Locale } from "@/lib/i18n/locale"
 import { TERMS } from "@/lib/terms"
 import { cn } from "@/lib/utils"
 
-// The license asks to keep the notice: this says where the code comes from.
+// A licença exige manter o aviso: aqui fica a origem do código que ainda não foi substituído.
 const ORIGIN: Record<Locale, string> = {
-  en: "Plugchat is based on FChat by paidbyfacu, distributed under the MIT license with the Commons Clause condition.",
-  es: "Plugchat se basa en FChat, de paidbyfacu, distribuido con la licencia MIT junto con la condición Commons Clause.",
-  pt: "O Plugchat é baseado no FChat, de paidbyfacu, distribuído com a licença MIT junto com a condição Commons Clause.",
+  en: "Part of this code still derives from an upstream project distributed under the MIT license with the Commons Clause condition. See NOTICE.md in the repository.",
+  es: "Parte de este código todavía deriva de un proyecto de origen distribuido con la licencia MIT junto con la condición Commons Clause. Ver NOTICE.md en el repositorio.",
+  pt: "Parte deste código ainda deriva de um projeto de origem distribuído com a licença MIT junto com a condição Commons Clause. Ver NOTICE.md no repositório.",
 }
 
 /** Full text of the terms, numbered, in the page language. */

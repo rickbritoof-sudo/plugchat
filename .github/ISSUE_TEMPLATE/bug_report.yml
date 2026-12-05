@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in FChat is not working as expected.
+description: Something in Plugchat is not working as expected.
 labels: ["bug"]
 body:
   - type: markdown
@@ -28,9 +28,9 @@ body:
   - type: input
     id: version
     attributes:
-      label: FChat version
+      label: Plugchat version
       description: Shown in Settings › Updates, or in package.json.
-      placeholder: "1.0.4"
+      placeholder: "2.0.0"
     validations:
       required: true
   - type: dropdown

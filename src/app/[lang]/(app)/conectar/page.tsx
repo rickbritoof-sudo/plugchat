@@ -224,7 +224,7 @@ type Step = {
   time: string
   done: boolean
   body: ReactNode
-  /** A step FChat cannot detect: you read it and do it, and the next one opens at the same time. */
+  /** A step Plugchat cannot detect: you read it and do it, and the next one opens at the same time. */
   manual?: boolean
 }
 
@@ -462,7 +462,7 @@ async function Guide() {
             step={s}
             current={i === currentIndex}
             t={t}
-            // manual steps open together with the first one FChat does detect
+            // manual steps open together with the first one Plugchat does detect
             open={currentIndex !== -1 && i >= currentIndex && steps.slice(currentIndex, i).every((p) => p.manual)}
           />
         ))}

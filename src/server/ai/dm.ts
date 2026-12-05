@@ -3,7 +3,7 @@
 //
 //   DM → AI on? conversation not with a person? no automation in progress? → answer
 //   answer with [HUMANO] or a rule → send the notice and leave the conversation to the team
-//   echo of a message nobody sent from FChat → someone answered from the Instagram or
+//   echo of a message nobody sent from Plugchat → someone answered from the Instagram or
 //   Facebook app: the AI pauses in that conversation too
 //
 // A conversation with the team goes back to the AI 24 h after the last time a person
@@ -252,7 +252,7 @@ export async function loadHistory(db: Db, contactId: string): Promise<HistoryIte
 type EchoEvent = { recipient?: { id?: string }; message?: { mid?: string; text?: string } }
 
 /**
- * An echo: a message the business sent. If FChat sent it, it is already stored and is
+ * An echo: a message the business sent. If Plugchat sent it, it is already stored and is
  * ignored. If not, someone answered from the Instagram or Facebook app: it is stored
  * in the inbox and the AI leaves that conversation to the team.
  */

@@ -9,7 +9,7 @@ export default async function TermsPage() {
   const { locale, t } = await getT()
   return (
     <main className="mx-auto grid max-w-2xl gap-6 px-4 py-12">
-      <Link href="/" aria-label={t.auth.backToFchat} className="w-fit">
+      <Link href="/" aria-label={t.auth.backToPlugchat} className="w-fit">
         <Logo />
       </Link>
       <h1 className="text-display">{t.auth.termsPageTitle}</h1>

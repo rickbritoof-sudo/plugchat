@@ -1,10 +1,8 @@
-# This guide moved
+# Guia da Meta
 
-The Meta setup guide is now in English at **[meta-setup.md](meta-setup.md)**, with the same screenshots.
+O guia completo, passo a passo e com capturas, está em **[meta-setup.md](meta-setup.md)** (em inglês).
 
-## Guía en español
+As mesmas telas aparecem dentro do painel: **Conectar contas** mostra cada passo, com botão de copiar em cada valor que você precisa colar na Meta.
 
-La guía completa en español, paso a paso y con capturas, está en **[paidbyfacu.com/guias/fchat](https://paidbyfacu.com/guias/fchat)**.
-
-- [Conectar Instagram con Meta](https://paidbyfacu.com/guias/fchat)
-- [Si algo no funciona](meta-setup.md#troubleshooting)
+- [Conectar Instagram com a Meta](meta-setup.md)
+- [Se algo não funcionar](meta-setup.md#troubleshooting)

@@ -60,7 +60,7 @@ export function toIngestItems(body: unknown): IngestItem[] {
     }
     for (const m of e.messaging ?? []) {
       if (m.read) continue
-      // echoes: copies of what the business sent, from FChat or from the Instagram/Facebook app
+      // echoes: copies of what the business sent, from Plugchat or from the Instagram/Facebook app
       if (m.message?.is_echo) {
         if (m.message.mid) items.push({ dedupe_key: `echo:${m.message.mid}`, ig_user_id: ig, field: "echo", payload: m })
         continue

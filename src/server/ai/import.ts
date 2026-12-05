@@ -70,7 +70,7 @@ async function fetchPage(start: URL, fetchImpl: typeof fetch, resolve: Resolver)
     await assertPublic(url, resolve)
     const res = await fetchImpl(url, {
       redirect: "manual",
-      headers: { "User-Agent": "Mozilla/5.0 (compatible; FChatBot/1.0)", Accept: "text/html,text/plain" },
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; PlugchatBot/1.0)", Accept: "text/html,text/plain" },
       signal: AbortSignal.timeout(10_000),
     })
     if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
