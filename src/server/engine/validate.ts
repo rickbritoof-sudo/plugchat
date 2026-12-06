@@ -1,30 +1,45 @@
-// Checks a graph before it can go live. The visual editor and the Coordinator API both
-// save drafts freely, and this runs when someone asks to turn the automation on.
-// Pure: no database, no React.
+// Checks a graph before it is allowed to go live. Drafts are saved without checks (the
+// editor and the Coordinator API both do that); this runs when someone turns the automation
+// on. Pure: no database and no React.
 
 import { LIMITS, isValidUrl } from "@/lib/message"
-import { ACTION_KINDS, CONDITION_KINDS, END_NODE, MAX_ACTIONS, ORIGIN_CHANNELS, type Condition, type FlowAction, type Graph } from "./graph"
+import {
+  ACTION_KINDS,
+  CONDITION_KINDS,
+  END_NODE,
+  MAX_ACTIONS,
+  ORIGIN_CHANNELS,
+  type Condition,
+  type FlowAction,
+  type Graph,
+  type GraphNode,
+} from "./graph"
 
 export type GraphIssue = {
   code: "no_start" | "empty" | "duplicate_id" | "missing_target" | "loop_without_wait" | "bad_condition" | "bad_action" | "unreachable" | "empty_text" | "bad_button"
   node?: string
-  /** unreachable is only a warning: the node is never used but does no harm */
+  /** An unreachable node does no harm, so it is only a warning. */
   level: "error" | "warning"
   detail?: string
 }
 
-const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/
+const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/
+const LEAD_FIELDS = ["name", "phone", "email"]
+const WEEK_DAYS = (days: number[] | undefined) => (days?.length ?? 0) > 0 && days!.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)
 
 export function conditionProblem(c: Condition): string | null {
   if (!c || !CONDITION_KINDS.includes(c.kind)) return "kind"
-  if (c.kind === "has_field") return ["name", "phone", "email"].includes(c.field) ? null : "field"
-  if (c.kind === "has_tag") return c.tag?.trim() ? null : "tag"
-  if (c.kind === "origin") return c.channels?.length && c.channels.every((x) => (ORIGIN_CHANNELS as readonly string[]).includes(x)) ? null : "channels"
-  if (c.kind === "office_hours") {
-    if (!c.days?.length || !c.days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)) return "days"
-    return HHMM.test(c.start) && HHMM.test(c.end) ? null : "time"
+  switch (c.kind) {
+    case "has_field":
+      return LEAD_FIELDS.includes(c.field) ? null : "field"
+    case "has_tag":
+      return c.tag?.trim() ? null : "tag"
+    case "origin":
+      return c.channels?.length && c.channels.every((channel) => (ORIGIN_CHANNELS as readonly string[]).includes(channel)) ? null : "channels"
+    case "office_hours":
+      if (!WEEK_DAYS(c.days)) return "days"
+      return CLOCK.test(c.start) && CLOCK.test(c.end) ? null : "time"
   }
-  return "kind"
 }
 
 export function actionProblem(a: FlowAction): string | null {
@@ -34,107 +49,92 @@ export function actionProblem(a: FlowAction): string | null {
   return a.stage?.trim() ? null : "stage"
 }
 
-/** Where each node can go next, ids as written (END_NODE included). */
-export function targetsOf(n: Graph["nodes"][number]): string[] {
+/** Every place a node can lead to, including END_NODE, in the order they appear. */
+export function targetsOf(n: GraphNode): string[] {
   if (n.type === "check_follow" || n.type === "condition") return [n.yes, n.no]
   if (n.type === "collect" || n.type === "actions") return [n.next]
-  const out: (string | undefined)[] = [n.next, n.on_max]
-  for (const b of n.buttons ?? []) if (b.type === "postback") out.push(b.next)
-  for (const q of n.quick_replies ?? []) out.push(q.next)
-  return out.filter((x): x is string => !!x)
+
+  const targets: (string | undefined)[] = [n.next, n.on_max]
+  for (const button of n.buttons ?? []) if (button.type === "postback") targets.push(button.next)
+  for (const reply of n.quick_replies ?? []) targets.push(reply.next)
+  return targets.filter((target): target is string => Boolean(target))
 }
 
+/** Nodes that run without waiting; a cycle made only of them would never stop. */
+const INSTANT = new Set<GraphNode["type"]>(["check_follow", "condition", "actions"])
+
 export function validateGraph(g: Graph): GraphIssue[] {
-  const issues: GraphIssue[] = []
   if (!g.nodes?.length) return [{ code: "empty", level: "error" }]
+
+  const issues: GraphIssue[] = []
   const ids = new Set<string>()
-  for (const n of g.nodes) {
-    if (ids.has(n.id)) issues.push({ code: "duplicate_id", node: n.id, level: "error" })
-    ids.add(n.id)
+  for (const node of g.nodes) {
+    if (ids.has(node.id)) issues.push({ code: "duplicate_id", node: node.id, level: "error" })
+    ids.add(node.id)
   }
   if (!ids.has(g.start)) issues.push({ code: "no_start", level: "error" })
-  for (const n of g.nodes) {
-    for (const t of targetsOf(n))
-      if (t !== END_NODE && !ids.has(t))
-        issues.push({
-          code: "missing_target",
-          node: n.id,
-          level: "error",
-          detail: t,
-        })
-    if (n.type === "condition") {
-      const p = conditionProblem(n.condition)
-      if (p)
-        issues.push({
-          code: "bad_condition",
-          node: n.id,
-          level: "error",
-          detail: p,
-        })
+
+  for (const node of g.nodes) {
+    for (const target of targetsOf(node)) {
+      if (target !== END_NODE && !ids.has(target)) issues.push({ code: "missing_target", node: node.id, level: "error", detail: target })
     }
-    if (n.type === "actions") {
-      const p = !n.items?.length || n.items.length > MAX_ACTIONS ? "count" : n.items.map(actionProblem).find(Boolean)
-      if (p) issues.push({ code: "bad_action", node: n.id, level: "error", detail: p })
+
+    if (node.type === "condition") {
+      const problem = conditionProblem(node.condition)
+      if (problem) issues.push({ code: "bad_condition", node: node.id, level: "error", detail: problem })
     }
-    if (n.type === "send_message") {
-      for (const b of n.buttons ?? []) {
-        if (!b.title.trim())
-          issues.push({
-            code: "bad_button",
-            node: n.id,
-            level: "error",
-            detail: "title",
-          })
-        else if (b.type === "url" && !isValidUrl(b.url))
-          issues.push({
-            code: "bad_button",
-            node: n.id,
-            level: "error",
-            detail: "url",
-          })
+
+    if (node.type === "actions") {
+      const problem = !node.items?.length || node.items.length > MAX_ACTIONS ? "count" : node.items.map(actionProblem).find(Boolean)
+      if (problem) issues.push({ code: "bad_action", node: node.id, level: "error", detail: problem })
+    }
+
+    if (node.type === "send_message") {
+      for (const button of node.buttons ?? []) {
+        if (!button.title.trim()) issues.push({ code: "bad_button", node: node.id, level: "error", detail: "title" })
+        else if (button.type === "url" && !isValidUrl(button.url)) issues.push({ code: "bad_button", node: node.id, level: "error", detail: "url" })
       }
-      if ((n.buttons?.length ?? 0) > LIMITS.buttons)
-        issues.push({
-          code: "bad_button",
-          node: n.id,
-          level: "error",
-          detail: "count",
-        })
+      if ((node.buttons?.length ?? 0) > LIMITS.buttons) issues.push({ code: "bad_button", node: node.id, level: "error", detail: "count" })
     }
-    if ((n.type === "send_message" || n.type === "collect") && !n.text.trim()) issues.push({ code: "empty_text", node: n.id, level: "error" })
+
+    if ((node.type === "send_message" || node.type === "collect") && !node.text.trim()) {
+      issues.push({ code: "empty_text", node: node.id, level: "error" })
+    }
   }
 
-  // a cycle made only of nodes that never wait (checks and conditions) would spin forever
-  const byId = new Map(g.nodes.map((n) => [n.id, n]))
-  const instant = (id: string) => {
-    const n = byId.get(id)
-    return n?.type === "check_follow" || n?.type === "condition" || n?.type === "actions"
+  const loop = firstLoopNode(g.nodes)
+  if (loop) issues.push({ code: "loop_without_wait", node: loop, level: "error" })
+
+  const byId = new Map(g.nodes.map((node) => [node.id, node]))
+  const reached = new Set<string>()
+  const visit = (id: string) => {
+    if (reached.has(id) || !byId.has(id)) return
+    reached.add(id)
+    for (const target of targetsOf(byId.get(id)!)) visit(target)
   }
+  visit(g.start)
+  for (const node of g.nodes) if (!reached.has(node.id)) issues.push({ code: "unreachable", node: node.id, level: "warning" })
+
+  return issues
+}
+
+function firstLoopNode(nodes: GraphNode[]): string | null {
+  const byId = new Map(nodes.map((node) => [node.id, node]))
   const state = new Map<string, 1 | 2>()
+
   const visit = (id: string): boolean => {
     if (state.get(id) === 2) return false
     if (state.get(id) === 1) return true
     state.set(id, 1)
-    const n = byId.get(id)
-    const found = !!n && instant(id) && targetsOf(n).some((t) => instant(t) && visit(t))
+
+    const node = byId.get(id)
+    const found = Boolean(node && INSTANT.has(node.type) && targetsOf(node).some((target) => INSTANT.has(byId.get(target)?.type as GraphNode["type"]) && visit(target)))
     state.set(id, 2)
     return found
   }
-  for (const n of g.nodes)
-    if (instant(n.id) && visit(n.id)) {
-      issues.push({ code: "loop_without_wait", node: n.id, level: "error" })
-      break
-    }
 
-  const seen = new Set<string>()
-  const walk = (id: string) => {
-    if (seen.has(id) || !byId.has(id)) return
-    seen.add(id)
-    targetsOf(byId.get(id)!).forEach(walk)
-  }
-  walk(g.start)
-  for (const n of g.nodes) if (!seen.has(n.id)) issues.push({ code: "unreachable", node: n.id, level: "warning" })
-  return issues
+  for (const node of nodes) if (INSTANT.has(node.type) && visit(node.id)) return node.id
+  return null
 }
 
-export const hasErrors = (issues: GraphIssue[]) => issues.some((i) => i.level === "error")
+export const hasErrors = (issues: GraphIssue[]) => issues.some((issue) => issue.level === "error")

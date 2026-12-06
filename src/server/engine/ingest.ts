@@ -1,25 +1,22 @@
-// From a Meta webhook body to webhook_events rows, each with its deduplication
-// key. Meta retries: the same key twice = one row.
+// Turns a Meta webhook body into one row per useful event. Meta retries deliveries, so each
+// row carries a key that makes the database ignore a second copy of the same event.
 
 import type { Db } from "../db"
 
 export type IngestItem = { dedupe_key: string; ig_user_id: string; field: string; payload: unknown }
 
-type Entry = {
-  id?: string
-  time?: number
-  changes?: { field?: string; value?: { id?: string } & FeedValue }[]
-  messaging?: {
-    sender?: { id?: string }
-    recipient?: { id?: string }
-    timestamp?: number
-    message?: { mid?: string; is_echo?: boolean }
-    postback?: { mid?: string; payload?: string }
-    read?: unknown
-  }[]
+type Change = { field?: string; value?: { id?: string } & FeedValue }
+type Messaging = {
+  sender?: { id?: string }
+  recipient?: { id?: string }
+  timestamp?: number
+  message?: { mid?: string; is_echo?: boolean }
+  postback?: { mid?: string; payload?: string }
+  read?: unknown
 }
+type Entry = { id?: string; time?: number; changes?: Change[]; messaging?: Messaging[] }
 
-/** A Facebook Page "feed" change: a post, comment, reaction... Only new comments are used. */
+/** A Page "feed" change. Only a newly added comment becomes an event. */
 type FeedValue = {
   item?: string
   verb?: string
@@ -30,62 +27,71 @@ type FeedValue = {
   from?: { id?: string; name?: string }
 }
 
-export function toIngestItems(body: unknown): IngestItem[] {
-  const entries = ((body as { entry?: Entry[] })?.entry ?? []) as Entry[]
-  const items: IngestItem[] = []
-  for (const e of entries) {
-    const ig = String(e.id ?? "")
-    if (!ig) continue
-    for (const c of e.changes ?? []) {
-      if (c.field === "comments" && c.value?.id) {
-        items.push({ dedupe_key: `comment:${c.value.id}`, ig_user_id: ig, field: "comments", payload: c.value })
-      }
-      // Facebook Page: a new comment arrives as feed / item comment / verb add. It is stored
-      // with the same shape as an Instagram comment so the engine treats both alike.
-      const v = c.value
-      if (c.field === "feed" && v?.item === "comment" && v.verb === "add" && v.comment_id && v.post_id) {
-        items.push({
-          dedupe_key: `comment:${v.comment_id}`,
-          ig_user_id: ig,
-          field: "comments",
-          payload: {
-            id: v.comment_id,
-            text: v.message ?? "",
-            from: { id: v.from?.id, username: v.from?.name },
-            media: { id: v.post_id },
-            parent_id: v.parent_id && v.parent_id !== v.post_id ? v.parent_id : undefined,
-          },
-        })
-      }
-    }
-    for (const m of e.messaging ?? []) {
-      if (m.read) continue
-      // echoes: copies of what the business sent, from Plugchat or from the Instagram/Facebook app
-      if (m.message?.is_echo) {
-        if (m.message.mid) items.push({ dedupe_key: `echo:${m.message.mid}`, ig_user_id: ig, field: "echo", payload: m })
-        continue
-      }
-      if (m.postback) {
-        const key = m.postback.mid ?? `${m.sender?.id}:${m.timestamp}:${m.postback.payload}`
-        items.push({ dedupe_key: `postback:${key}`, ig_user_id: ig, field: "messaging_postbacks", payload: m })
-      } else if (m.message?.mid) {
-        items.push({ dedupe_key: `mid:${m.message.mid}`, ig_user_id: ig, field: "messages", payload: m })
-      }
-    }
+const isNewComment = (v: FeedValue | undefined): v is FeedValue & { comment_id: string; post_id: string } =>
+  v?.item === "comment" && v.verb === "add" && Boolean(v.comment_id && v.post_id)
+
+/** Comment events share one shape on both networks, so the engine needs no branch. */
+function commentFromFeed(v: FeedValue & { comment_id: string; post_id: string }): unknown {
+  return {
+    id: v.comment_id,
+    text: v.message ?? "",
+    from: { id: v.from?.id, username: v.from?.name },
+    media: { id: v.post_id },
+    parent_id: v.parent_id && v.parent_id !== v.post_id ? v.parent_id : undefined,
   }
+}
+
+function messagingItems(ig: string, m: Messaging): IngestItem[] {
+  if (m.read) return []
+
+  // Copies of what the business sent, whether from Plugchat or from the Meta app.
+  if (m.message?.is_echo) {
+    return m.message.mid ? [{ dedupe_key: `echo:${m.message.mid}`, ig_user_id: ig, field: "echo", payload: m }] : []
+  }
+
+  if (m.postback) {
+    const key = m.postback.mid ?? `${m.sender?.id}:${m.timestamp}:${m.postback.payload}`
+    return [{ dedupe_key: `postback:${key}`, ig_user_id: ig, field: "messaging_postbacks", payload: m }]
+  }
+
+  if (m.message?.mid) return [{ dedupe_key: `mid:${m.message.mid}`, ig_user_id: ig, field: "messages", payload: m }]
+  return []
+}
+
+export function toIngestItems(body: unknown): IngestItem[] {
+  const entries = ((body as { entry?: Entry[] } | null)?.entry ?? []) as Entry[]
+  const items: IngestItem[] = []
+
+  for (const entry of entries) {
+    const ig = String(entry.id ?? "")
+    if (!ig) continue
+
+    for (const change of entry.changes ?? []) {
+      const value = change.value
+      if (change.field === "comments" && value?.id) {
+        items.push({ dedupe_key: `comment:${value.id}`, ig_user_id: ig, field: "comments", payload: value })
+      }
+      if (change.field === "feed" && isNewComment(value)) {
+        items.push({ dedupe_key: `comment:${value.comment_id}`, ig_user_id: ig, field: "comments", payload: commentFromFeed(value) })
+      }
+    }
+
+    for (const event of entry.messaging ?? []) items.push(...messagingItems(ig, event))
+  }
+
   return items
 }
 
-/** Stores what is new and returns how many rows were inserted; repeated ones are ignored. */
+/** Stores only what is new and reports how many rows were added. */
 export async function ingest(db: Db, items: IngestItem[]): Promise<number> {
-  let inserted = 0
-  for (const it of items) {
+  let added = 0
+  for (const item of items) {
     const rows = await db.query(
       `insert into webhook_events (dedupe_key, ig_user_id, field, payload)
        values ($1, $2, $3, $4) on conflict (dedupe_key) do nothing returning id`,
-      [it.dedupe_key, it.ig_user_id, it.field, JSON.stringify(it.payload)],
+      [item.dedupe_key, item.ig_user_id, item.field, JSON.stringify(item.payload)],
     )
-    inserted += rows.length
+    added += rows.length
   }
-  return inserted
+  return added
 }

@@ -27,11 +27,11 @@ Um módulo só conta como substituído quando:
 | # | Módulo | Arquivos | Tamanho aprox. | Por que nesta ordem | Estado |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Normalização de grafo (`cleanGraph`) | `src/server/engine/clean.ts` | 150 linhas | Porta de entrada de todo grafo; contrato fechado; teste rápido | **Substituído** em 2026-12-05, contrato em `ENGINE-SPEC.md`, testes em `clean.independent.test.ts` |
-| 2 | Modelo do grafo e tradução para mensagens | `src/server/engine/graph.ts` | 220 linhas | Base de tipos do motor; usado por editor, wizard e motor | Pendente |
-| 3 | Condições, ações, respostas | `conditions.ts`, `actions.ts`, `answer.ts`, `lead.ts`, `validate.ts`, `compile.ts` | ~560 linhas | Peças puras, testáveis sem banco | Pendente |
-| 4 | Laço do motor | `engine.ts` | 967 linhas | Núcleo de valor; exige banco e cliente Instagram falsos | Pendente (contrato rascunhado em `ENGINE-SPEC.md`) |
-| 5 | Ingestão de webhook | `ingest.ts`, `src/app/api/webhooks/*` | ~200 linhas | Assinatura, idempotência, normalização | Pendente |
-| 6 | Sessão, cripto, configuração | `session.ts`, `crypto.ts`, `config.ts`, `switch*.ts` | ~500 linhas | Segurança; contrato observável por testes de API | Parcial: `crypto.ts`, `config.ts`, `login-guard.ts`, `server/i18n.ts` e utilitários de `lib/` substituídos em 2026-12-05; faltam `session.ts` e `switch*.ts` |
+| 2 | Modelo do grafo e tradução para mensagens | `src/server/engine/graph.ts` | 220 linhas | Base de tipos do motor; usado por editor, wizard e motor | **Substituído** em 2026-12-05 |
+| 3 | Condições, ações, respostas | `conditions.ts`, `actions.ts`, `answer.ts`, `lead.ts`, `validate.ts`, `compile.ts` | ~560 linhas | Peças puras, testáveis sem banco | **Substituído** em 2026-12-05 |
+| 4 | Laço do motor | `engine.ts` | 967 linhas | Núcleo de valor; exige banco e cliente Instagram falsos | **Substituído** em 2026-12-05; contrato em `ENGINE-SPEC.md` |
+| 5 | Ingestão de webhook | `ingest.ts`, `src/app/api/webhooks/*` | ~200 linhas | Assinatura, idempotência, normalização | `engine/ingest.ts` substituído; rotas pendentes |
+| 6 | Sessão, cripto, configuração | `session.ts`, `crypto.ts`, `config.ts`, `switch*.ts` | ~500 linhas | Segurança; contrato observável por testes de API | **Substituído** em 2026-12-05 |
 | 7 | Publicação e agendamento | `posts-*.ts`, `threads-*.ts`, `facebook.ts`, `instagram.ts` | ~2.300 linhas | Fluxo de conteúdo; muito contrato de API da Meta | Pendente |
 | 8 | Atendente de IA | `src/server/ai/*` | ~3.500 linhas | Prompts, aprendizados, skills, follow-up | Pendente |
 | 9 | CRM, contatos, funil, consultas | `crm.ts`, `contact-*.ts`, `queries.ts`, `inbox.ts` | ~1.800 linhas | Dados e telas de operação | Pendente |
@@ -40,7 +40,7 @@ Um módulo só conta como substituído quando:
 | 12 | E-mail | `email.ts` | 370 linhas | Campanhas e descadastro | Pendente |
 | 13 | Interface | `src/app`, `src/components` | ~30.000 linhas | Já tem identidade Plugchat; menor risco jurídico por arquivo, maior custo | Pendente |
 
-Tamanho real do que ainda é derivado, por área, em [`AUDITORIA.md`](AUDITORIA.md#7-o-que-precisa-ser-reconstruído): 131 arquivos ainda não reimplementados, somando 15.887 linhas (31,1% de `src/`). Desse total, 6.024 estão em `src/app`, 2.928 nos textos de i18n, 1.884 no motor, 1.818 em `src/server` (fora do motor), 1.209 no shadcn/ui (MIT de terceiros) e 2.024 em componentes e utilitários.
+Tamanho real do que ainda é derivado, por área, em [`AUDITORIA.md`](AUDITORIA.md#7-o-que-precisa-ser-reconstruído): 126 arquivos ainda não reimplementados, somando 14.405 linhas (27,9% de `src/`). Desse total, 6.024 estão em `src/app`, 2.928 nos textos de i18n, 1.719 em `src/server` (fora do motor), 1.209 no shadcn/ui (MIT de terceiros), 1.185 em componentes, 767 em utilitários e 501 no teste antigo do motor.
 
 ## 4. Estratégia de testes de paridade
 
@@ -73,11 +73,14 @@ Feito:
 - Primeiro módulo reconstruído (`cleanGraph`) com testes independentes.
 - Contrato do motor iniciado (`ENGINE-SPEC.md`).
 - Lote de fundação reconstruído com testes independentes: `crypto.ts`, `login-guard.ts`, `config.ts`, `server/i18n.ts`, `lib/format.ts`, `lib/message.ts` e `lib/i18n/*` (locale, define, index, rich).
+- Motor de automação reconstruído: `graph.ts`, `conditions.ts`, `actions.ts`, `answer.ts`, `lead.ts`, `validate.ts`, `compile.ts`, `ingest.ts` e `engine.ts`; os testes antigos do motor continuam passando.
+- Sessão e interruptores reconstruídos: `session.ts` e `switches.ts`.
 - Verificação registrada em `AUDITORIA.md`: build, tipos, lint e a suíte completa passando.
 
 Não feito, e por quê:
 
-- Os 12 módulos restantes: cada um exige contrato + testes + implementação; fazer isso de uma vez seria reescrita em massa sem verificação.
-- Mapa medido do código derivado: 131 arquivos, 15.887 linhas (31,1%), por área, em `AUDITORIA.md` §7.
+- Os módulos restantes: cada um exige contrato + testes + implementação; fazer isso de uma vez seria reescrita em massa sem verificação.
+- Mapa medido do código derivado: 126 arquivos, 14.405 linhas (27,9%), por área, em `AUDITORIA.md` §7.
+- O teste antigo `engine.test.ts` continua derivado e será reescrito junto com o próximo lote do motor.
 - Logos antigos em `docs/brand/fchat-*`: removidos (8 arquivos, nenhum referenciado); as capturas em `docs/img/` já foram renomeadas para `plugchat-*`.
 - Revisão jurídica dos termos: o texto atual descreve a situação real (uso interno + trechos sob Commons Clause); a redação final é decisão da Akane.

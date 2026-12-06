@@ -6,12 +6,12 @@ Data: 2026-12-05. Base: `main` do repositório, commit `46850ee`.
 
 | Item | Valor |
 | --- | --- |
-| Arquivos em `src/` (ts, tsx, css, sql) | 390 |
-| Linhas em `src/` | 51.113 |
+| Arquivos em `src/` (ts, tsx, css, sql) | 391 |
+| Linhas em `src/` | 51.583 |
 | Arquivos em `src/server/` (sem testes) | 107 |
 | Maior arquivo | `src/server/ai.ts` (1.276 linhas) |
 | Migrações | 49 arquivos em `db/migrations` |
-| Testes | 91 arquivos `*.test.ts` em `src/` |
+| Testes | 92 arquivos `*.test.ts` em `src/` |
 
 ## 2. Licença atual
 
@@ -76,39 +76,39 @@ Nenhuma dependência usa GPL/AGPL. MPL-2.0 exige publicar alterações **dos arq
 
 ## 7. O que precisa ser reconstruído
 
-Comparação feita em 2026-12-05 entre `src/` do Plugchat e o `main` de `paidbyfacu/fchat` (clone raso), depois do lote de fundação.
+Comparação feita em 2026-12-05 entre `src/` do Plugchat e o snapshot 1.1.1 de `paidbyfacu/fchat` (clone raso), depois dos lotes de fundação e do motor.
 
 | Item | Valor |
 | --- | --- |
-| Linhas em `src/` | 51.113 |
-| Linhas idênticas ao upstream (piso) | 12.070 (23,6%) |
-| Arquivos ainda não reimplementados | 131 |
-| Linhas nesses arquivos (teto conservador) | 15.887 (31,1%) |
+| Linhas em `src/` | 51.583 |
+| Linhas em comum com o snapshot upstream (piso) | 11.023 (21,4%) |
+| Arquivos ainda não reimplementados | 126 |
+| Linhas nesses arquivos (teto conservador) | 14.405 (27,9%) |
 
-O número exato fica entre os dois: há arquivos antigos que já receberam muita coisa nova e arquivos novos que apenas repetem linhas comuns, como imports e SQL. Quem decide arquivo por arquivo é [`PROVENIENCIA.md`](PROVENIENCIA.md); o número serve para dimensionar o trabalho, não para licenciar.
+O número exato fica entre os dois: há arquivos antigos que já receberam muita coisa nova e arquivos novos que apenas repetem linhas comuns, como imports e SQL. Além disso, o snapshot usado na comparação tem 143 arquivos em `src/` e não cobre tudo o que o Plugchat tem hoje; por isso o piso é conservador. Quem decide arquivo por arquivo é [`PROVENIENCIA.md`](PROVENIENCIA.md); o número serve para dimensionar o trabalho, não para licenciar.
 
-Arquivos pendentes por área (linhas totais dos arquivos ainda derivados):
+Arquivos pendentes por área (linhas totais dos arquivos ainda não reimplementados):
 
 | Área | Arquivos | Linhas |
 | --- | --- | --- |
 | `src/app` (telas e rotas) | 53 | 6.024 |
 | `src/lib/i18n/messages` | 10 | 2.928 |
-| `src/server/engine` | 5 | 1.884 |
-| `src/server` (fora do motor) | 14 | 1.818 |
+| `src/server` (fora do motor) | 13 | 1.719 |
 | `src/components/ui` (shadcn) | 19 | 1.209 |
 | `src/components/mc` e outros | 17 | 1.185 |
 | `src/lib` (fora do i18n) | 11 | 767 |
+| `src/server/engine` | 1 | 501 |
 | `src` (raiz) | 2 | 72 |
 
-Os 1.209 linhas de `src/components/ui` são componentes padrão do shadcn/ui (licença MIT, de terceiros): não são criação do FChat e podem ser mantidos ou regerados pelo CLI do shadcn.
+Os 1.209 linhas de `src/components/ui` são componentes padrão do shadcn/ui (licença MIT, de terceiros): não são criação do FChat e podem ser mantidos ou regerados pelo CLI do shadcn. A única linha restante em `src/server/engine` é o teste antigo `engine.test.ts`; o código de execução do motor já foi substituído.
 
-Reimplementados nesta etapa (fora da contagem acima): `engine/clean.ts`, `crypto.ts`, `login-guard.ts`, `config.ts`, `server/i18n.ts`, `lib/format.ts`, `lib/message.ts` e `lib/i18n/{locale,define,index,rich}`.
+Reimplementados nesta etapa (fora da contagem acima): `engine/{clean,graph,conditions,actions,answer,lead,validate,compile,ingest,engine}.ts`, `crypto.ts`, `login-guard.ts`, `config.ts`, `server/i18n.ts`, `session.ts`, `switches.ts`, `lib/format.ts`, `lib/message.ts` e `lib/i18n/{locale,define,index,rich}`.
 
 Ordem de reconstrução, do maior risco jurídico para o menor:
 
-1. **Motor de automação** (`src/server/engine`): regras de disparo, grafo, condições, atrasos, follow-up. `cleanGraph` já foi substituído.
-2. **Sessão e troca de conta** (`session.ts`, `switch*.ts`): `crypto.ts`, `config.ts` e `login-guard.ts` já foram substituídos.
-3. **Webhooks e ingestão** (`src/app/api/webhooks`, `engine/ingest.ts`).
+1. **Motor de automação** (`src/server/engine`): regras de disparo, grafo, condições, atrasos, follow-up. **Substituído**, exceto o teste antigo.
+2. **Sessão e troca de conta** (`session.ts`, `switch*.ts`): **Substituído**.
+3. **Webhooks e ingestão** (`src/app/api/webhooks`, `engine/ingest.ts`): `engine/ingest.ts` substituído; faltam as rotas.
 4. **Atendente de IA** (`src/server/ai`).
 5. **CRM, contatos, funil e consultas** (`crm.ts`, `contact-*.ts`, `queries.ts`).
 6. **Publicação e agendamento** (`posts-*.ts`, `threads-*.ts`, `facebook.ts`).
@@ -120,7 +120,7 @@ Ordem de reconstrução, do maior risco jurídico para o menor:
 
 ## 8. Riscos
 
-- **O maior risco não é visual, é jurídico**: publicar o produto como software próprio enquanto 131 arquivos derivados (≈15,9 mil linhas) existirem cria exposição sob a Commons Clause. O uso interno, sem cobrar pelo software, é permitido hoje.
+- **O maior risco não é visual, é jurídico**: publicar o produto como software próprio enquanto 126 arquivos derivados (≈14,4 mil linhas) existirem cria exposição sob a Commons Clause. O uso interno, sem cobrar pelo software, é permitido hoje.
 - **Reconstrução sem testes de comportamento vira regressão silenciosa.** Cada módulo substituído precisa de testes escritos a partir do comportamento observado, não copiados dos testes de origem.
 - **Auto-update reintroduz o código de origem.** Já neutralizado, mas qualquer instalação antiga que ainda rode o workflow antigo precisa ser apontada para o repositório novo ou ter o workflow desativado.
 - **Dados**: nada nesta etapa toca o banco de produção.
@@ -134,10 +134,12 @@ Ordem de reconstrução, do maior risco jurídico para o menor:
 | Remoção da dependência do repositório de origem no auto-update | Concluída |
 | Remoção dos logos FChat não referenciados | Concluída (8 arquivos) |
 | Lote de fundação reimplementado com testes independentes | Concluída: `crypto`, `login-guard`, `config`, `server/i18n`, `format`, `message` e `lib/i18n/*` |
-| Mapa medido do código ainda derivado | Concluído: 131 arquivos, 15.887 linhas (31,1%), por área |
+| Motor de automação reimplementado | Concluída: `clean`, `graph`, `conditions`, `actions`, `answer`, `lead`, `validate`, `compile`, `ingest` e `engine` |
+| Sessão e interruptores reimplementados | Concluída: `session.ts` e `switches.ts` |
+| Mapa medido do código ainda derivado | Concluído: 126 arquivos, 14.405 linhas (27,9%), por área |
 | Primeiro módulo reconstruído (`cleanGraph`) com testes independentes | Concluída |
-| Contrato do motor (`ENGINE-SPEC.md`) | Iniciado |
-| Reconstrução dos demais módulos | Em andamento, 11 arquivos substituídos e 131 pendentes |
+| Contrato do motor (`ENGINE-SPEC.md`) | Concluído |
+| Reconstrução dos demais módulos | Em andamento, 22 arquivos substituídos e 126 pendentes |
 
 Registro por arquivo em [`PROVENIENCIA.md`](PROVENIENCIA.md). Plano e critérios de aceite em [`PLANO-RECONSTRUCAO.md`](PLANO-RECONSTRUCAO.md).
 

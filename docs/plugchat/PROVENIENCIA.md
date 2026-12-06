@@ -31,7 +31,15 @@ Registro por módulo. "Derivado" significa que o arquivo veio do FChat, mesmo qu
 | `src/lib/i18n/locale.independent.test.ts` | Original | 2026-12-05 | Accept-Language, cookie, placeholders e plural |
 | `src/lib/i18n/define.ts`, `index.ts`, `rich.tsx` | **Original** | 2026-12-05 | Registro de textos e marcações; comportamento equivalente |
 | `src/lib/i18n/registry.independent.test.ts` | Original | 2026-12-05 | Registro por idioma e renderização das marcações |
-| `src/server/engine/*` (resto) | Derivado | — | A substituir |
+| `src/server/engine/graph.ts` | **Original** | 2026-12-05 | Tipos e tradução para mensagens; mesmas exportações e mesmos payloads |
+| `src/server/engine/conditions.ts`, `actions.ts`, `answer.ts`, `lead.ts` | **Original** | 2026-12-05 | Peças de banco e puras reimplementadas do comportamento |
+| `src/server/engine/validate.ts`, `compile.ts` | **Original** | 2026-12-05 | Validação e wizard; mesmos códigos de problema e mesmo grafo gerado |
+| `src/server/engine/ingest.ts` | **Original** | 2026-12-05 | Mesmas chaves de deduplicação e mesmo formato de evento |
+| `src/server/engine/core.independent.test.ts` | Original | 2026-12-05 | Payloads, tradução, validação, ingestão, lead/resposta e compilação |
+| `src/server/engine/engine.ts` | **Original** | 2026-12-05 | Laço, gatilhos, janelas, retentativas e captura de dados; testes do motor passando |
+| `src/server/engine/engine.test.ts` | Derivado | - | Teste antigo do motor; a reescrever |
+| `src/server/session.ts` | **Original** | 2026-12-05 | Mesmo cookie `sid`, mesma validade e mesma revogação por linha |
+| `src/server/switches.ts` | **Original** | 2026-12-05 | Mesmos padrões por módulo, mesmos códigos de bloqueio e mesma auditoria |
 | `src/server/**` (resto) | Derivado | — | A substituir |
 | `src/app/**`, `src/components/**` (resto) | Derivado | — | Interface já com identidade Plugchat; licença ainda derivada |
 | `db/migrations/**` | Derivado | — | Schema é funcionalmente necessário; registrar como derivado |
