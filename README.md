@@ -93,7 +93,7 @@ O motor de automação fica em `src/server/engine`. O webhook grava a notificaç
 
 A identidade do produto é **Plugchat**: nome, símbolo, paleta e textos próprios. Ver [DESIGN.md](DESIGN.md) e [PRODUCT.md](PRODUCT.md).
 
-O código é próprio do Plugchat; o motor de automação, que vinha do projeto de origem, foi reimplementado. O `LICENSE` do repositório ainda é o arquivo original (MIT + Commons Clause, `Licensor: paidbyfacu`) e continua valendo até uma decisão explícita do dono. A proveniência por arquivo está em [docs/plugchat/PROVENIENCIA.md](docs/plugchat/PROVENIENCIA.md), a comparação com o snapshot do FChat em [docs/plugchat/AUDITORIA.md](docs/plugchat/AUDITORIA.md) e o aviso legal em [NOTICE.md](NOTICE.md).
+O código é próprio do Plugchat; o motor de automação, que vinha do projeto de origem, foi reimplementado. O repositório usa **MIT + Commons Clause** (`Licensor: rickbritoof-sudo`): usar, copiar e modificar é livre; vender o software ou um produto que dependa dele não é. A proveniência por arquivo está em [docs/plugchat/PROVENIENCIA.md](docs/plugchat/PROVENIENCIA.md), a comparação com o snapshot do FChat em [docs/plugchat/AUDITORIA.md](docs/plugchat/AUDITORIA.md) e o aviso legal em [NOTICE.md](NOTICE.md).
 
 ## Segurança
 

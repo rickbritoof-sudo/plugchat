@@ -2,11 +2,11 @@ import type { Locale } from "@/lib/i18n/locale"
 import { TERMS } from "@/lib/terms"
 import { cn } from "@/lib/utils"
 
-// A licença exige manter o aviso: aqui fica a origem do código que ainda não foi substituído.
+// A licença exige manter o aviso: aqui fica o resumo da licença aplicável.
 const ORIGIN: Record<Locale, string> = {
-  en: "Part of this code still derives from an upstream project distributed under the MIT license with the Commons Clause condition. See NOTICE.md in the repository.",
-  es: "Parte de este código todavía deriva de un proyecto de origen distribuido con la licencia MIT junto con la condición Commons Clause. Ver NOTICE.md en el repositorio.",
-  pt: "Parte deste código ainda deriva de um projeto de origem distribuído com a licença MIT junto com a condição Commons Clause. Ver NOTICE.md no repositório.",
+  en: "This software is distributed under the MIT license with the Commons Clause condition. See NOTICE.md and LICENSE in the repository.",
+  es: "Este software se distribuye con la licencia MIT junto con la condición Commons Clause. Ver NOTICE.md y LICENSE en el repositorio.",
+  pt: "Este software é distribuído com a licença MIT junto com a condição Commons Clause. Ver NOTICE.md e LICENSE no repositório.",
 }
 
 /** Full text of the terms, numbered, in the page language. */

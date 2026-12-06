@@ -4,7 +4,7 @@
 
 import type { Locale } from "@/lib/i18n/locale"
 
-export const TERMS_VERSION = "2026-12-05"
+export const TERMS_VERSION = "2026-12-05.1"
 
 export type TermsSection = { title: string; body: string[] }
 
@@ -37,8 +37,8 @@ const es: Terms = {
     {
       title: "Licencia del código",
       body: [
-        "El código propio de Plugchat es de uso interno de Akane. Una parte del código todavía deriva del proyecto de origen, distribuido con la licencia MIT junto con la condición Commons Clause; mientras esos trechos existan, esa condición se aplica a ellos y la obligación de no vender se mantiene.",
-        "La auditoría y el avance de la sustitución están documentados en el repositorio. Cada copia conserva el aviso de licencia y el NOTICE del proyecto.",
+        "El código de Plugchat fue escrito para el producto; el motor de automatización, que venía del proyecto de origen, fue reimplementado en este repositorio. La licencia aplicable es la del archivo LICENSE del repositorio.",
+        "Cada copia conserva el aviso de licencia y el NOTICE del proyecto. La auditoría y el registro de autoría están documentados en el repositorio.",
       ],
     },
     {
@@ -128,8 +128,8 @@ const en: Terms = {
     {
       title: "Code license",
       body: [
-        "Plugchat's own code is for Akane's internal use. Part of the code still derives from the upstream project, distributed under the MIT license together with the Commons Clause condition; while those parts remain, that condition applies to them and the no-sale obligation holds.",
-        "The audit and the replacement progress are documented in the repository. Every copy keeps the license notice and the project NOTICE.",
+        "Plugchat's code was written for the product; the automation engine, which came from the upstream project, was reimplemented in this repository. The applicable license is the one in the repository's LICENSE file.",
+        "Every copy keeps the license notice and the project NOTICE. The audit and the authorship record are documented in the repository.",
       ],
     },
     {
@@ -219,8 +219,8 @@ const pt: Terms = {
     {
       title: "Licença do código",
       body: [
-        "O código próprio do Plugchat é de uso interno da Akane. Uma parte do código ainda deriva do projeto de origem, distribuído com a licença MIT junto com a condição Commons Clause; enquanto esses trechos existirem, essa condição se aplica a eles e a obrigação de não venda se mantém.",
-        "A auditoria e o andamento da substituição estão documentados no repositório. Cada cópia conserva o aviso de licença e o NOTICE do projeto.",
+        "O código do Plugchat foi escrito para o produto; o motor de automação, que vinha do projeto de origem, foi reimplementado neste repositório. A licença aplicável é a do arquivo LICENSE do repositório.",
+        "Cada cópia conserva o aviso de licença e o NOTICE do projeto. A auditoria e o registro de autoria estão documentados no repositório.",
       ],
     },
     {

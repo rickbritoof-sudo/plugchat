@@ -15,7 +15,7 @@ Data: 2026-12-05. Base: `main` do repositório, commit `46850ee`.
 
 ## 2. Licença atual
 
-`LICENSE`: **MIT + Commons Clause v1.0**, com `Software: FChat`, `Licensor: paidbyfacu`, ano 2026.
+`LICENSE`: **MIT + Commons Clause v1.0**, com `Software: Plugchat` e `Licensor: rickbritoof-sudo`, ano 2026. Até 2026-12-05 o arquivo nomeava `Software: FChat` e `Licensor: paidbyfacu`; a versão anterior continua no histórico do Git.
 
 Efeito prático:
 
@@ -24,7 +24,7 @@ Efeito prático:
 | Usar, copiar, modificar, distribuir | Sim |
 | Usar no próprio negócio, sem cobrar pelo software | Sim |
 | Vender o software, uma cópia modificada ou hospedagem/suporte cujo valor principal seja ele | **Não** |
-| Remover o aviso de licença do código derivado | **Não** |
+| Remover o aviso de licença ou o NOTICE do projeto | **Não** |
 
 Renomear, trocar logo ou reescrever telas não remove a condição. Só a substituição por código independente remove.
 
@@ -105,11 +105,11 @@ Os 1.209 linhas de `src/components/ui` são componentes padrão do shadcn/ui (li
 
 O que era de terceiros e foi substituído: o motor de automação (`engine/{clean,graph,conditions,actions,answer,lead,validate,compile,ingest,engine}.ts`), `crypto.ts`, `login-guard.ts`, `config.ts`, `server/i18n.ts`, `session.ts`, `switches.ts`, `lib/format.ts`, `lib/message.ts`, `lib/i18n/{locale,define,index,rich}` e o teste `engine.test.ts`, reescrito do contrato com 27 testes.
 
-Não há, nesta data, arquivo de código de terceiros pendente de substituição. A licença do repositório (`LICENSE`) não foi alterada por esta auditoria: ela continua sendo a referência até uma decisão explícita do dono.
+Não há, nesta data, arquivo de código de terceiros pendente de substituição. Em 2026-12-05 o `LICENSE` passou a nomear `Software: Plugchat` e `Licensor: rickbritoof-sudo`, mantendo a condição Commons Clause.
 
 ## 8. Riscos
 
-- **A licença do repositório ainda é a do FChat** (`MIT + Commons Clause`, `Licensor: paidbyfacu`). Com o código atual declarado de autoria do dono e o motor reimplementado, cabe ao dono decidir se troca o `LICENSE` por uma licença própria; até essa decisão, vale o arquivo existente.
+- **A licença agora é MIT + Commons Clause com o próprio dono como licenciante** (`Licensor: rickbritoof-sudo`). Ela impede que terceiros vendam o software ou um produto que dependa dele, e não impede o dono de vender, relicenciar ou publicar o código sob outra licença.
 - **Reconstrução sem testes de comportamento vira regressão silenciosa.** Cada módulo reimplementado precisa de testes escritos a partir do comportamento observado, não copiados dos testes de origem.
 - **Auto-update reintroduz o código de origem.** Já neutralizado, mas qualquer instalação antiga que ainda rode o workflow antigo precisa ser apontada para o repositório novo ou ter o workflow desativado.
 - **Dados**: nada nesta etapa toca o banco de produção.
@@ -139,6 +139,6 @@ Registro por arquivo em [`PROVENIENCIA.md`](PROVENIENCIA.md). Plano e critérios
 | `npm run build` | OK: 144 páginas e todas as rotas compiladas |
 | `npx tsc --noEmit` | OK, sem erros |
 | `npm run lint` | 0 erros, 93 avisos pré-existentes |
-| `npx vitest run --pool=threads --no-file-parallelism` | 92 arquivos, 747 testes, todos passando (13min29s) |
+| `npx vitest run --pool=threads --no-file-parallelism` | 92 arquivos, 747 testes, todos passando (11min06s) |
 
 Nesta máquina Windows, o build e a suíte precisam de workers reduzidos (`CIRCLE_NODE_TOTAL=1` e `--no-file-parallelism`): com a memória livre baixa, os workers do Next e do Vitest morrem por OOM antes de rodar os testes. Não havia linha de base verde anterior para comparar; a primeira execução da suíte falhou por memória, não por teste.

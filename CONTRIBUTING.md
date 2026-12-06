@@ -53,7 +53,7 @@ And please:
 - Write code, comments, docs and commit messages in English.
 - Do not commit secrets, `.env.local`, database files or screenshots with real names, IDs, tokens or URLs.
 - If you change what the terms say, update both `src/lib/terms.ts` and [TERMS.md](TERMS.md) and bump `TERMS_VERSION`.
-- When you replace a derived module with an independent implementation, record it in [docs/plugchat/PROVENIENCIA.md](docs/plugchat/PROVENIENCIA.md) and follow the acceptance criteria in [docs/plugchat/PLANO-RECONSTRUCAO.md](docs/plugchat/PLANO-RECONSTRUCAO.md).
+- When you replace a module that came from another project with an independent implementation, record it in [docs/plugchat/PROVENIENCIA.md](docs/plugchat/PROVENIENCIA.md) and follow the acceptance criteria in [docs/plugchat/PLANO-RECONSTRUCAO.md](docs/plugchat/PLANO-RECONSTRUCAO.md).
 
 ## Code conventions
 
@@ -76,7 +76,7 @@ Plugchat follows [semantic versioning](https://semver.org). The version lives in
 
 ## License of contributions
 
-By contributing, you agree that your contribution is licensed under the same terms as the project: the MIT license with the Commons Clause condition, see [LICENSE](LICENSE). That condition applies to the parts still derived from the upstream project; the goal and the progress of replacing them are documented in [NOTICE.md](NOTICE.md).
+By contributing, you agree that your contribution is licensed under the same terms as the project: the MIT license with the Commons Clause condition, see [LICENSE](LICENSE). Origin and authorship are documented in [NOTICE.md](NOTICE.md) and [docs/plugchat/PROVENIENCIA.md](docs/plugchat/PROVENIENCIA.md).
 
 ## Code of conduct
 

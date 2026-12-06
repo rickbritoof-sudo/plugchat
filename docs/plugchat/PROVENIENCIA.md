@@ -58,4 +58,4 @@ A comparação textual com o snapshot 1.1.1 do FChat continua registrada em [`AU
 
 - Ao substituir um módulo: mudar a linha para **Original**, com a data e o teste de paridade.
 - Se algum trecho de terceiros for encontrado depois desta declaração: marcar como **Terceiro** ou **Derivado**, com a origem e a licença, sem apagar o crédito.
-- O estado atual não altera a licença do repositório: o `LICENSE` continua sendo a referência até uma decisão explícita do dono.
+- A licença do repositório foi atualizada em 2026-12-05 para `Software: Plugchat` e `Licensor: rickbritoof-sudo`, mantendo MIT + Commons Clause.

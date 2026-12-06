@@ -1,6 +1,6 @@
 # Plugchat Terms and Conditions
 
-**Version 2026-12-05 — Last updated December 5, 2026**
+**Version 2026-12-05.1 — Last updated December 5, 2026**
 
 These are the terms every administrator accepts when installing Plugchat. The installation screen shows the same terms inside the app, and they are defined in [`src/lib/terms.ts`](src/lib/terms.ts). If the two ever differ, the version shown in the app is the one you accepted.
 
@@ -12,9 +12,9 @@ Plugchat is not a public service. It is a program installed and run on the clini
 
 ## Code license
 
-Plugchat's own code is for Akane's internal use. Part of the code still derives from the upstream project, distributed under the MIT license together with the Commons Clause condition; while those parts remain, that condition applies to them and the no-sale obligation holds.
+Plugchat's code was written for the product; the automation engine, which came from the upstream project, was reimplemented in this repository. The applicable license is the one in the repository's LICENSE file.
 
-The audit and the replacement progress are documented in the repository. Every copy keeps the license notice and the project NOTICE.
+Every copy keeps the license notice and the project NOTICE. The audit and the authorship record are documented in the repository.
 
 ## Your installation is yours
 

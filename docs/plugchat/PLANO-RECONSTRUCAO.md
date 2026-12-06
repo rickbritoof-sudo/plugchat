@@ -8,8 +8,8 @@ Objetivo: chegar a um sistema cujo código seja independente do projeto de orige
 2. **Substituição no lugar (strangler).** A implementação nova assume o mesmo caminho de importação e a antiga sai no mesmo commit. Sem código morto acumulado.
 3. **Um módulo por vez.** Nada de "reescrever tudo e ver no que dá".
 4. **Nenhuma regressão de tela.** Quando o módulo é de back-end, a interface não muda.
-5. **Proveniência por arquivo.** `docs/plugchat/PROVENIENCIA.md` lista o que é original, o que foi substituído e o que resta derivado.
-6. **Marca só depois da licença.** Remover aviso de licença de trecho derivado não é limpeza, é violação.
+5. **Proveniência por arquivo.** `docs/plugchat/PROVENIENCIA.md` lista a origem de cada módulo (original, reimplementado ou de terceiro).
+6. **Marca só depois da licença.** Remover aviso de licença do código não é limpeza, é violação.
 
 ## 2. Definição de pronto (por módulo)
 
@@ -57,7 +57,7 @@ Tamanho real do que ainda tem linhas em comum com o snapshot do FChat, por área
 | Regressão silenciosa | Testes independentes + testes existentes + build em cada lote |
 | Auto-update reintroduzir a origem | Workflow aponta para o repositório desta instalação; instalações antigas precisam ser migradas |
 | Perda de dados | Nenhuma migração de schema nesta fase; mudanças de banco só com migração aditiva |
-| Pressa comercial | `NOTICE.md` e os termos deixam claro o que ainda é derivado; nada é vendido enquanto o `LICENSE` não for decidido |
+| Pressa comercial | `NOTICE.md` e os termos apontam para o `LICENSE` (MIT + Commons Clause): uso interno permitido, revenda por terceiros não |
 
 ## 6. O que muda no produto
 
@@ -80,7 +80,7 @@ Feito:
 
 Não feito, e por quê:
 
-- Troca do `LICENSE`: decisão do dono. O arquivo atual continua valendo até uma escolha explícita.
+- `LICENSE`: atualizado em 2026-12-05 para `Software: Plugchat` e `Licensor: rickbritoof-sudo`, mantendo MIT + Commons Clause.
 - Revisão jurídica dos termos: o texto atual descreve a situação real (uso interno + licença vigente); a redação final é decisão da Akane.
 - Logos antigos em `docs/brand/fchat-*`: removidos (8 arquivos, nenhum referenciado); as capturas em `docs/img/` já foram renomeadas para `plugchat-*`.
 - O snapshot do FChat (143 arquivos) não cobre todo o Plugchat; a comparação registra semelhança, não dívida.

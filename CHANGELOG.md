@@ -10,7 +10,8 @@ Entries up to 1.1.1 describe the upstream project this code started from, kept h
 
 - The project now presents itself as Plugchat everywhere: README, license notice, terms, security policy, contribution guide, i18n, package metadata and documentation no longer use the upstream name.
 - Automatic updates point to this installation's repository (`rickbritoof-sudo/fchat`) instead of the upstream project, and the workflow was renamed to `atualizar-plugchat.yml`. `PLUGCHAT_REPO` can override the repository.
-- The terms were rewritten for the internal use of the Akane clinics, with an explicit note about the license of the parts still derived from the upstream project.
+- The terms were rewritten for the internal use of the Akane clinics, and the code-license section now points to the repository `LICENSE`.
+- The `LICENSE` now names `Software: Plugchat` and `Licensor: rickbritoof-sudo`, keeping the MIT license with the Commons Clause condition. The previous version, which named the upstream project, remains in the Git history.
 - The language cookie is now `plugchat_lang` and generated webhook tokens use the `plugchat-` prefix. Existing browsers pick their language again on the next visit.
 
 ### Added

@@ -48,14 +48,13 @@ fechada. Isso não muda nada para nós: o Plugchat não usa o Twenty, só o conc
 
 ## Licença do próprio Plugchat
 
-O `fchat` tem origem em `paidbyfacu/fchat`. O `LICENSE` do repositório começa com a
+O `fchat` tem origem em `paidbyfacu/fchat`. Em 2026-12-05 o `LICENSE` do Plugchat
+passou a nomear `Software: Plugchat` e `Licensor: rickbritoof-sudo`, mantendo a
 **Commons Clause** (proíbe "Sell" o software, incluindo hospedagem e consultoria/suporte
-cobrados) sobre a licença base. Modificar o código não apaga a licença original nem a
-restrição de venda. Não assumir que "mexi bastante, então é nosso". Isso já estava registrado
-na avaliação de 02/12 (uso só para a própria Sares) e continua valendo: **o CRM construído em
-cima do fchat herda essa restrição enquanto usar código do fchat**. Dúvida em aberto para o
-dono: revender o CRM exige código próprio do zero ou autorização de quem detém a licença
-original.
+cobrados) sobre a licença base. Quem recebe o código pode usar, copiar e modificar, mas
+não vender o software nem um produto cujo valor derive dele; o dono, como licenciante,
+não é restringido pela própria licença. Código de terceiros continua sob as licenças dos
+seus donos. O registro por arquivo está em `docs/plugchat/PROVENIENCIA.md`.
 
 ## Índice
 
