@@ -79,7 +79,7 @@ Quando chega um comentário:
 | --- | --- |
 | `cleanGraph` | Reimplementado e testado |
 | `graph.ts` (tipos e tradução) | Reimplementado; mesmas exportações e payloads |
-| `conditions`, `actions`, `answer`, `lead`, `validate`, `compile` | Reimplementado; testes antigos passando |
-| `engine.ts` (laço, gatilhos, janelas, retentativas) | Reimplementado; testes antigos do motor passando |
+| `conditions`, `actions`, `answer`, `lead`, `validate`, `compile` | Reimplementado; testes independentes |
+| `engine.ts` (laço, gatilhos, janelas, retentativas) | Reimplementado; testes reescritos no mesmo lote |
 | `ingest.ts` | Reimplementado; mesmas chaves de deduplicação |
-| `engine.test.ts` (teste antigo do motor) | Ainda derivado; a reescrever |
+| `engine.test.ts` | Reescrito do contrato: 27 testes de comportamento |

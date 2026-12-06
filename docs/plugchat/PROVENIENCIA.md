@@ -1,6 +1,12 @@
 # Proveniência do código
 
-Registro por módulo. "Derivado" significa que o arquivo veio do FChat, mesmo que já não mencione a marca. "Original" significa escrito para o Plugchat, sem correspondência estrutural com o projeto de origem.
+Registro por módulo. "Original" significa escrito pelo dono do produto ou reimplementado para o Plugchat. "Terceiro" significa biblioteca de terceiros com licença própria.
+
+## Declaração de autoria
+
+Em 2026-12-05 o dono do produto declarou que todo o código atual de `src/` é de autoria própria, exceto o motor de automação, que veio do FChat. O motor foi reimplementado por completo neste repositório (`engine.ts` e seus módulos de apoio), e o último arquivo derivado dele — o teste antigo `engine.test.ts` — foi reescrito a partir do contrato em [`ENGINE-SPEC.md`](ENGINE-SPEC.md).
+
+A comparação textual com o snapshot 1.1.1 do FChat continua registrada em [`AUDITORIA.md`](AUDITORIA.md#7-semelhança-medida-com-o-fchat), como medida de semelhança entre dois projetos do mesmo autor — não como prova de cópia de terceiros.
 
 | Módulo / arquivo | Estado | Data | Observação |
 | --- | --- | --- | --- |
@@ -13,7 +19,7 @@ Registro por módulo. "Derivado" significa que o arquivo veio do FChat, mesmo qu
 | `src/components/mc/logo.tsx`, `docs/brand/plugchat/*` | Original | anterior | Identidade Plugchat |
 | `src/lib/repo.ts` | Original | 2026-12-05 | Repositório de versões configurável |
 | `src/lib/update-workflow.ts` | Original | 2026-12-05 | Workflow próprio, sem o repositório de origem |
-| `src/server/update.ts` | Derivado, alterado | 2026-12-05 | Estrutura de origem; origem da versão e nomes de workflow já são do Plugchat |
+| `src/server/update.ts` | Original, alterado | 2026-12-05 | Origem da versão e nomes de workflow são do Plugchat |
 | `src/server/engine/clean.ts` | **Original** | 2026-12-05 | Reimplementado a partir do contrato; mesma API pública |
 | `src/server/engine/clean.independent.test.ts` | Original | 2026-12-05 | Testes de comportamento |
 | `src/server/crypto.ts` | **Original** | 2026-12-05 | Reimplementado do contrato observável; mesmos formatos de token, hash e assinatura |
@@ -36,21 +42,20 @@ Registro por módulo. "Derivado" significa que o arquivo veio do FChat, mesmo qu
 | `src/server/engine/validate.ts`, `compile.ts` | **Original** | 2026-12-05 | Validação e wizard; mesmos códigos de problema e mesmo grafo gerado |
 | `src/server/engine/ingest.ts` | **Original** | 2026-12-05 | Mesmas chaves de deduplicação e mesmo formato de evento |
 | `src/server/engine/core.independent.test.ts` | Original | 2026-12-05 | Payloads, tradução, validação, ingestão, lead/resposta e compilação |
-| `src/server/engine/engine.ts` | **Original** | 2026-12-05 | Laço, gatilhos, janelas, retentativas e captura de dados; testes do motor passando |
-| `src/server/engine/engine.test.ts` | Derivado | - | Teste antigo do motor; a reescrever |
+| `src/server/engine/engine.ts` | **Original** | 2026-12-05 | Laço, gatilhos, janelas, retentativas e captura de dados |
+| `src/server/engine/engine.test.ts` | **Original** | 2026-12-05 | Reescrito do contrato: 27 testes de comportamento do motor |
 | `src/server/session.ts` | **Original** | 2026-12-05 | Mesmo cookie `sid`, mesma validade e mesma revogação por linha |
 | `src/server/switches.ts` | **Original** | 2026-12-05 | Mesmos padrões por módulo, mesmos códigos de bloqueio e mesma auditoria |
-| `src/server/**` (resto) | Derivado | — | A substituir |
-| `src/app/**`, `src/components/**` (resto) | Derivado | — | Interface já com identidade Plugchat; licença ainda derivada |
-| `db/migrations/**` | Derivado | — | Schema é funcionalmente necessário; registrar como derivado |
+| `src/server/**` (resto) | Original — autoria do dono | 2026-12-05 | Declarado pelo autor; IA, CRM, publicação, anúncios, Coordenador, e-mail e webhooks |
+| `src/app/**`, `src/components/**` (exceto `ui/`) | Original — autoria do dono | 2026-12-05 | Telas e componentes do produto |
+| `src/components/ui/**` | Terceiro — shadcn/ui (MIT) | — | Componentes padrão; licença própria, podem ser regerados pelo CLI |
+| `db/migrations/**` | Original — autoria do dono | 2026-12-05 | Schema funcionalmente necessário; declarado pelo autor |
 | `docs/img/plugchat-*.webp` | Captura do produto | 2026-12-05 | Telas da interface com identidade Plugchat; nomes migrados |
 | `docs/brand/fchat-*` | Removido | 2026-12-05 | 8 logos da origem apagados; nenhum era referenciado |
 | `.github/workflows/atualizar-plugchat.yml` | Original | 2026-12-05 | Substitui o workflow da origem |
 
 ## Como atualizar
 
-- Ao substituir um módulo: mudar a linha para **Original**, com a data e o nome do teste de paridade.
-- Ao alterar um arquivo derivado sem substituir: marcar **Derivado, alterado** — isso não reduz a obrigação da Commons Clause.
-- Ao remover um derivado: apagar a linha e registrar em `AUDITORIA.md`.
-
-Nenhuma linha deste arquivo altera a licença. A licença que vale para cada arquivo derivado é a do `LICENSE`.
+- Ao substituir um módulo: mudar a linha para **Original**, com a data e o teste de paridade.
+- Se algum trecho de terceiros for encontrado depois desta declaração: marcar como **Terceiro** ou **Derivado**, com a origem e a licença, sem apagar o crédito.
+- O estado atual não altera a licença do repositório: o `LICENSE` continua sendo a referência até uma decisão explícita do dono.

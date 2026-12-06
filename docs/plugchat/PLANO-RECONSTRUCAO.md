@@ -30,17 +30,17 @@ Um módulo só conta como substituído quando:
 | 2 | Modelo do grafo e tradução para mensagens | `src/server/engine/graph.ts` | 220 linhas | Base de tipos do motor; usado por editor, wizard e motor | **Substituído** em 2026-12-05 |
 | 3 | Condições, ações, respostas | `conditions.ts`, `actions.ts`, `answer.ts`, `lead.ts`, `validate.ts`, `compile.ts` | ~560 linhas | Peças puras, testáveis sem banco | **Substituído** em 2026-12-05 |
 | 4 | Laço do motor | `engine.ts` | 967 linhas | Núcleo de valor; exige banco e cliente Instagram falsos | **Substituído** em 2026-12-05; contrato em `ENGINE-SPEC.md` |
-| 5 | Ingestão de webhook | `ingest.ts`, `src/app/api/webhooks/*` | ~200 linhas | Assinatura, idempotência, normalização | `engine/ingest.ts` substituído; rotas pendentes |
+| 5 | Ingestão de webhook | `ingest.ts`, `src/app/api/webhooks/*` | ~200 linhas | Assinatura, idempotência, normalização | `engine/ingest.ts` substituído; rotas de webhook são de autoria do dono |
 | 6 | Sessão, cripto, configuração | `session.ts`, `crypto.ts`, `config.ts`, `switch*.ts` | ~500 linhas | Segurança; contrato observável por testes de API | **Substituído** em 2026-12-05 |
-| 7 | Publicação e agendamento | `posts-*.ts`, `threads-*.ts`, `facebook.ts`, `instagram.ts` | ~2.300 linhas | Fluxo de conteúdo; muito contrato de API da Meta | Pendente |
-| 8 | Atendente de IA | `src/server/ai/*` | ~3.500 linhas | Prompts, aprendizados, skills, follow-up | Pendente |
-| 9 | CRM, contatos, funil, consultas | `crm.ts`, `contact-*.ts`, `queries.ts`, `inbox.ts` | ~1.800 linhas | Dados e telas de operação | Pendente |
-| 10 | Coordenador e MCP | `coordinator*.ts`, `mcp.ts` | ~2.500 linhas | API externa; contrato já documentado em `API_COORDENADOR.md` | Pendente |
-| 11 | Anúncios | `meta-ads*.ts` | ~1.100 linhas | Leitura e políticas da Meta | Pendente |
-| 12 | E-mail | `email.ts` | 370 linhas | Campanhas e descadastro | Pendente |
-| 13 | Interface | `src/app`, `src/components` | ~30.000 linhas | Já tem identidade Plugchat; menor risco jurídico por arquivo, maior custo | Pendente |
+| 7 | Publicação e agendamento | `posts-*.ts`, `threads-*.ts`, `facebook.ts`, `instagram.ts` | ~2.300 linhas | Fluxo de conteúdo; muito contrato de API da Meta | Autoria do dono (2026-12-05) |
+| 8 | Atendente de IA | `src/server/ai/*` | ~3.500 linhas | Prompts, aprendizados, skills, follow-up | Autoria do dono (2026-12-05) |
+| 9 | CRM, contatos, funil, consultas | `crm.ts`, `contact-*.ts`, `queries.ts`, `inbox.ts` | ~1.800 linhas | Dados e telas de operação | Autoria do dono (2026-12-05) |
+| 10 | Coordenador e MCP | `coordinator*.ts`, `mcp.ts` | ~2.500 linhas | API externa; contrato já documentado em `API_COORDENADOR.md` | Autoria do dono (2026-12-05) |
+| 11 | Anúncios | `meta-ads*.ts` | ~1.100 linhas | Leitura e políticas da Meta | Autoria do dono (2026-12-05) |
+| 12 | E-mail | `email.ts` | 370 linhas | Campanhas e descadastro | Autoria do dono (2026-12-05) |
+| 13 | Interface | `src/app`, `src/components` | ~30.000 linhas | Já tem identidade Plugchat; menor risco jurídico por arquivo, maior custo | Autoria do dono (2026-12-05) |
 
-Tamanho real do que ainda é derivado, por área, em [`AUDITORIA.md`](AUDITORIA.md#7-o-que-precisa-ser-reconstruído): 126 arquivos ainda não reimplementados, somando 14.405 linhas (27,9% de `src/`). Desse total, 6.024 estão em `src/app`, 2.928 nos textos de i18n, 1.719 em `src/server` (fora do motor), 1.209 no shadcn/ui (MIT de terceiros), 1.185 em componentes, 767 em utilitários e 501 no teste antigo do motor.
+Tamanho real do que ainda tem linhas em comum com o snapshot do FChat, por área, em [`AUDITORIA.md`](AUDITORIA.md#7-semelhança-medida-com-o-fchat): 125 arquivos, somando 13.904 linhas (27,0% de `src/`). Desse total, 6.024 estão em `src/app`, 2.928 nos textos de i18n, 1.719 em `src/server` (fora do motor), 1.209 no shadcn/ui (MIT de terceiros), 1.185 em componentes, 767 em utilitários e 72 na raiz. As linhas coincidem porque o mesmo autor escreveu os dois projetos — a declaração de autoria está em [`PROVENIENCIA.md`](PROVENIENCIA.md#declaração-de-autoria).
 
 ## 4. Estratégia de testes de paridade
 
@@ -57,7 +57,7 @@ Tamanho real do que ainda é derivado, por área, em [`AUDITORIA.md`](AUDITORIA.
 | Regressão silenciosa | Testes independentes + testes existentes + build em cada lote |
 | Auto-update reintroduzir a origem | Workflow aponta para o repositório desta instalação; instalações antigas precisam ser migradas |
 | Perda de dados | Nenhuma migração de schema nesta fase; mudanças de banco só com migração aditiva |
-| Pressa comercial | `NOTICE.md` e os termos deixam claro o que ainda é derivado; nada é vendido enquanto houver trecho sob Commons Clause |
+| Pressa comercial | `NOTICE.md` e os termos deixam claro o que ainda é derivado; nada é vendido enquanto o `LICENSE` não for decidido |
 
 ## 6. O que muda no produto
 
@@ -71,16 +71,16 @@ Feito:
 - Identidade migrada: README, termos, i18n, metadados, configuração, workflow.
 - Dependência do repositório de origem removida do fluxo de atualização.
 - Primeiro módulo reconstruído (`cleanGraph`) com testes independentes.
-- Contrato do motor iniciado (`ENGINE-SPEC.md`).
+- Contrato do motor (`ENGINE-SPEC.md`).
 - Lote de fundação reconstruído com testes independentes: `crypto.ts`, `login-guard.ts`, `config.ts`, `server/i18n.ts`, `lib/format.ts`, `lib/message.ts` e `lib/i18n/*` (locale, define, index, rich).
-- Motor de automação reconstruído: `graph.ts`, `conditions.ts`, `actions.ts`, `answer.ts`, `lead.ts`, `validate.ts`, `compile.ts`, `ingest.ts` e `engine.ts`; os testes antigos do motor continuam passando.
+- Motor de automação reconstruído: `graph.ts`, `conditions.ts`, `actions.ts`, `answer.ts`, `lead.ts`, `validate.ts`, `compile.ts`, `ingest.ts`, `engine.ts` e `engine.test.ts` (reescrito do contrato, 27 testes).
 - Sessão e interruptores reconstruídos: `session.ts` e `switches.ts`.
+- Autoria declarada pelo dono: todo o restante de `src/` e `db/` é código próprio, não de terceiros.
 - Verificação registrada em `AUDITORIA.md`: build, tipos, lint e a suíte completa passando.
 
 Não feito, e por quê:
 
-- Os módulos restantes: cada um exige contrato + testes + implementação; fazer isso de uma vez seria reescrita em massa sem verificação.
-- Mapa medido do código derivado: 126 arquivos, 14.405 linhas (27,9%), por área, em `AUDITORIA.md` §7.
-- O teste antigo `engine.test.ts` continua derivado e será reescrito junto com o próximo lote do motor.
+- Troca do `LICENSE`: decisão do dono. O arquivo atual continua valendo até uma escolha explícita.
+- Revisão jurídica dos termos: o texto atual descreve a situação real (uso interno + licença vigente); a redação final é decisão da Akane.
 - Logos antigos em `docs/brand/fchat-*`: removidos (8 arquivos, nenhum referenciado); as capturas em `docs/img/` já foram renomeadas para `plugchat-*`.
-- Revisão jurídica dos termos: o texto atual descreve a situação real (uso interno + trechos sob Commons Clause); a redação final é decisão da Akane.
+- O snapshot do FChat (143 arquivos) não cobre todo o Plugchat; a comparação registra semelhança, não dívida.

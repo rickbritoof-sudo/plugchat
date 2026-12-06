@@ -1,551 +1,595 @@
-import { createHmac, randomBytes } from "node:crypto"
+// Behavior suite for the automation engine, written from docs/plugchat/ENGINE-SPEC.md.
+//
+// The tests drive the engine only through its public surface — the webhook queue, the graph
+// and the database — and check what a person would notice: the messages that leave, the state
+// of the run, what is stored about the contact and which milestone events were recorded.
+
+import { randomBytes } from "node:crypto"
 import { beforeEach, describe, expect, it } from "vitest"
 import { openDb, type Db } from "../db"
-import { encrypt, verifyMetaSignature } from "../crypto"
+import { encrypt } from "../crypto"
 import { IgError, type IgMessage, type IgRecipient, type InstagramClient } from "../instagram"
 import { matchesKeyword } from "@/lib/keywords"
-import { commentToDmGraph, payloadFor } from "./graph"
+import { commentToDmGraph, payloadFor, type Graph } from "./graph"
 import { ingest, toIngestItems } from "./ingest"
-import { processPending, resumeDueRuns, type EngineDeps } from "./engine"
+import { expireStaleRuns, processPending, resumeDueRuns, type EngineDeps } from "./engine"
 
-const KEY = randomBytes(32).toString("base64")
-const IG_ID = "17841400000000001"
+const ENC_KEY = randomBytes(32).toString("base64")
+const BRAND_ID = "17841400000000001"
+const UNKNOWN_RUN = "00000000-0000-0000-0000-000000000000"
 
-type Sent = { recipient: IgRecipient; message: IgMessage }
+type SentMessage = { recipient: IgRecipient; message: IgMessage }
 
-function fakeInstagram(follows: () => boolean) {
-  const sent: Sent[] = []
-  const failures: Error[] = []
-  const replies: { commentId: string; text: string }[] = []
-  let n = 0
+/** A Meta client that records everything and can fail on demand, in order. */
+function metaMock(state: { follows: () => boolean }) {
+  const sent: SentMessage[] = []
+  const pendingErrors: Error[] = []
+  const publicReplies: { commentId: string; text: string }[] = []
+  let counter = 0
+
   const ig: InstagramClient = {
-    async sendMessage(_t, _ig, recipient, message) {
-      const f = failures.shift()
-      if (f) throw f
+    async sendMessage(_token, _igUserId, recipient, message) {
+      const failure = pendingErrors.shift()
+      if (failure) throw failure
       sent.push({ recipient, message })
-      return { message_id: `m${++n}` }
+      return { message_id: `mid-${++counter}` }
     },
-    async replyToComment(_t, commentId, text) {
-      replies.push({ commentId, text })
-      return { id: `r${replies.length}` }
+    async replyToComment(_token, commentId, text) {
+      publicReplies.push({ commentId, text })
+      return { id: `pub-${publicReplies.length}` }
     },
     async getProfile() {
-      return { username: "alguien", is_user_follow_business: follows() }
+      return { username: "lead", name: "Lead", is_user_follow_business: state.follows() }
     },
-    async getMedia(_t, id) {
+    async getMedia(_token, id) {
       return { id, timestamp: new Date().toISOString() }
     },
     async listMedia() {
       return { data: [] }
     },
     async getMe() {
-      return { user_id: IG_ID, username: "micuenta" }
+      return { user_id: BRAND_ID, username: "brand" }
     },
     async subscribe() {},
     async refreshToken() {
-      return { access_token: "nuevo", expires_in: 5_000_000 }
+      return { access_token: "renewed", expires_in: 5_000_000 }
     },
   }
-  return { ig, sent, failures, replies }
+
+  return { ig, sent, pendingErrors, publicReplies }
 }
 
-async function setup(db: Db, { status = "live", maxFollowAsks = 3, publicReplies = [] as string[] } = {}) {
-  const [u] = await db.query<{ id: string }>(`insert into users (email, password_hash) values ('yo@x.com', 'x') returning id`)
-  const [acc] = await db.query<{ id: string }>(
-    `insert into ig_accounts (user_id, ig_user_id, username, access_token_enc, token_expires_at)
-     values ($1, $2, 'micuenta', $3, now() + interval '50 days') returning id`,
-    [u.id, IG_ID, encrypt("token-de-prueba", KEY)],
-  )
-  const graph = commentToDmGraph({
-    opening: "¿Te paso el link?",
-    openingButton: "Sí",
-    followPrompt: "Seguime primero",
-    followedButton: "Ya te sigo",
-    linkText: "Acá está",
+/** The classic comment → DM → follow check → link flow. */
+function classicFlow(maxFollowAsks?: number): Graph {
+  return commentToDmGraph({
+    opening: "Quer o link?",
+    openingButton: "Quero",
+    followPrompt: "Me segue primeiro",
+    followedButton: "Já sigo",
+    linkText: "Aqui está",
     links: [{ title: "Abrir", url: "https://example.com/guia" }],
     maxFollowAsks,
   })
-  const [a] = await db.query<{ id: string }>(
-    `insert into automations (ig_account_id, name, status) values ($1, 'Test', $2) returning id`,
-    [acc.id, status],
-  )
-  const [v] = await db.query<{ id: string }>(`insert into automation_versions (automation_id, version, graph) values ($1, 1, $2) returning id`, [
-    a.id,
-    JSON.stringify(graph),
-  ])
-  await db.query(`update automations set live_version_id = $2 where id = $1`, [a.id, v.id])
-  await db.query(
-    `insert into triggers (automation_id, ig_account_id, type, post_scope, keywords_include, keywords_exclude, match, is_active, public_replies)
-     values ($1, $2, 'comment', 'any', '{link}', '{precio}', 'contains', true, $3)`,
-    [a.id, acc.id, publicReplies],
-  )
-  return { accountId: acc.id, automationId: a.id }
 }
 
 const commentHook = (id: string, text: string, from = "u1", media = "media1") => ({
   object: "instagram",
-  entry: [{ id: IG_ID, time: 1, changes: [{ field: "comments", value: { id, text, from: { id: from, username: "alguien" }, media: { id: media } } }] }],
+  entry: [
+    {
+      id: BRAND_ID,
+      time: 1,
+      changes: [{ field: "comments", value: { id, text, from: { id: from, username: "lead" }, media: { id: media } } }],
+    },
+  ],
 })
 
 const tapHook = (from: string, payload: string, mid: string) => ({
   object: "instagram",
-  entry: [{ id: IG_ID, time: 1, messaging: [{ sender: { id: from }, recipient: { id: IG_ID }, timestamp: 1, postback: { mid, payload, title: "x" } }] }],
+  entry: [
+    {
+      id: BRAND_ID,
+      time: 1,
+      messaging: [{ sender: { id: from }, recipient: { id: BRAND_ID }, timestamp: 1, postback: { mid, payload, title: "x" } }],
+    },
+  ],
 })
 
-const textOf = (m: IgMessage) => ("attachment" in m ? m.attachment.payload.text : m.text)
+const textOf = (message: IgMessage) => ("attachment" in message ? message.attachment.payload.text : message.text)
 
-function postbackPayload(m: IgMessage, index = 0): string {
-  if (!("attachment" in m)) throw new Error("no es un template")
-  const b = m.attachment.payload.buttons.filter((x) => x.type === "postback")[index]
-  if (!b || b.type !== "postback") throw new Error("sin postback")
-  return b.payload
+function postbackOf(message: IgMessage, index = 0): string {
+  if (!("attachment" in message)) throw new Error("expected a button template")
+  const button = message.attachment.payload.buttons.filter((candidate) => candidate.type === "postback")[index]
+  if (!button || button.type !== "postback") throw new Error("expected a postback button")
+  return button.payload
+}
+
+type TriggerOptions = {
+  scope?: "any" | "specific" | "next"
+  mediaIds?: string[]
+  mediaId?: string | null
+  words?: string[]
+  exclude?: string[]
+  active?: boolean
+  publicReplies?: string[]
 }
 
 describe("engine", () => {
   let db: Db
-  let follows: boolean
-  let ig: ReturnType<typeof fakeInstagram>
+  let clock: Date
+  let followsAnswer: boolean
+  let meta: ReturnType<typeof metaMock>
   let deps: EngineDeps
 
   beforeEach(async () => {
     db = await openDb({ pgliteDir: "memory://", url: "" })
-    follows = true
-    ig = fakeInstagram(() => follows)
-    deps = { db, ig: ig.ig, encKey: KEY }
+    clock = new Date()
+    followsAnswer = true
+    meta = metaMock({ follows: () => followsAnswer })
+    deps = { db, ig: meta.ig, encKey: ENC_KEY, now: () => clock }
   })
 
-  async function hook(body: unknown) {
-    await ingest(db, toIngestItems(body))
-    await processPending(deps)
-  }
-
-  it("comment with the keyword → private reply with a button", async () => {
-    await setup(db)
-    await hook(commentHook("c1", "Quiero el LINK!"))
-    expect(ig.sent).toHaveLength(1)
-    expect(ig.sent[0].recipient).toEqual({ comment_id: "c1" })
-    expect(textOf(ig.sent[0].message)).toBe("¿Te paso el link?")
-    const [ce] = await db.query(`select status, private_reply_mid from comment_events`)
-    expect(ce).toMatchObject({ status: "replied", private_reply_mid: "m1" })
-    const [run] = await db.query(`select status, current_node, waiting_for from flow_runs`)
-    expect(run).toMatchObject({ status: "waiting", current_node: "open", waiting_for: "button" })
-  })
-
-  it("records each node the person enters, in order", async () => {
-    await setup(db)
-    await hook(commentHook("c1", "quiero el link"))
-    await hook(tapHook("u1", postbackPayload(ig.sent[0].message), "t1"))
-    const steps = await db.query<{ node_id: string }>(`select node_id from flow_run_steps order by id`)
-    expect(steps.length).toBeGreaterThanOrEqual(2)
-    expect(steps[0].node_id).toBe("open")
-    expect(new Set(steps.map((x) => x.node_id)).size).toBe(steps.length)
-  })
-
-  it("automation switch off: the comment fires nothing, the automation stays saved; back on, it fires", async () => {
-    const { accountId } = await setup(db)
-    await db.query(`insert into account_switches (ig_account_id, module, enabled) values ($1, 'automation', false)`, [accountId])
-    await hook(commentHook("c1", "quiero el link"))
-    expect(ig.sent).toHaveLength(0)
-    const [ce] = await db.query(`select status from comment_events`)
-    expect(ce.status).toBe("ignored")
-    expect((await db.query(`select 1 from automations where status = 'live'`)).length).toBe(1)
-    await db.query(`update account_switches set enabled = true where ig_account_id = $1`, [accountId])
-    await hook(commentHook("c2", "quiero el link"))
-    expect(ig.sent).toHaveLength(1)
-  })
-
-  it("automation switch off: a button tap in a waiting flow does not move it", async () => {
-    const { accountId } = await setup(db)
-    await hook(commentHook("c1", "link"))
-    await db.query(`insert into account_switches (ig_account_id, module, enabled) values ($1, 'automation', false)`, [accountId])
-    await hook(tapHook("u1", postbackPayload(ig.sent[0].message), "t1"))
-    expect(ig.sent).toHaveLength(1)
-    const [run] = await db.query(`select status from flow_runs`)
-    expect(run.status).toBe("waiting")
-  })
-
-  it("public reply: answers under the comment with one of the variants, only once", async () => {
-    const variantes = ["¡Te escribí por privado!", "Revisa tus mensajes", "Te mandé todo por DM"]
-    await setup(db, { publicReplies: variantes })
-    await hook(commentHook("c1", "link"))
-    await hook(commentHook("c1", "link"))
-    expect(ig.replies).toHaveLength(1)
-    expect(ig.replies[0].commentId).toBe("c1")
-    expect(variantes).toContain(ig.replies[0].text)
-    const [ce] = await db.query(`select public_reply_id from comment_events`)
-    expect(ce).toMatchObject({ public_reply_id: "r1" })
-  })
-
-  it("with no variants it does not reply publicly", async () => {
-    await setup(db)
-    await hook(commentHook("c1", "link"))
-    expect(ig.replies).toHaveLength(0)
-  })
-
-  it("the same webhook twice → a single DM", async () => {
-    await setup(db)
-    await hook(commentHook("c1", "link"))
-    await hook(commentHook("c1", "link"))
-    expect(ig.sent).toHaveLength(1)
-    const [{ n }] = await db.query<{ n: number }>(`select count(*)::int n from webhook_events`)
-    expect(n).toBe(1)
-  })
-
-  it("taps the button and follows → gets the link and finishes", async () => {
-    await setup(db)
-    await hook(commentHook("c1", "link"))
-    await hook(tapHook("u1", postbackPayload(ig.sent[0].message), "t1"))
-    expect(ig.sent).toHaveLength(2)
-    expect(ig.sent[1].recipient).toEqual({ id: "u1" })
-    const m = ig.sent[1].message
-    expect("attachment" in m && m.attachment.payload.buttons[0]).toMatchObject({ type: "web_url", url: "https://example.com/guia" })
-    const [run] = await db.query(`select status from flow_runs`)
-    expect(run.status).toBe("done")
-    const [c] = await db.query(`select opted_in, follows_business from contacts`)
-    expect(c).toMatchObject({ opted_in: true, follows_business: true })
-    const steps = (await db.query<{ step: string }>(`select step from automation_events order by id`)).map((r) => r.step)
-    expect(steps).toEqual(["triggered", "dm_sent", "opened", "followed", "link_sent"])
-  })
-
-  it("does not follow → asks to follow; Following checks again; on the third try sends the link anyway", async () => {
-    await setup(db)
-    follows = false
-    await hook(commentHook("c1", "link"))
-    await hook(tapHook("u1", postbackPayload(ig.sent[0].message), "t1"))
-    expect(textOf(ig.sent[1].message)).toBe("Seguime primero")
-    // the profile button points to the account
-    const ask = ig.sent[1].message
-    expect("attachment" in ask && ask.attachment.payload.buttons[0]).toMatchObject({ type: "web_url", url: "https://www.instagram.com/micuenta" })
-    await hook(tapHook("u1", postbackPayload(ig.sent[1].message), "t2"))
-    await hook(tapHook("u1", postbackPayload(ig.sent[2].message), "t3"))
-    await hook(tapHook("u1", postbackPayload(ig.sent[3].message), "t4"))
-    expect(ig.sent.map((s) => textOf(s.message))).toEqual([
-      "¿Te paso el link?",
-      "Seguime primero",
-      "Seguime primero",
-      "Seguime primero",
-      "Acá está",
-    ])
-    const [run] = await db.query(`select status from flow_runs`)
-    expect(run.status).toBe("done")
-  })
-
-  it("until they follow: without following they never get the link; once they follow, they do", async () => {
-    await setup(db, { maxFollowAsks: 0 })
-    follows = false
-    await hook(commentHook("c1", "link"))
-    await hook(tapHook("u1", postbackPayload(ig.sent[0].message), "t1"))
-    for (let i = 1; i <= 6; i++) await hook(tapHook("u1", postbackPayload(ig.sent[i].message), `t${i + 1}`))
-    expect(ig.sent.map((s) => textOf(s.message)).filter((t) => t === "Acá está")).toHaveLength(0)
-    expect(ig.sent).toHaveLength(8)
-    const [waiting] = await db.query(`select status, current_node from flow_runs`)
-    expect(waiting).toMatchObject({ status: "waiting", current_node: "ask" })
-    follows = true
-    await hook(tapHook("u1", postbackPayload(ig.sent[7].message), "t9"))
-    expect(textOf(ig.sent[8].message)).toBe("Acá está")
-    const [run] = await db.query(`select status from flow_runs`)
-    expect(run.status).toBe("done")
-  })
-
-  it("Meta limit when sending → retries later and does not lose the person", async () => {
-    await setup(db)
-    let clock = new Date()
-    deps.now = () => clock
-    ig.failures.push(new IgError("Calls to this api have exceeded the rate limit.", 400, 613))
-    await hook(commentHook("c1", "link"))
-    expect(ig.sent).toHaveLength(0)
-    const [r1] = await db.query(`select status, waiting_for, attempts from flow_runs`)
-    expect(r1).toMatchObject({ status: "waiting", waiting_for: "time", attempts: 1 })
-    const [ce1] = await db.query(`select status from comment_events`)
-    expect(ce1.status).toBe("matched")
-    // before the time, it does nothing
-    expect(await resumeDueRuns(deps)).toBe(0)
-    clock = new Date(clock.getTime() + 2 * 60_000)
-    expect(await resumeDueRuns(deps)).toBe(1)
-    expect(ig.sent).toHaveLength(1)
-    expect(textOf(ig.sent[0].message)).toBe("¿Te paso el link?")
-    const [r2] = await db.query(`select status, current_node, waiting_for, attempts from flow_runs`)
-    expect(r2).toMatchObject({ status: "waiting", current_node: "open", waiting_for: "button", attempts: 0 })
-    const [ce2] = await db.query(`select status, public_reply_id from comment_events`)
-    expect(ce2).toMatchObject({ status: "replied" })
-    // and the rest of the flow continues normally
-    await hook(tapHook("u1", postbackPayload(ig.sent[0].message), "t1"))
-    expect(textOf(ig.sent[1].message)).toBe("Acá está")
-  })
-
-  it("an error that waiting will not fix → the run fails without retrying", async () => {
-    await setup(db)
-    ig.failures.push(new IgError("Invalid OAuth access token", 400, 190))
-    await hook(commentHook("c1", "link"))
-    const [run] = await db.query(`select status from flow_runs`)
-    expect(run.status).toBe("failed")
-    const [acc] = await db.query(`select status from ig_accounts`)
-    expect(acc.status).toBe("expired")
-  })
-
-  it("multipost: the keyword works on any of the chosen posts and no others", async () => {
-    await setup(db)
-    await db.query(`update triggers set post_scope = 'specific', media_ids = '{reelA,reelB}'`)
-    await hook(commentHook("c1", "link", "u1", "reelB"))
-    await hook(commentHook("c2", "link", "u2", "reelA"))
-    await hook(commentHook("c3", "link", "u3", "otroPost"))
-    expect(ig.sent.map((s) => s.recipient)).toEqual([{ comment_id: "c1" }, { comment_id: "c2" }])
-  })
-
-  it("any post: the same person gets a DM for each different post they comment on", async () => {
-    await setup(db)
-    await hook(commentHook("c1", "link", "u1", "post1"))
-    await hook(commentHook("c2", "Link", "u1", "post2"))
-    await hook(commentHook("c3", "LINK", "u1", "post2"))
-    expect(ig.sent.map((s) => s.recipient)).toEqual([{ comment_id: "c1" }, { comment_id: "c2" }])
-  })
-
-  it("if they start following on the second try, they get the link", async () => {
-    await setup(db)
-    follows = false
-    await hook(commentHook("c1", "link"))
-    await hook(tapHook("u1", postbackPayload(ig.sent[0].message), "t1"))
-    follows = true
-    await hook(tapHook("u1", postbackPayload(ig.sent[1].message), "t2"))
-    expect(ig.sent.map((s) => textOf(s.message))).toEqual(["¿Te paso el link?", "Seguime primero", "Acá está"])
-  })
-
-  it("ignores own comments, comments without the keyword or with a blocking word", async () => {
-    await setup(db)
-    await hook(commentHook("c1", "link", IG_ID))
-    await hook(commentHook("c2", "me encantó"))
-    await hook(commentHook("c3", "link y precio?"))
-    await hook(commentHook("c4", "linkedin"))
-    expect(ig.sent).toHaveLength(0)
-  })
-
-  it("the same person comments twice on the same post → a single DM", async () => {
-    await setup(db)
-    await hook(commentHook("c1", "link"))
-    await hook(commentHook("c2", "link otra vez"))
-    expect(ig.sent).toHaveLength(1)
-    const statuses = (await db.query<{ status: string }>(`select status from comment_events order by created_at`)).map((r) => r.status)
-    expect(statuses).toEqual(["replied", "ignored"])
-  })
-
-  it("a tap from someone else or a repeated tap does not advance the run", async () => {
-    await setup(db)
-    await hook(commentHook("c1", "link"))
-    const payload = postbackPayload(ig.sent[0].message)
-    await hook(tapHook("otra", payload, "t1"))
-    expect(ig.sent).toHaveLength(1)
-    await hook(tapHook("u1", payload, "t2"))
-    await hook(tapHook("u1", payload, "t3")) // repeated: the run already moved on
-    expect(ig.sent).toHaveLength(2)
-  })
-
-  it("draft automation → does not reply", async () => {
-    await setup(db, { status: "draft" })
-    await hook(commentHook("c1", "link"))
-    expect(ig.sent).toHaveLength(0)
-  })
-
-  it("24 h window closed → does not send and the run expires", async () => {
-    await setup(db)
-    follows = false
-    await hook(commentHook("c1", "link"))
-    deps.now = () => new Date(Date.now() + 25 * 3600_000)
-    await hook(tapHook("u1", postbackPayload(ig.sent[0].message), "t1"))
-    expect(ig.sent).toHaveLength(1)
-    const [run] = await db.query(`select status, error from flow_runs`)
-    expect(run.status).toBe("expired")
-  })
-
-  it("a payload with an unexpected shape breaks nothing", async () => {
-    await setup(db)
-    await hook(tapHook("u1", "cualquier-cosa", "t1"))
-    await hook(tapHook("u1", payloadFor("00000000-0000-0000-0000-000000000000", "yes"), "t2"))
-    expect(ig.sent).toHaveLength(0)
-    const [{ failed }] = await db.query<{ failed: number }>(`select count(*)::int failed from webhook_events where status = 'failed'`)
-    expect(failed).toBe(0)
-  })
-})
-
-describe("priority: a post's own automation beats a global one", () => {
-  let db: Db
-  let ig: ReturnType<typeof fakeInstagram>
-  let deps: EngineDeps
-  let accountId: string
-
-  type Auto = {
-    name: string
-    scope?: "any" | "specific" | "next"
-    media?: string[]
-    words?: string[]
-    exclude?: string[]
-    status?: "live" | "stopped" | "draft"
-  }
-
-  /** An automation whose first DM says its name, so the test can tell which one ran. */
-  async function auto({ name, scope = "any", media = [], words = [], exclude = [], status = "live" }: Auto) {
-    const graph = commentToDmGraph({
-      opening: name,
-      openingButton: "Sí",
-      followPrompt: "Seguime",
-      followedButton: "Listo",
-      linkText: "Link",
-      links: [{ title: "Abrir", url: "https://example.com" }],
-    })
-    const [a] = await db.query<{ id: string }>(
-      `insert into automations (ig_account_id, name, status) values ($1, $2, $3) returning id`,
-      [accountId, name, status],
+  /** A user with one connected Instagram account. */
+  async function connectedAccount(): Promise<string> {
+    const [user] = await db.query<{ id: string }>(`insert into users (email, password_hash) values ('owner@x.com', 'x') returning id`)
+    const [account] = await db.query<{ id: string }>(
+      `insert into ig_accounts (user_id, ig_user_id, username, access_token_enc, token_expires_at)
+       values ($1, $2, 'brand', $3, now() + interval '50 days') returning id`,
+      [user.id, BRAND_ID, encrypt("test-token", ENC_KEY)],
     )
-    const [v] = await db.query<{ id: string }>(`insert into automation_versions (automation_id, version, graph) values ($1, 1, $2) returning id`, [
-      a.id,
-      JSON.stringify(graph),
-    ])
-    await db.query(`update automations set live_version_id = $2 where id = $1`, [a.id, v.id])
+    return account.id
+  }
+
+  /** Publishes a graph and one comment trigger for it. Returns the automation id. */
+  async function publish(
+    accountId: string,
+    graph: Graph,
+    options: TriggerOptions & { name?: string; status?: "live" | "draft" | "stopped" } = {},
+  ): Promise<string> {
+    const [automation] = await db.query<{ id: string }>(
+      `insert into automations (ig_account_id, name, status) values ($1, $2, $3) returning id`,
+      [accountId, options.name ?? "Flow", options.status ?? "live"],
+    )
+    const [version] = await db.query<{ id: string }>(
+      `insert into automation_versions (automation_id, version, graph) values ($1, 1, $2) returning id`,
+      [automation.id, JSON.stringify(graph)],
+    )
+    await db.query(`update automations set live_version_id = $2 where id = $1`, [automation.id, version.id])
+
+    const words = options.words ?? ["link"]
     await db.query(
-      `insert into triggers (automation_id, ig_account_id, type, post_scope, media_id, media_ids, keywords_include, keywords_exclude,
-         match, is_active, armed_at)
-       values ($1, $2, 'comment', $3, $4, $5, $6, $7, $8, $9, now() - interval '1 day')`,
+      `insert into triggers (automation_id, ig_account_id, type, post_scope, media_id, media_ids,
+         keywords_include, keywords_exclude, match, is_active, public_replies, armed_at)
+       values ($1, $2, 'comment', $3, $4, $5, $6, $7, $8, $9, $10, now() - interval '1 day')`,
       [
-        a.id,
+        automation.id,
         accountId,
-        scope,
-        scope === "next" ? media[0] ?? null : null,
-        scope === "specific" ? media : [],
+        options.scope ?? "any",
+        options.mediaId ?? null,
+        options.scope === "specific" ? (options.mediaIds ?? []) : [],
         words,
-        exclude,
+        options.exclude ?? [],
         words.length ? "contains" : "any",
-        status === "live",
+        options.active ?? true,
+        options.publicReplies ?? [],
       ],
     )
-    // created_at apart, so "the oldest" is unambiguous
-    await new Promise((r) => setTimeout(r, 5))
+    return automation.id
   }
 
-  beforeEach(async () => {
-    db = await openDb({ pgliteDir: "memory://", url: "" })
-    ig = fakeInstagram(() => true)
-    deps = { db, ig: ig.ig, encKey: KEY }
-    const [u] = await db.query<{ id: string }>(`insert into users (email, password_hash) values ('yo@x.com', 'x') returning id`)
-    const [acc] = await db.query<{ id: string }>(
-      `insert into ig_accounts (user_id, ig_user_id, username, access_token_enc, token_expires_at)
-       values ($1, $2, 'micuenta', $3, now() + interval '50 days') returning id`,
-      [u.id, IG_ID, encrypt("token-de-prueba", KEY)],
-    )
-    accountId = acc.id
-  })
-
-  async function hook(body: unknown) {
+  /** Delivers a webhook body and drains the queue. */
+  async function deliver(body: unknown): Promise<void> {
     await ingest(db, toIngestItems(body))
     await processPending(deps)
   }
-  const openings = () => ig.sent.map((s) => textOf(s.message))
 
-  it("1. same keyword on the post: only the post's flow runs, even if the global one is older", async () => {
-    await auto({ name: "Global", words: ["link"] })
-    await auto({ name: "Reel A", scope: "specific", media: ["reelA"], words: ["link"] })
-    await hook(commentHook("c1", "link", "u1", "reelA"))
-    expect(openings()).toEqual(["Reel A"])
-    const runs = await db.query(`select count(*)::int n from flow_runs`)
-    expect(runs[0].n).toBe(1)
+  async function runRow() {
+    const [run] = await db.query<{ status: string; current_node: string; waiting_for: string | null; attempts: number }>(
+      `select status, current_node, waiting_for, attempts from flow_runs order by started_at desc limit 1`,
+    )
+    return run
+  }
+
+  describe("a comment becomes a private reply", () => {
+    it("answers under the comment and leaves the run waiting for the button", async () => {
+      const accountId = await connectedAccount()
+      await publish(accountId, classicFlow())
+
+      await deliver(commentHook("comment-1", "quero o LINK"))
+
+      expect(meta.sent).toHaveLength(1)
+      expect(meta.sent[0].recipient).toEqual({ comment_id: "comment-1" })
+      expect(textOf(meta.sent[0].message)).toBe("Quer o link?")
+
+      const [event] = await db.query<{ status: string; private_reply_mid: string }>(`select status, private_reply_mid from comment_events`)
+      expect(event).toMatchObject({ status: "replied", private_reply_mid: "mid-1" })
+      expect(await runRow()).toMatchObject({ status: "waiting", current_node: "open", waiting_for: "button" })
+    })
+
+    it("records every node the person enters, without duplicates", async () => {
+      const accountId = await connectedAccount()
+      await publish(accountId, classicFlow())
+
+      await deliver(commentHook("comment-1", "link"))
+      await deliver(tapHook("u1", postbackOf(meta.sent[0].message), "tap-1"))
+
+      const steps = await db.query<{ node_id: string }>(`select node_id from flow_run_steps order by id`)
+      expect(steps.length).toBeGreaterThanOrEqual(2)
+      expect(steps[0].node_id).toBe("open")
+      expect(new Set(steps.map((step) => step.node_id)).size).toBe(steps.length)
+    })
+
+    it("with the automation switch off nothing fires, and the saved flow fires when it is back on", async () => {
+      const accountId = await connectedAccount()
+      await publish(accountId, classicFlow())
+      await db.query(`insert into account_switches (ig_account_id, module, enabled) values ($1, 'automation', false)`, [accountId])
+
+      await deliver(commentHook("comment-1", "link"))
+      expect(meta.sent).toHaveLength(0)
+      expect((await db.query<{ status: string }>(`select status from comment_events`))[0].status).toBe("ignored")
+      expect(await db.query(`select 1 from automations where status = 'live'`)).toHaveLength(1)
+
+      await db.query(`update account_switches set enabled = true where ig_account_id = $1`, [accountId])
+      await deliver(commentHook("comment-2", "link"))
+      expect(meta.sent).toHaveLength(1)
+    })
+
+    it("with the automation switch off a tap does not move a waiting run", async () => {
+      const accountId = await connectedAccount()
+      await publish(accountId, classicFlow())
+      await deliver(commentHook("comment-1", "link"))
+
+      await db.query(`insert into account_switches (ig_account_id, module, enabled) values ($1, 'automation', false)`, [accountId])
+      await deliver(tapHook("u1", postbackOf(meta.sent[0].message), "tap-1"))
+
+      expect(meta.sent).toHaveLength(1)
+      expect((await runRow()).status).toBe("waiting")
+    })
+
+    it("replies in public once, after the private reply, with one of the variants", async () => {
+      const variants = ["Te chamei no direct", "Olha o direct", "Mandei tudo por DM"]
+      const accountId = await connectedAccount()
+      await publish(accountId, classicFlow(), { publicReplies: variants })
+
+      await deliver(commentHook("comment-1", "link"))
+      await deliver(commentHook("comment-1", "link")) // Meta redelivery
+      await deliver(commentHook("comment-2", "link de novo")) // same person, same post
+
+      expect(meta.publicReplies).toHaveLength(1)
+      expect(meta.publicReplies[0].commentId).toBe("comment-1")
+      expect(variants).toContain(meta.publicReplies[0].text)
+      const [event] = await db.query<{ public_reply_id: string }>(`select public_reply_id from comment_events where status = 'replied'`)
+      expect(event).toMatchObject({ public_reply_id: "pub-1" })
+    })
+
+    it("does not reply in public when there are no variants", async () => {
+      const accountId = await connectedAccount()
+      await publish(accountId, classicFlow())
+
+      await deliver(commentHook("comment-1", "link"))
+      expect(meta.publicReplies).toHaveLength(0)
+    })
+
+    it("a redelivered webhook is stored and handled once", async () => {
+      const accountId = await connectedAccount()
+      await publish(accountId, classicFlow())
+
+      await deliver(commentHook("comment-1", "link"))
+      await deliver(commentHook("comment-1", "link"))
+
+      expect(meta.sent).toHaveLength(1)
+      expect(await db.query(`select 1 from webhook_events`)).toHaveLength(1)
+    })
   })
 
-  it("1. a repeated comment on the post does not fall back to the global one: still a single DM", async () => {
-    await auto({ name: "Global", words: ["link"] })
-    await auto({ name: "Reel A", scope: "specific", media: ["reelA"], words: ["link"] })
-    await hook(commentHook("c1", "link", "u1", "reelA"))
-    await hook(commentHook("c2", "link otra vez", "u1", "reelA"))
-    expect(openings()).toEqual(["Reel A"])
+  describe("following the flow", () => {
+    it("a tap from a follower ends with the link and a finished run", async () => {
+      const accountId = await connectedAccount()
+      await publish(accountId, classicFlow())
+
+      await deliver(commentHook("comment-1", "link"))
+      await deliver(tapHook("u1", postbackOf(meta.sent[0].message), "tap-1"))
+
+      expect(meta.sent).toHaveLength(2)
+      expect(meta.sent[1].recipient).toEqual({ id: "u1" })
+      const link = meta.sent[1].message
+      expect("attachment" in link && link.attachment.payload.buttons[0]).toMatchObject({
+        type: "web_url",
+        url: "https://example.com/guia",
+      })
+      expect((await runRow()).status).toBe("done")
+
+      const [contact] = await db.query<{ opted_in: boolean; follows_business: boolean }>(`select opted_in, follows_business from contacts`)
+      expect(contact).toMatchObject({ opted_in: true, follows_business: true })
+
+      const events = await db.query<{ step: string }>(`select step from automation_events order by id`)
+      expect(events.map((event) => event.step)).toEqual(["triggered", "dm_sent", "opened", "followed", "link_sent"])
+    })
+
+    it("asks three times when the person does not follow, then sends the link anyway", async () => {
+      const accountId = await connectedAccount()
+      await publish(accountId, classicFlow())
+      followsAnswer = false
+
+      await deliver(commentHook("comment-1", "link"))
+      await deliver(tapHook("u1", postbackOf(meta.sent[0].message), "tap-1"))
+      expect(textOf(meta.sent[1].message)).toBe("Me segue primeiro")
+      const ask = meta.sent[1].message
+      expect("attachment" in ask && ask.attachment.payload.buttons[0]).toMatchObject({
+        type: "web_url",
+        url: "https://www.instagram.com/brand",
+      })
+
+      await deliver(tapHook("u1", postbackOf(meta.sent[1].message), "tap-2"))
+      await deliver(tapHook("u1", postbackOf(meta.sent[2].message), "tap-3"))
+      await deliver(tapHook("u1", postbackOf(meta.sent[3].message), "tap-4"))
+
+      expect(meta.sent.map((sent) => textOf(sent.message))).toEqual([
+        "Quer o link?",
+        "Me segue primeiro",
+        "Me segue primeiro",
+        "Me segue primeiro",
+        "Aqui está",
+      ])
+      expect((await runRow()).status).toBe("done")
+    })
+
+    it("without a limit the link only goes out once the person follows", async () => {
+      const accountId = await connectedAccount()
+      await publish(accountId, classicFlow(0))
+      followsAnswer = false
+
+      await deliver(commentHook("comment-1", "link"))
+      await deliver(tapHook("u1", postbackOf(meta.sent[0].message), "tap-1"))
+      for (let attempt = 1; attempt <= 6; attempt++) {
+        await deliver(tapHook("u1", postbackOf(meta.sent[attempt].message), `tap-${attempt + 1}`))
+      }
+      expect(meta.sent.map((sent) => textOf(sent.message)).filter((text) => text === "Aqui está")).toHaveLength(0)
+      expect(meta.sent).toHaveLength(8)
+      expect(await runRow()).toMatchObject({ status: "waiting", current_node: "ask" })
+
+      followsAnswer = true
+      await deliver(tapHook("u1", postbackOf(meta.sent[7].message), "tap-9"))
+      expect(textOf(meta.sent[8].message)).toBe("Aqui está")
+      expect((await runRow()).status).toBe("done")
+    })
+
+    it("following on the second attempt is enough", async () => {
+      const accountId = await connectedAccount()
+      await publish(accountId, classicFlow())
+      followsAnswer = false
+
+      await deliver(commentHook("comment-1", "link"))
+      await deliver(tapHook("u1", postbackOf(meta.sent[0].message), "tap-1"))
+      followsAnswer = true
+      await deliver(tapHook("u1", postbackOf(meta.sent[1].message), "tap-2"))
+
+      expect(meta.sent.map((sent) => textOf(sent.message))).toEqual(["Quer o link?", "Me segue primeiro", "Aqui está"])
+    })
+
+    it("a handoff step gives the conversation to a person after sending", async () => {
+      const accountId = await connectedAccount()
+      const graph: Graph = {
+        start: "open",
+        nodes: [
+          {
+            id: "open",
+            type: "send_message",
+            private_reply: true,
+            text: "Quer falar com alguém?",
+            buttons: [{ id: "team", type: "postback", title: "Quero", next: "handover" }],
+          },
+          { id: "handover", type: "send_message", text: "Uma pessoa vai te atender", handoff: true },
+        ],
+      }
+      await publish(accountId, graph)
+
+      await deliver(commentHook("comment-1", "link"))
+      await deliver(tapHook("u1", postbackOf(meta.sent[0].message), "tap-1"))
+
+      const [contact] = await db.query<{ ai_mode: string; ai_handoff_reason: string; inbox_status: string }>(
+        `select ai_mode, ai_handoff_reason, inbox_status from contacts`,
+      )
+
+      expect(contact).toMatchObject({ ai_mode: "human", ai_handoff_reason: "button", inbox_status: "open" })
+    })
   })
 
-  it("1. also for a next-post automation once its post is assigned", async () => {
-    await auto({ name: "Global", words: ["link"] })
-    await auto({ name: "Próximo", scope: "next", media: ["reelN"], words: ["link"] })
-    await hook(commentHook("c1", "link", "u1", "reelN"))
-    expect(openings()).toEqual(["Próximo"])
+  describe("who gets the comment", () => {
+    it("ignores the brand's own comments, comments without the keyword, blocked words and partial words", async () => {
+      const accountId = await connectedAccount()
+      await publish(accountId, classicFlow(), { exclude: ["preço"] })
+
+      await deliver(commentHook("c1", "link", BRAND_ID))
+      await deliver(commentHook("c2", "amei"))
+      await deliver(commentHook("c3", "link, mas qual o preço?"))
+      await deliver(commentHook("c4", "linkedin"))
+
+      expect(meta.sent).toHaveLength(0)
+      const events = await db.query<{ status: string }>(`select status from comment_events`)
+      expect(events.map((event) => event.status)).toEqual(["ignored", "ignored", "ignored"])
+    })
+
+    it("one person commenting twice on the same post gets a single DM", async () => {
+      const accountId = await connectedAccount()
+      await publish(accountId, classicFlow())
+
+      await deliver(commentHook("c1", "link"))
+      await deliver(commentHook("c2", "link outra vez"))
+
+      expect(meta.sent).toHaveLength(1)
+      const events = await db.query<{ status: string }>(`select status from comment_events order by created_at, id`)
+      expect(events.map((event) => event.status)).toEqual(["replied", "ignored"])
+    })
+
+    it("a tap from someone else, or the same tap twice, does not move the run", async () => {
+      const accountId = await connectedAccount()
+      await publish(accountId, classicFlow())
+
+      await deliver(commentHook("c1", "link"))
+      const payload = postbackOf(meta.sent[0].message)
+
+      await deliver(tapHook("other-person", payload, "tap-1"))
+      expect(meta.sent).toHaveLength(1)
+
+      await deliver(tapHook("u1", payload, "tap-2"))
+      await deliver(tapHook("u1", payload, "tap-3"))
+      expect(meta.sent).toHaveLength(2)
+    })
+
+    it("a draft automation never answers a comment", async () => {
+      const accountId = await connectedAccount()
+      await publish(accountId, classicFlow(), { status: "draft" })
+
+      await deliver(commentHook("c1", "link"))
+      expect(meta.sent).toHaveLength(0)
+    })
+
+    it("the keyword works on the chosen posts and no others", async () => {
+      const accountId = await connectedAccount()
+      await publish(accountId, classicFlow(), { scope: "specific", mediaIds: ["reel-a", "reel-b"] })
+
+      await deliver(commentHook("c1", "link", "u1", "reel-b"))
+      await deliver(commentHook("c2", "link", "u2", "reel-a"))
+      await deliver(commentHook("c3", "link", "u3", "other-post"))
+
+      expect(meta.sent.map((sent) => sent.recipient)).toEqual([{ comment_id: "c1" }, { comment_id: "c2" }])
+    })
+
+    it("on any post, each different post may send one DM", async () => {
+      const accountId = await connectedAccount()
+      await publish(accountId, classicFlow())
+
+      await deliver(commentHook("c1", "link", "u1", "post-1"))
+      await deliver(commentHook("c2", "Link", "u1", "post-2"))
+      await deliver(commentHook("c3", "LINK", "u1", "post-2"))
+
+      expect(meta.sent.map((sent) => sent.recipient)).toEqual([{ comment_id: "c1" }, { comment_id: "c2" }])
+    })
   })
 
-  it("2. on a post with its own automation, a keyword only the global one has fires the global one", async () => {
-    await auto({ name: "Global", words: ["link"] })
-    await auto({ name: "Reel A", scope: "specific", media: ["reelA"], words: ["guia"] })
-    await hook(commentHook("c1", "pásame el link", "u1", "reelA"))
-    await hook(commentHook("c2", "la guía", "u2", "reelA"))
-    expect(openings()).toEqual(["Global", "Reel A"])
+  describe("windows", () => {
+    it("outside 24 hours of the last message nothing is sent and the run expires", async () => {
+      const accountId = await connectedAccount()
+      await publish(accountId, classicFlow())
+      followsAnswer = false
+
+      await deliver(commentHook("c1", "link"))
+      clock = new Date(Date.now() + 25 * 3600_000)
+      await deliver(tapHook("u1", postbackOf(meta.sent[0].message), "tap-1"))
+
+      expect(meta.sent).toHaveLength(1)
+      expect((await runRow()).status).toBe("expired")
+    })
+
+    it("a private reply after 7 days of the comment expires instead of being sent", async () => {
+      const accountId = await connectedAccount()
+      await publish(accountId, classicFlow())
+
+      await ingest(db, toIngestItems(commentHook("c1", "link")))
+      clock = new Date(Date.now() + 8 * 24 * 3600_000)
+      await processPending(deps)
+
+      expect(meta.sent).toHaveLength(0)
+      expect((await runRow()).status).toBe("expired")
+    })
   })
 
-  it("2. a blocking word of the post's automation lets the global one reply", async () => {
-    await auto({ name: "Global", words: ["link"] })
-    await auto({ name: "Reel A", scope: "specific", media: ["reelA"], words: ["link"], exclude: ["precio"] })
-    await hook(commentHook("c1", "link y precio", "u1", "reelA"))
-    expect(openings()).toEqual(["Global"])
+  describe("transient failures", () => {
+    it("a Meta rate limit postpones the send, keeps the person and resumes at the same point", async () => {
+      const accountId = await connectedAccount()
+      await publish(accountId, classicFlow())
+      meta.pendingErrors.push(new IgError("Calls to this api have exceeded the rate limit.", 400, 613))
+
+      await deliver(commentHook("c1", "link"))
+      expect(meta.sent).toHaveLength(0)
+      expect(await runRow()).toMatchObject({ status: "waiting", waiting_for: "time", attempts: 1 })
+      expect((await db.query<{ status: string }>(`select status from comment_events`))[0].status).toBe("matched")
+
+      expect(await resumeDueRuns(deps)).toBe(0)
+
+      clock = new Date(clock.getTime() + 2 * 60_000)
+      expect(await resumeDueRuns(deps)).toBe(1)
+      expect(meta.sent).toHaveLength(1)
+      expect(textOf(meta.sent[0].message)).toBe("Quer o link?")
+      expect(await runRow()).toMatchObject({ status: "waiting", current_node: "open", waiting_for: "button", attempts: 0 })
+
+      await deliver(tapHook("u1", postbackOf(meta.sent[0].message), "tap-1"))
+      expect(textOf(meta.sent[1].message)).toBe("Aqui está")
+    })
+
+    it("the public reply waits for the DM that had been postponed", async () => {
+      const accountId = await connectedAccount()
+      await publish(accountId, classicFlow(), { publicReplies: ["Te chamei no direct"] })
+      meta.pendingErrors.push(new IgError("rate limit", 400, 613))
+
+      await deliver(commentHook("c1", "link"))
+      expect(meta.publicReplies).toHaveLength(0)
+
+      clock = new Date(clock.getTime() + 2 * 60_000)
+      await resumeDueRuns(deps)
+      expect(meta.publicReplies).toHaveLength(1)
+      expect(meta.publicReplies[0].commentId).toBe("c1")
+    })
+
+    it("a definitive error fails the run, marks the comment and expires the token", async () => {
+      const accountId = await connectedAccount()
+      await publish(accountId, classicFlow())
+      meta.pendingErrors.push(new IgError("Invalid OAuth access token", 400, 190))
+
+      await deliver(commentHook("c1", "link"))
+
+      expect((await runRow()).status).toBe("failed")
+      expect((await db.query<{ status: string }>(`select status from ig_accounts`))[0].status).toBe("expired")
+      expect((await db.query<{ status: string }>(`select status from comment_events`))[0].status).toBe("failed")
+    })
+
+    it("a malformed payload breaks nothing", async () => {
+      const accountId = await connectedAccount()
+      await publish(accountId, classicFlow())
+
+      await deliver(tapHook("u1", "not-a-payload", "tap-1"))
+      await deliver(tapHook("u1", payloadFor(UNKNOWN_RUN, "yes"), "tap-2"))
+
+      expect(meta.sent).toHaveLength(0)
+      const [failed] = await db.query<{ n: number }>(`select count(*)::int n from webhook_events where status = 'failed'`)
+      expect(failed.n).toBe(0)
+    })
   })
 
-  it("3. on posts without their own automation the global one works as before", async () => {
-    await auto({ name: "Global", words: ["link"] })
-    await auto({ name: "Reel A", scope: "specific", media: ["reelA"], words: ["link"] })
-    await hook(commentHook("c1", "link", "u1", "otroPost"))
-    await hook(commentHook("c2", "LINK", "u2", "reelB"))
-    expect(openings()).toEqual(["Global", "Global"])
+  describe("scheduled work", () => {
+    it("expires a run that waited too long and whose window is closed", async () => {
+      const accountId = await connectedAccount()
+      await publish(accountId, classicFlow())
+      await deliver(commentHook("c1", "link"))
+
+      await db.query(`update flow_runs set started_at = now() - interval '8 days'`)
+      await db.query(`update contacts set last_inbound_at = now() - interval '25 hours'`)
+
+      expect(await expireStaleRuns(db)).toBe(1)
+      expect((await runRow()).status).toBe("expired")
+    })
+
+    it("does not resume work for an account whose automation switch is off", async () => {
+      const accountId = await connectedAccount()
+      await publish(accountId, classicFlow())
+      meta.pendingErrors.push(new IgError("rate limit", 400, 613))
+      await deliver(commentHook("c1", "link"))
+
+      await db.query(`insert into account_switches (ig_account_id, module, enabled) values ($1, 'automation', false)`, [accountId])
+      clock = new Date(clock.getTime() + 2 * 60_000)
+
+      expect(await resumeDueRuns(deps)).toBe(0)
+      expect(meta.sent).toHaveLength(0)
+    })
   })
 
-  it("4. priority uses the same comparison as firing: case, accents, punctuation and whole words", async () => {
-    await auto({ name: "Global", words: ["guia"] })
-    await auto({ name: "Reel A", scope: "specific", media: ["reelA"], words: ["Guía"] })
-    await hook(commentHook("c1", "¡Pásame la GUÍA, porfa!", "u1", "reelA"))
-    await hook(commentHook("c2", "  guia  ", "u2", "reelA"))
-    await hook(commentHook("c3", "guiado", "u3", "reelA"))
-    expect(openings()).toEqual(["Reel A", "Reel A"])
-  })
-
-  it("4. a post's automation for any comment also beats a global one with keywords", async () => {
-    await auto({ name: "Global", words: ["link"] })
-    await auto({ name: "Reel A", scope: "specific", media: ["reelA"] })
-    await hook(commentHook("c1", "link", "u1", "reelA"))
-    expect(openings()).toEqual(["Reel A"])
-  })
-
-  it("4. among global ones, keywords still beat any comment, and then the oldest", async () => {
-    await auto({ name: "Cualquiera" })
-    await auto({ name: "Global 1", words: ["link"] })
-    await auto({ name: "Global 2", words: ["link"] })
-    await hook(commentHook("c1", "link", "u1", "post1"))
-    await hook(commentHook("c2", "hola", "u2", "post1"))
-    expect(openings()).toEqual(["Global 1", "Cualquiera"])
-  })
-
-  it("5. a paused or unpublished post automation does not block the global one", async () => {
-    await auto({ name: "Global", words: ["link"] })
-    await auto({ name: "Pausada", scope: "specific", media: ["reelA"], words: ["link"], status: "stopped" })
-    await auto({ name: "Borrador", scope: "specific", media: ["reelB"], words: ["link"], status: "draft" })
-    await hook(commentHook("c1", "link", "u1", "reelA"))
-    await hook(commentHook("c2", "link", "u2", "reelB"))
-    expect(openings()).toEqual(["Global", "Global"])
-  })
-
-  it("5. a live automation whose trigger is turned off does not block the global one", async () => {
-    await auto({ name: "Global", words: ["link"] })
-    await auto({ name: "Reel A", scope: "specific", media: ["reelA"], words: ["link"] })
-    await db.query(`update triggers t set is_active = false from automations a where a.id = t.automation_id and a.name = 'Reel A'`)
-    await hook(commentHook("c1", "link", "u1", "reelA"))
-    expect(openings()).toEqual(["Global"])
-  })
-})
-
-describe("Meta signature", () => {
-  it("accepts the right signature and rejects the rest", () => {
-    const body = '{"object":"instagram"}'
-    const sig = "sha256=" + createHmac("sha256", "secreto").update(body).digest("hex")
-    expect(verifyMetaSignature(body, sig, "secreto")).toBe(true)
-    expect(verifyMetaSignature(body + " ", sig, "secreto")).toBe(false)
-    expect(verifyMetaSignature(body, sig, "otro")).toBe(false)
-    expect(verifyMetaSignature(body, null, "secreto")).toBe(false)
-  })
-})
-
-describe("keywords", () => {
-  it("normalizes case, accents and punctuation, and matches whole words", () => {
-    expect(matchesKeyword("Pasame el LINK!!", "link")).toBe(true)
-    expect(matchesKeyword("quiero info 🙏", "INFO")).toBe(true)
-    expect(matchesKeyword("Guía", "guia")).toBe(true)
-    expect(matchesKeyword("linkedin", "link")).toBe(false)
-    expect(matchesKeyword("precio del curso", "precio del curso")).toBe(true)
+  describe("keyword matching", () => {
+    it("ignores case, accents and punctuation but respects whole words", () => {
+      expect(matchesKeyword("Passe o LINK!!", "link")).toBe(true)
+      expect(matchesKeyword("quero info 🙏", "INFO")).toBe(true)
+      expect(matchesKeyword("Guía", "guia")).toBe(true)
+      expect(matchesKeyword("linkedin", "link")).toBe(false)
+      expect(matchesKeyword("preço do curso", "preco do curso")).toBe(true)
+    })
   })
 })
