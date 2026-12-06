@@ -16,6 +16,21 @@ Registro por módulo. "Derivado" significa que o arquivo veio do FChat, mesmo qu
 | `src/server/update.ts` | Derivado, alterado | 2026-12-05 | Estrutura de origem; origem da versão e nomes de workflow já são do Plugchat |
 | `src/server/engine/clean.ts` | **Original** | 2026-12-05 | Reimplementado a partir do contrato; mesma API pública |
 | `src/server/engine/clean.independent.test.ts` | Original | 2026-12-05 | Testes de comportamento |
+| `src/server/crypto.ts` | **Original** | 2026-12-05 | Reimplementado do contrato observável; mesmos formatos de token, hash e assinatura |
+| `src/server/crypto.independent.test.ts` | Original | 2026-12-05 | Cifra, senha, comparação e assinatura da Meta |
+| `src/server/login-guard.ts` | **Original** | 2026-12-05 | Reimplementado; mesmos limites e mesmas tabelas |
+| `src/server/login-guard.independent.test.ts` | Original | 2026-12-05 | Limites por IP, limite global, limpeza e concorrência |
+| `src/server/config.ts` | **Original** | 2026-12-05 | Reimplementado com um descritor por provedor; mesmas chaves e variáveis |
+| `src/server/config.independent.test.ts` | Original | 2026-12-05 | Segredos gerados, apps da Meta e configurações |
+| `src/server/i18n.ts` | **Original** | 2026-12-05 | Mesmas funções de idioma por página e por requisição |
+| `src/lib/format.ts` | **Original** | 2026-12-05 | Tempo relativo, números, prazo e janela de 24 h |
+| `src/lib/format.independent.test.ts` | Original | 2026-12-05 | Limites de tempo, arredondamento e textos de escopo |
+| `src/lib/message.ts` | **Original** | 2026-12-05 | Validação de mensagem com os mesmos limites e a mesma ordem de erros |
+| `src/lib/message.independent.test.ts` | Original | 2026-12-05 | Limites, URLs, botões e ordem dos problemas |
+| `src/lib/i18n/locale.ts` | **Original** | 2026-12-05 | Escolha de idioma, formatação, plural e aspas |
+| `src/lib/i18n/locale.independent.test.ts` | Original | 2026-12-05 | Accept-Language, cookie, placeholders e plural |
+| `src/lib/i18n/define.ts`, `index.ts`, `rich.tsx` | **Original** | 2026-12-05 | Registro de textos e marcações; comportamento equivalente |
+| `src/lib/i18n/registry.independent.test.ts` | Original | 2026-12-05 | Registro por idioma e renderização das marcações |
 | `src/server/engine/*` (resto) | Derivado | — | A substituir |
 | `src/server/**` (resto) | Derivado | — | A substituir |
 | `src/app/**`, `src/components/**` (resto) | Derivado | — | Interface já com identidade Plugchat; licença ainda derivada |

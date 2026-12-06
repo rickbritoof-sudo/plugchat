@@ -6,12 +6,12 @@ Data: 2026-12-05. Base: `main` do repositório, commit `46850ee`.
 
 | Item | Valor |
 | --- | --- |
-| Arquivos em `src/` (ts, tsx, css, sql) | 383 |
-| Linhas em `src/` | 50.556 |
+| Arquivos em `src/` (ts, tsx, css, sql) | 390 |
+| Linhas em `src/` | 51.113 |
 | Arquivos em `src/server/` (sem testes) | 107 |
 | Maior arquivo | `src/server/ai.ts` (1.276 linhas) |
 | Migrações | 49 arquivos em `db/migrations` |
-| Testes | 84 arquivos `*.test.ts` em `src/` |
+| Testes | 91 arquivos `*.test.ts` em `src/` |
 
 ## 2. Licença atual
 
@@ -76,36 +76,38 @@ Nenhuma dependência usa GPL/AGPL. MPL-2.0 exige publicar alterações **dos arq
 
 ## 7. O que precisa ser reconstruído
 
-Comparação feita em 2026-12-05 entre `src/` do Plugchat e o `main` de `paidbyfacu/fchat` (clone raso):
+Comparação feita em 2026-12-05 entre `src/` do Plugchat e o `main` de `paidbyfacu/fchat` (clone raso), depois do lote de fundação.
 
 | Item | Valor |
 | --- | --- |
-| Linhas em `src/` | 50.556 |
-| Linhas idênticas ao upstream | 3.725 |
-| Linhas do upstream mantidas em arquivos alterados | 8.541 |
-| **Total ainda derivado** | **12.266 linhas (24,3%)** |
-| Linhas originais do Plugchat | 38.290 (75,7%) |
+| Linhas em `src/` | 51.113 |
+| Linhas idênticas ao upstream (piso) | 12.070 (23,6%) |
+| Arquivos ainda não reimplementados | 131 |
+| Linhas nesses arquivos (teto conservador) | 15.887 (31,1%) |
 
-Por área (linhas derivadas / total da área):
+O número exato fica entre os dois: há arquivos antigos que já receberam muita coisa nova e arquivos novos que apenas repetem linhas comuns, como imports e SQL. Quem decide arquivo por arquivo é [`PROVENIENCIA.md`](PROVENIENCIA.md); o número serve para dimensionar o trabalho, não para licenciar.
 
-| Área | Derivado | Total | % da área |
-| --- | --- | --- | --- |
-| `src/app` (telas e rotas) | 4.835 | 6.024 | 80% |
-| `src/server` (fora do motor) | 1.657 | 2.123 | 78% |
-| `src/lib/i18n/messages` | 1.481 | 2.928 | 51% |
-| `src/server/engine` | 1.217 | 1.884 | 65% |
-| `src/components/ui` (shadcn) | 1.199 | 1.209 | 99% |
-| `src/components/mc` e outros | 1.126 | 1.185 | 95% |
-| `src/lib` (fora do i18n) | 594 | 859 | 69% |
-| `src/lib/i18n` (motor) | 90 | 111 | 81% |
-| `src` (raiz) | 67 | 72 | 93% |
+Arquivos pendentes por área (linhas totais dos arquivos ainda derivados):
 
-Os 1.199 linhas de `src/components/ui` são componentes padrão do shadcn/ui (licença MIT, de terceiros): não são criação do FChat e podem ser mantidos ou regerados pelo CLI do shadcn.
+| Área | Arquivos | Linhas |
+| --- | --- | --- |
+| `src/app` (telas e rotas) | 53 | 6.024 |
+| `src/lib/i18n/messages` | 10 | 2.928 |
+| `src/server/engine` | 5 | 1.884 |
+| `src/server` (fora do motor) | 14 | 1.818 |
+| `src/components/ui` (shadcn) | 19 | 1.209 |
+| `src/components/mc` e outros | 17 | 1.185 |
+| `src/lib` (fora do i18n) | 11 | 767 |
+| `src` (raiz) | 2 | 72 |
+
+Os 1.209 linhas de `src/components/ui` são componentes padrão do shadcn/ui (licença MIT, de terceiros): não são criação do FChat e podem ser mantidos ou regerados pelo CLI do shadcn.
+
+Reimplementados nesta etapa (fora da contagem acima): `engine/clean.ts`, `crypto.ts`, `login-guard.ts`, `config.ts`, `server/i18n.ts`, `lib/format.ts`, `lib/message.ts` e `lib/i18n/{locale,define,index,rich}`.
 
 Ordem de reconstrução, do maior risco jurídico para o menor:
 
-1. **Motor de automação** (`src/server/engine`, 1.217 derivadas): regras de disparo, grafo, condições, atrasos, follow-up. `cleanGraph` já foi substituído.
-2. **Sessão, criptografia, configuração e bloqueio de login** (`session.ts`, `crypto.ts`, `config.ts`, `login-guard.ts`).
+1. **Motor de automação** (`src/server/engine`): regras de disparo, grafo, condições, atrasos, follow-up. `cleanGraph` já foi substituído.
+2. **Sessão e troca de conta** (`session.ts`, `switch*.ts`): `crypto.ts`, `config.ts` e `login-guard.ts` já foram substituídos.
 3. **Webhooks e ingestão** (`src/app/api/webhooks`, `engine/ingest.ts`).
 4. **Atendente de IA** (`src/server/ai`).
 5. **CRM, contatos, funil e consultas** (`crm.ts`, `contact-*.ts`, `queries.ts`).
@@ -113,12 +115,12 @@ Ordem de reconstrução, do maior risco jurídico para o menor:
 7. **Anúncios** (`meta-ads*.ts`).
 8. **API do Coordenador e MCP** (`coordinator*.ts`, `mcp.ts`).
 9. **E-mail** (`email.ts`).
-10. **Textos de interface** (`src/lib/i18n/messages`, 1.481 derivadas).
-11. **Telas e componentes** (`src/app`, `src/components/mc`, 5.961 derivadas): por último, porque a experiência já é Plugchat e a reescrita visual não é prioridade.
+10. **Textos de interface** (`src/lib/i18n/messages`).
+11. **Telas e componentes** (`src/app`, `src/components/mc`): por último, porque a experiência já é Plugchat e a reescrita visual não é prioridade.
 
 ## 8. Riscos
 
-- **O maior risco não é visual, é jurídico**: publicar o produto como software próprio enquanto 12.266 linhas derivadas existirem cria exposição sob a Commons Clause. O uso interno, sem cobrar pelo software, é permitido hoje.
+- **O maior risco não é visual, é jurídico**: publicar o produto como software próprio enquanto 131 arquivos derivados (≈15,9 mil linhas) existirem cria exposição sob a Commons Clause. O uso interno, sem cobrar pelo software, é permitido hoje.
 - **Reconstrução sem testes de comportamento vira regressão silenciosa.** Cada módulo substituído precisa de testes escritos a partir do comportamento observado, não copiados dos testes de origem.
 - **Auto-update reintroduz o código de origem.** Já neutralizado, mas qualquer instalação antiga que ainda rode o workflow antigo precisa ser apontada para o repositório novo ou ter o workflow desativado.
 - **Dados**: nada nesta etapa toca o banco de produção.
@@ -131,10 +133,11 @@ Ordem de reconstrução, do maior risco jurídico para o menor:
 | Migração de identidade (README, termos, i18n, metadados, guias, workflow) | Concluída |
 | Remoção da dependência do repositório de origem no auto-update | Concluída |
 | Remoção dos logos FChat não referenciados | Concluída (8 arquivos) |
-| Mapa medido do código ainda derivado | Concluído: 12.266 linhas (24,3%), por área |
+| Lote de fundação reimplementado com testes independentes | Concluída: `crypto`, `login-guard`, `config`, `server/i18n`, `format`, `message` e `lib/i18n/*` |
+| Mapa medido do código ainda derivado | Concluído: 131 arquivos, 15.887 linhas (31,1%), por área |
 | Primeiro módulo reconstruído (`cleanGraph`) com testes independentes | Concluída |
 | Contrato do motor (`ENGINE-SPEC.md`) | Iniciado |
-| Reconstrução dos demais módulos | Pendente, na ordem do plano |
+| Reconstrução dos demais módulos | Em andamento, 11 arquivos substituídos e 131 pendentes |
 
 Registro por arquivo em [`PROVENIENCIA.md`](PROVENIENCIA.md). Plano e critérios de aceite em [`PLANO-RECONSTRUCAO.md`](PLANO-RECONSTRUCAO.md).
 
@@ -145,6 +148,6 @@ Registro por arquivo em [`PROVENIENCIA.md`](PROVENIENCIA.md). Plano e critérios
 | `npm run build` | OK: 144 páginas e todas as rotas compiladas |
 | `npx tsc --noEmit` | OK, sem erros |
 | `npm run lint` | 0 erros, 93 avisos pré-existentes |
-| `npx vitest run --pool=threads --no-file-parallelism` | 84 arquivos, 661 testes, todos passando (11min41s) |
+| `npx vitest run --pool=threads --no-file-parallelism` | 91 arquivos, 738 testes, todos passando (11min22s) |
 
 Nesta máquina Windows, o build e a suíte precisam de workers reduzidos (`CIRCLE_NODE_TOTAL=1` e `--no-file-parallelism`): com a memória livre baixa, os workers do Next e do Vitest morrem por OOM antes de rodar os testes. Não havia linha de base verde anterior para comparar; a primeira execução da suíte falhou por memória, não por teste.

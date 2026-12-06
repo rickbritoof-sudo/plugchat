@@ -1,8 +1,14 @@
+type TranslationSet<T extends Record<string, string>> = {
+  es: T
+  en: { [K in keyof T]: string }
+  pt: { [K in keyof T]: string }
+}
+
 /**
- * One group of dashboard texts in every language. TypeScript checks that the English
- * and Portuguese sides have exactly the same keys as the Spanish side, so no text is missing.
- * Values are plain strings, so they can travel to Client Components.
+ * Um grupo de textos do painel em todos os idiomas. O TypeScript exige que inglês e
+ * português tenham exatamente as mesmas chaves do espanhol, para nenhum texto faltar.
+ * Os valores são strings simples e podem viajar para Client Components.
  */
-export function defineMessages<T extends Record<string, string>>(m: { es: T; en: { [K in keyof T]: string }; pt: { [K in keyof T]: string } }) {
-  return m as { es: T; en: { [K in keyof T]: string }; pt: { [K in keyof T]: string } }
+export function defineMessages<T extends Record<string, string>>(messages: TranslationSet<T>): TranslationSet<T> {
+  return messages
 }

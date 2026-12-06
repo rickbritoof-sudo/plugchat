@@ -1,41 +1,53 @@
-// Brake against password guessing. It lives in the database, not in memory: on Vercel
-// each attempt may land in a different function.
+// Freio contra tentativas de adivinhar senha. O estado fica no banco, e não na memória,
+// porque cada requisição pode cair em uma função diferente na Vercel.
 
 import type { Db } from "./db"
 
-/** Attempts per IP in 15 minutes before that IP is blocked. */
+/** Tentativas por IP em 15 minutos antes de o IP ser bloqueado. */
 export const PER_IP = 5
-/** Passwords checked in one hour, across all IPs, before the login is closed. */
+/** Senhas conferidas em uma hora, somando todos os IPs, antes de fechar o login. */
 export const GLOBAL_PER_HOUR = 30
 
 export type Attempt = { id: string; blocked: boolean }
 
+type Counters = { from_ip: number; checked_last_hour: number }
+
 /**
- * Records the attempt BEFORE checking the password, so parallel attempts see each
- * other. Blocked attempts count too: insisting makes the block longer.
+ * Registra a tentativa ANTES de conferir a senha, para que tentativas simultâneas
+ * enxerguem umas às outras. Tentativa bloqueada também conta: insistir aumenta o castigo.
  */
 export async function startAttempt(db: Db, ip: string, email: string): Promise<Attempt> {
-  const [row] = await db.query<{ id: string }>(`insert into login_attempts (ip, email) values ($1, $2) returning id`, [ip, email])
-  const [c] = await db.query<{ by_ip: number; total: number }>(
+  const [registered] = await db.query<{ id: string }>(
+    `insert into login_attempts (ip, email) values ($1, $2) returning id`,
+    [ip, email],
+  )
+
+  const [counters] = await db.query<Counters>(
     `select
-       count(*) filter (where ip = $1 and at > now() - interval '15 minutes')::int by_ip,
-       count(*) filter (where checked)::int total
-     from login_attempts where at > now() - interval '1 hour'`,
+       (select count(*) from login_attempts
+         where ip = $1 and at > now() - interval '15 minutes')::int as from_ip,
+       (select count(*) from login_attempts
+         where checked and at > now() - interval '1 hour')::int as checked_last_hour`,
     [ip],
   )
-  const blocked = c.by_ip > PER_IP || c.total >= GLOBAL_PER_HOUR
-  // it only counts toward the global limit if the password will be checked: a single
-  // insisting IP cannot lock the owner out
-  if (!blocked) await db.query(`update login_attempts set checked = true where id = $1`, [row.id])
-  return { id: String(row.id), blocked }
+
+  const blocked = counters.from_ip > PER_IP || counters.checked_last_hour >= GLOBAL_PER_HOUR
+
+  // Só entra no limite global quando a senha vai ser conferida: um único IP insistente
+  // não consegue trancar o dono para fora.
+  if (!blocked) {
+    await db.query(`update login_attempts set checked = true where id = $1`, [registered.id])
+  }
+
+  return { id: String(registered.id), blocked }
 }
 
-/** Successful login: that IP's attempts are deleted. */
+/** Login deu certo: as tentativas daquele IP são apagadas. */
 export async function clearAttempts(db: Db, ip: string) {
   await db.query(`delete from login_attempts where ip = $1`, [ip])
 }
 
-/** Cleanup: attempts older than a day are no longer useful. */
+/** Limpeza: tentativa com mais de um dia não serve mais para nada. */
 export async function pruneAttempts(db: Db) {
   await db.query(`delete from login_attempts where at < now() - interval '1 day'`)
 }

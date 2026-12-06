@@ -21,8 +21,8 @@ import { flow } from "./messages/flow"
 import { email } from "./messages/email"
 
 /**
- * Every dashboard text, by namespace. Each namespace has the same keys in "es" and "en",
- * which defineMessages checks. New texts always go in both languages.
+ * Todos os textos do painel, por namespace. Cada namespace tem as mesmas chaves em
+ * "es" e "en", o que defineMessages confere. Texto novo entra sempre nos dois idiomas.
  */
 const namespaces = { common, settings, home, automations, wizard, conectar, facebook, contacts, inbox, auth, legal, ui, ai, crm, panel, ads, whatsapp, threads, posts, flow, email }
 
@@ -30,12 +30,16 @@ export type Messages = { [K in keyof typeof namespaces]: (typeof namespaces)[K][
 
 const cache = new Map<Locale, Messages>()
 
-/** All texts in one language. Plain strings, so they can be passed to the client provider. */
+/** Todos os textos em um idioma. Strings simples, para poderem ir ao provider do cliente. */
 export function getMessages(locale: Locale): Messages {
-  let m = cache.get(locale)
-  if (!m) {
-    m = Object.fromEntries(Object.entries(namespaces).map(([k, v]) => [k, v[locale]])) as Messages
-    cache.set(locale, m)
+  const remembered = cache.get(locale)
+  if (remembered) return remembered
+
+  const translated = {} as Messages
+  for (const namespace of Object.keys(namespaces) as (keyof typeof namespaces)[]) {
+    ;(translated as Record<string, unknown>)[namespace] = namespaces[namespace][locale]
   }
-  return m
+
+  cache.set(locale, translated)
+  return translated
 }

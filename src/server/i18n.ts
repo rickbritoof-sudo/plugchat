@@ -5,36 +5,37 @@ import { getMessages, type Messages } from "@/lib/i18n"
 import { isLocale, LOCALE_COOKIE, pickLocale, type Locale } from "@/lib/i18n/locale"
 
 /**
- * Language of the page being rendered, from the /[lang] segment the proxy adds.
- * For Server Components, layouts and generateMetadata.
+ * Idioma da página que está sendo renderizada, lido do segmento /[lang] que o proxy
+ * acrescenta. Para Server Components, layouts e generateMetadata.
  */
 export async function pageLocale(): Promise<Locale> {
-  const l = await lang()
-  return isLocale(l) ? l : "en"
+  const current = await lang()
+  return isLocale(current) ? current : "en"
 }
 
-/** Texts of the page being rendered. */
+/** Textos da página que está sendo renderizada. */
 export async function getT() {
   const locale = await pageLocale()
   return { locale, t: getMessages(locale) }
 }
 
 /**
- * Language of the request, for Server Actions and Route Handlers, which cannot read
- * the /[lang] segment: the same rule the proxy uses, cookie first and then the browser.
+ * Idioma da requisição, para Server Actions e Route Handlers, que não enxergam o
+ * segmento /[lang]: vale a mesma regra do proxy, cookie primeiro e depois o navegador.
  */
 export async function requestLocale(): Promise<Locale> {
-  const [c, h] = await Promise.all([cookies(), headers()])
-  return pickLocale(c.get(LOCALE_COOKIE)?.value, h.get("accept-language"))
+  const jar = await cookies()
+  const requestHeaders = await headers()
+  return pickLocale(jar.get(LOCALE_COOKIE)?.value, requestHeaders.get("accept-language"))
 }
 
-/** Texts for a Server Action or Route Handler. */
+/** Textos para uma Server Action ou Route Handler. */
 export async function getActionT() {
   const locale = await requestLocale()
   return { locale, t: getMessages(locale) }
 }
 
-/** generateMetadata that only sets the tab title: export const generateMetadata = pageTitle((t) => t.settings.title) */
+/** generateMetadata que só define o título da aba: export const generateMetadata = pageTitle((t) => t.settings.title) */
 export function pageTitle(pick: (t: Messages) => string) {
   return async function generateMetadata(): Promise<Metadata> {
     return { title: pick((await getT()).t) }

@@ -1,82 +1,106 @@
-// Token encryption (AES-256-GCM), passwords (scrypt), signatures (HMAC) and the
-// Meta webhook signature. Only node:crypto, no dependencies.
+// Primitivas de segurança do Plugchat: cifra dos tokens, senhas, assinaturas HMAC e
+// conferência da assinatura dos webhooks da Meta. Depende apenas de node:crypto.
 
-import { createCipheriv, createDecipheriv, createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto"
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHmac,
+  randomBytes,
+  scrypt,
+  timingSafeEqual,
+} from "node:crypto"
 import { promisify } from "node:util"
 
-const scryptAsync = promisify(scrypt) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>
+const derive = promisify(scrypt) as (password: string, salt: Buffer, size: number) => Promise<Buffer>
 
-function key32(b64: string): Buffer {
-  const k = Buffer.from(b64, "base64")
-  if (k.length !== 32) throw new Error("TOKEN_ENC_KEY must be 32 bytes in base64")
-  return k
+const CIPHER = "aes-256-gcm"
+const KEY_BYTES = 32
+const IV_BYTES = 12
+const TAG_BYTES = 16
+const SALT_BYTES = 16
+const HASH_BYTES = 64
+const PASSWORD_SCHEME = "scrypt"
+const SIGNATURE_CONTEXT = "cmp"
+
+function keyFromBase64(material: string): Buffer {
+  const key = Buffer.from(material, "base64")
+  if (key.byteLength !== KEY_BYTES) {
+    throw new Error("TOKEN_ENC_KEY must be 32 bytes in base64")
+  }
+  return key
 }
 
-/** iv(12) | tag(16) | ciphertext */
+function toBase64Url(value: Buffer): string {
+  return value.toString("base64url")
+}
+
+function hmacSha256(secret: string, data: string): Buffer {
+  return createHmac("sha256", secret).update(data).digest()
+}
+
+/** Devolve iv(12) | tag(16) | texto cifrado, tudo em um único Buffer. */
 export function encrypt(plain: string, keyB64: string): Buffer {
-  const iv = randomBytes(12)
-  const c = createCipheriv("aes-256-gcm", key32(keyB64), iv)
-  const body = Buffer.concat([c.update(plain, "utf8"), c.final()])
-  return Buffer.concat([iv, c.getAuthTag(), body])
+  const iv = randomBytes(IV_BYTES)
+  const cipher = createCipheriv(CIPHER, keyFromBase64(keyB64), iv)
+  const body = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()])
+  return Buffer.concat([iv, cipher.getAuthTag(), body])
 }
 
 export function decrypt(blob: Uint8Array, keyB64: string): string {
-  const b = Buffer.from(blob)
-  const d = createDecipheriv("aes-256-gcm", key32(keyB64), b.subarray(0, 12))
-  d.setAuthTag(b.subarray(12, 28))
-  return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString("utf8")
+  const data = Buffer.from(blob)
+  const decipher = createDecipheriv(CIPHER, keyFromBase64(keyB64), data.subarray(0, IV_BYTES))
+  decipher.setAuthTag(data.subarray(IV_BYTES, IV_BYTES + TAG_BYTES))
+  return Buffer.concat([decipher.update(data.subarray(IV_BYTES + TAG_BYTES)), decipher.final()]).toString("utf8")
 }
 
 export async function hashPassword(pw: string): Promise<string> {
-  const salt = randomBytes(16)
-  const hash = await scryptAsync(pw, salt, 64)
-  return `scrypt$${salt.toString("base64")}$${hash.toString("base64")}`
+  const salt = randomBytes(SALT_BYTES)
+  const hash = await derive(pw, salt, HASH_BYTES)
+  return `${PASSWORD_SCHEME}$${salt.toString("base64")}$${hash.toString("base64")}`
 }
 
 export async function verifyPassword(pw: string, stored: string): Promise<boolean> {
-  const [alg, saltB64, hashB64] = stored.split("$")
-  if (alg !== "scrypt" || !saltB64 || !hashB64) return false
-  const expected = Buffer.from(hashB64, "base64")
-  const got = await scryptAsync(pw, Buffer.from(saltB64, "base64"), expected.length)
-  return timingSafeEqual(got, expected)
+  const [scheme, salt, hash] = stored.split("$")
+  if (scheme !== PASSWORD_SCHEME || !salt || !hash) return false
+  const expected = Buffer.from(hash, "base64")
+  const actual = await derive(pw, Buffer.from(salt, "base64"), expected.byteLength)
+  return actual.byteLength === expected.byteLength && timingSafeEqual(actual, expected)
 }
 
-/** Compares two secrets without the response time revealing how many characters match. */
+/** Compara dois segredos em tempo constante, mesmo que tenham tamanhos diferentes. */
 export function safeEqual(a: string | null | undefined, b: string | null | undefined): boolean {
-  if (typeof a !== "string" || typeof b !== "string" || !b) return false
-  const ha = createHmac("sha256", "cmp").update(a).digest()
-  const hb = createHmac("sha256", "cmp").update(b).digest()
-  return timingSafeEqual(ha, hb)
+  if (typeof a !== "string" || typeof b !== "string" || b.length === 0) return false
+  return timingSafeEqual(hmacSha256(SIGNATURE_CONTEXT, a), hmacSha256(SIGNATURE_CONTEXT, b))
 }
 
-const b64url = (b: Buffer) => b.toString("base64url")
-
-/** Signed token: base64url(json).base64url(hmac). Used for the session and the OAuth state. */
+/** Token assinado no formato base64url(json).base64url(hmac). */
 export function sign(payload: object, secret: string): string {
-  const body = b64url(Buffer.from(JSON.stringify(payload)))
-  const mac = b64url(createHmac("sha256", secret).update(body).digest())
-  return `${body}.${mac}`
+  const body = toBase64Url(Buffer.from(JSON.stringify(payload), "utf8"))
+  return `${body}.${toBase64Url(hmacSha256(secret, body))}`
 }
 
 export function verify<T extends { exp: number }>(token: string | undefined, secret: string): T | null {
   if (!token) return null
-  const [body, mac] = token.split(".")
-  if (!body || !mac) return null
-  const expected = createHmac("sha256", secret).update(body).digest()
-  const got = Buffer.from(mac, "base64url")
-  if (got.length !== expected.length || !timingSafeEqual(got, expected)) return null
+  const separator = token.indexOf(".")
+  if (separator < 1) return null
+  const body = token.slice(0, separator)
+  const signature = token.slice(separator + 1)
+  if (!signature) return null
+  const expected = hmacSha256(secret, body)
+  const given = Buffer.from(signature, "base64url")
+  if (given.byteLength !== expected.byteLength || !timingSafeEqual(given, expected)) return null
   try {
-    const data = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as T
-    return typeof data.exp === "number" && data.exp > Date.now() ? data : null
+    const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as T
+    return typeof payload.exp === "number" && payload.exp > Date.now() ? payload : null
   } catch {
     return null
   }
 }
 
-/** Meta's X-Hub-Signature-256, computed over the raw body with the Instagram app secret. */
+/** X-Hub-Signature-256 da Meta: HMAC-SHA256 do corpo cru com o segredo do app. */
 export function verifyMetaSignature(rawBody: string, header: string | null, appSecret: string): boolean {
   if (!header?.startsWith("sha256=")) return false
-  const expected = createHmac("sha256", appSecret).update(rawBody, "utf8").digest()
-  const got = Buffer.from(header.slice(7), "hex")
-  return got.length === expected.length && timingSafeEqual(got, expected)
+  const expected = hmacSha256(appSecret, rawBody)
+  const given = Buffer.from(header.slice("sha256=".length), "hex")
+  return given.byteLength === expected.byteLength && timingSafeEqual(given, expected)
 }

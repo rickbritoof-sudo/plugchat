@@ -1,21 +1,27 @@
 import { Fragment, type ReactNode } from "react"
 
+const TAGGED_TEXT = /<(\w+)>([\s\S]*?)<\/\1>/g
+
 /**
- * Turns a translated text with simple tags into React elements, so bold words and
- * links can live inside one sentence: rich("Click <b>Save</b>", { b: (c) => <strong>{c}</strong> }).
- * Tags cannot be nested. A tag without a renderer is shown as plain text.
+ * Converte um texto traduzido com marcações simples em elementos React, para que
+ * negrito e links caibam dentro de uma frase: rich("Clique em <b>Salvar</b>", { b: (c) => <strong>{c}</strong> }).
+ * As marcações não podem ser aninhadas. Marcação sem renderizador aparece como texto puro.
  */
 export function rich(text: string, tags: Record<string, (children: string) => ReactNode>): ReactNode {
-  const out: ReactNode[] = []
-  const re = /<(\w+)>([\s\S]*?)<\/\1>/g
-  let last = 0
-  let i = 0
-  for (const m of text.matchAll(re)) {
-    if (m.index > last) out.push(text.slice(last, m.index))
-    const render = tags[m[1]]
-    out.push(<Fragment key={i++}>{render ? render(m[2]) : m[2]}</Fragment>)
-    last = m.index + m[0].length
+  const parts: ReactNode[] = []
+  let cursor = 0
+  let sequence = 0
+  let match: RegExpExecArray | null
+
+  while ((match = TAGGED_TEXT.exec(text)) !== null) {
+    if (match.index > cursor) parts.push(text.slice(cursor, match.index))
+
+    const render = tags[match[1]]
+    parts.push(<Fragment key={sequence++}>{render ? render(match[2]) : match[2]}</Fragment>)
+
+    cursor = match.index + match[0].length
   }
-  if (last < text.length) out.push(text.slice(last))
-  return out.length === 1 ? out[0] : <>{out}</>
+
+  if (cursor < text.length) parts.push(text.slice(cursor))
+  return parts.length === 1 ? parts[0] : <>{parts}</>
 }
