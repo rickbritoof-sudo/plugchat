@@ -6,8 +6,8 @@ Accepted changes are deployed to the installation they belong to; they are not d
 
 ## Ways to help
 
-- **Report a bug:** open an issue using the [bug report template](https://github.com/rickbritoof-sudo/fchat/issues/new?template=bug_report.yml). Steps to reproduce help a lot.
-- **Suggest a feature:** open an issue with the [feature request template](https://github.com/rickbritoof-sudo/fchat/issues/new?template=feature_request.yml) and explain the problem it solves.
+- **Report a bug:** open an issue using the [bug report template](https://github.com/rickbritoof-sudo/plugchat/issues/new?template=bug_report.yml). Steps to reproduce help a lot.
+- **Suggest a feature:** open an issue with the [feature request template](https://github.com/rickbritoof-sudo/plugchat/issues/new?template=feature_request.yml) and explain the problem it solves.
 - **Send a pull request:** fixes, features, tests, docs, screenshots and translations are all welcome.
 - **Report a security issue privately:** see [SECURITY.md](SECURITY.md). Please do not open public issues for vulnerabilities.
 
@@ -18,8 +18,8 @@ For larger changes, such as a new channel, a new automation step or a database c
 You need Node.js 20 or newer and Git. You do not need Postgres: locally Plugchat can use PGlite, an embedded Postgres that stores its data in a folder.
 
 ```bash
-git clone https://github.com/rickbritoof-sudo/fchat.git
-cd fchat
+git clone https://github.com/rickbritoof-sudo/plugchat.git
+cd plugchat
 npm ci
 cp .env.example .env.local
 ```

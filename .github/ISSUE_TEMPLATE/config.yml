@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a security vulnerability
-    url: https://github.com/rickbritoof-sudo/fchat/security/advisories/new
+    url: https://github.com/rickbritoof-sudo/plugchat/security/advisories/new
     about: Please report security problems privately, never in a public issue.
   - name: Installation guide
-    url: https://github.com/rickbritoof-sudo/fchat/blob/main/docs/meta-setup.md
+    url: https://github.com/rickbritoof-sudo/plugchat/blob/main/docs/meta-setup.md
     about: Step-by-step Meta setup used by this installation.

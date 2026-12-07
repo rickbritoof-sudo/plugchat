@@ -10,7 +10,7 @@ Only the latest release receives security fixes. Plugchat has no automatic updat
 
 **Please do not open a public issue for security problems.**
 
-Report it privately through GitHub: go to the [Security tab](https://github.com/rickbritoof-sudo/fchat/security) of this repository and click **Report a vulnerability**. Include:
+Report it privately through GitHub: go to the [Security tab](https://github.com/rickbritoof-sudo/plugchat/security) of this repository and click **Report a vulnerability**. Include:
 
 - what an attacker could do and what they need to do it, such as being logged out or knowing a URL;
 - steps to reproduce, ideally against a local installation;
