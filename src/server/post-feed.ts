@@ -1,6 +1,7 @@
 // The account's real feed (what is published on Instagram or on the Page), with our numbers
 // for each post. Read only. A short in-memory cache keeps page reloads from asking Meta again.
 
+import { createHash } from "node:crypto"
 import type { Db } from "./db"
 import { decrypt } from "./crypto"
 import { secrets } from "./config"
@@ -26,12 +27,14 @@ const cache = new Map<string, { at: number; value: { items: Omit<FeedItem, "stat
 const TTL = 5 * 60_000
 
 export async function loadFeed(db: Db, userId: string, accountId: string, after?: string): Promise<{ ok: true; items: FeedItem[]; after?: string } | { ok: false; error: string }> {
-  const [acc] = await db.query<{ ig_user_id: string; access_token_enc: Uint8Array; platform: string }>(
-    `select ig_user_id, access_token_enc, platform from ig_accounts where id = $1 and user_id = $2 and status = 'ok'`,
+  const [acc] = await db.query<{ ig_user_id: string; access_token_enc: Uint8Array; token_expires_at: Date; platform: string }>(
+    `select ig_user_id, access_token_enc, token_expires_at, platform from ig_accounts where id = $1 and user_id = $2 and status = 'ok'`,
     [accountId, userId],
   )
   if (!acc) return { ok: false, error: "account" }
-  const key = `${accountId}:${after ?? ""}`
+  // The token (and its expiry) changes on every reconnect: including it in the key makes a
+  // reconnect show fresh numbers instead of the cached "insights permission" warning.
+  const key = `${accountId}:${after ?? ""}:${new Date(acc.token_expires_at).getTime()}:${createHash("sha256").update(acc.access_token_enc).digest("base64url").slice(0, 12)}`
   let page = cache.get(key)
   if (!page || Date.now() - page.at > TTL) {
     try {
