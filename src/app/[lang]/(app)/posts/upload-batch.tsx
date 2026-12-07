@@ -99,7 +99,7 @@ export function UploadBatch({ accountId, username, platform }: { accountId: stri
     setNotice("")
     let changed = false
     try {
-      const [{ inspectUpload }, { put }] = await Promise.all([import("@/lib/post-upload-inspect"), import("@vercel/blob/client")])
+      const [{ inspectUpload }, { uploadPresigned }] = await Promise.all([import("@/lib/post-upload-inspect"), import("@vercel/blob/client")])
       const group: { item: Item; ticket: Ticket }[] = []
       for (const item of items) {
         if (controller.signal.aborted) break
@@ -128,8 +128,9 @@ export function UploadBatch({ accountId, username, platform }: { accountId: stri
               update(item.id, { ticket })
             }
             update(item.id, { stage: "sending", progress: 0 })
-            await put(ticket.pathname, item.file, {
-              access: "public", token: ticket.clientToken, contentType: ticket.contentType, multipart: item.file.size > 8_000_000,
+            await uploadPresigned(ticket.pathname, item.file, {
+              access: "private", handleUploadUrl: "/api/post-uploads", clientPayload: `${accountId}:${ticket.id}`,
+              contentType: ticket.contentType, multipart: item.file.size > 8_000_000,
               abortSignal: controller.signal, onUploadProgress: ({ percentage }) => update(item.id, { progress: Math.floor(percentage) }),
             })
           }

@@ -1,24 +1,25 @@
 import { randomUUID } from "node:crypto"
-import { BlobNotFoundError, del, head } from "@vercel/blob"
-import { generateClientTokenFromReadWriteToken } from "@vercel/blob/client"
-import { CAROUSEL_MAX, CAROUSEL_MIN, isVideoMedia, supportsUploadCarousel, uploadSpec, type UploadError, type UploadSpec } from "@/lib/post-upload"
+import { BlobNotFoundError, del, head, issueSignedToken } from "@vercel/blob"
+import { CAROUSEL_MAX, CAROUSEL_MIN, isVideoMedia, privatePostMediaPath, supportsUploadCarousel, uploadSpec, type UploadError, type UploadSpec } from "@/lib/post-upload"
 import { inspectUpload } from "@/lib/post-upload-inspect"
 import { audit, type Actor } from "./coordinator-agents"
 import type { Db } from "./db"
 import { createDraft, validatePost } from "./posts-write"
 import { getPost } from "./social-posts"
+import { MEDIA_PREVIEW_TTL, signPrivateMedia } from "./post-media"
 
 type Reservation = { id: string; pathname: string; post_type: string; post_id: string | null; finalized_at: Date | null; created_at: Date }
 export type DraftText = { caption: string; hashtags: string; firstComment: string }
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const HOUR = 3600_000
+const UPLOAD_TTL = 2 * HOUR
 type UploadIssue = { id: string; code: UploadError }
 const bad = (code: UploadError, message?: string, issues?: UploadIssue[]) => ({ ok: false as const, code, message, issues })
 const ready = (postId: string) => ({ ok: true as const, postId })
 const expired = (upload: Reservation) => Date.now() - upload.created_at.getTime() >= 24 * HOUR
 
 export function postUploadsEnabled() {
-  return Boolean(process.env.BLOB_READ_WRITE_TOKEN)
+  return Boolean(process.env.BLOB_WEBHOOK_PUBLIC_KEY && (process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN))
 }
 
 async function account(db: Db, actor: Actor, accountId: string) {
@@ -32,24 +33,18 @@ async function account(db: Db, actor: Actor, accountId: string) {
 export async function beginPostUpload(db: Db, actor: Actor, accountId: string, name: string, type: string, size: number) {
   const platform = await account(db, actor, accountId)
   if (!platform) return bad("notFound")
-  const token = process.env.BLOB_READ_WRITE_TOKEN
-  if (!token) return bad("unavailable")
+  if (!postUploadsEnabled()) return bad("unavailable")
   const spec = uploadSpec(platform, type, String(name).slice(-16))
   if (!spec) return bad("format")
   if (!Number.isSafeInteger(size) || size <= 0 || size > spec.maxBytes) return bad("size")
 
   const id = randomUUID()
   const pathname = `post-media/${id}.${spec.ext}`
-  const validUntil = Date.now() + 2 * HOUR
-  const clientToken = await generateClientTokenFromReadWriteToken({
-    pathname, token, allowedContentTypes: [spec.contentType], maximumSizeInBytes: spec.maxBytes,
-    validUntil, addRandomSuffix: false, allowOverwrite: false,
-  })
-  await db.query(
-    "insert into post_uploads (id, user_id, account_id, pathname, post_type) values ($1, $2, $3, $4, $5)",
+  const [reservation] = await db.query<{ created_at: Date }>(
+    "insert into post_uploads (id, user_id, account_id, pathname, post_type) values ($1, $2, $3, $4, $5) returning created_at",
     [id, actor.userId, accountId, pathname, type],
   )
-  return { ok: true as const, id, pathname, clientToken, contentType: spec.contentType, validUntil }
+  return { ok: true as const, id, pathname, contentType: spec.contentType, validUntil: reservation.created_at.getTime() + UPLOAD_TTL }
 }
 
 async function reservations(db: Db, actor: Actor, accountId: string, ids: string[], lock = false) {
@@ -63,10 +58,26 @@ async function reservations(db: Db, actor: Actor, accountId: string, ids: string
   return ids.flatMap((id) => byId.get(id) ?? [])
 }
 
+export async function signPostUpload(db: Db, actor: Actor, accountId: string, uploadId: string, pathname: string) {
+  if (!postUploadsEnabled() || !UUID.test(uploadId)) return null
+  const platform = await account(db, actor, accountId)
+  if (!platform) return null
+  const [upload] = await reservations(db, actor, accountId, [uploadId.toLowerCase()])
+  if (!upload || upload.finalized_at || upload.pathname !== pathname) return null
+  const validUntil = upload.created_at.getTime() + UPLOAD_TTL
+  const spec = uploadSpec(platform, upload.post_type, pathname)
+  if (!spec || validUntil <= Date.now()) return null
+  const token = await issueSignedToken({
+    pathname, operations: ["put"], allowedContentTypes: [spec.contentType], maximumSizeInBytes: spec.maxBytes,
+    validUntil, abortSignal: AbortSignal.timeout(10_000),
+  })
+  return { token, urlOptions: { validUntil, addRandomSuffix: false, allowOverwrite: false } }
+}
+
 async function inspectStored(pathname: string, spec: UploadSpec, platform: string, type: string) {
   const blob = await head(pathname)
-  if (blob.pathname !== pathname || blob.contentType !== spec.contentType) return bad("format")
-  // The URL comes from the configured Blob store, never from the browser.
+  if (blob.pathname !== pathname || privatePostMediaPath(blob.url) !== pathname || blob.contentType !== spec.contentType) return bad("format")
+  const readUrl = await signPrivateMedia(blob.url, MEDIA_PREVIEW_TTL)
   const signal = AbortSignal.timeout(20_000)
   let remaining = 24 * 1024 * 1024
   const error = await inspectUpload({
@@ -76,7 +87,7 @@ async function inspectStored(pathname: string, spec: UploadSpec, platform: strin
       remaining -= length
       if (remaining < 0) throw new Error("media inspection limit")
       const partial = start !== 0 || end !== blob.size
-      const res = await fetch(blob.url, {
+      const res = await fetch(readUrl, {
         signal, redirect: "error", cache: "no-store",
         headers: partial ? { Range: `bytes=${start}-${end - 1}` } : undefined,
       })
@@ -99,7 +110,7 @@ export async function checkStoredPostUpload(db: Db, actor: Actor, accountId: str
   if (!upload || expired(upload)) return bad("notFound")
   const blob = await head(upload.pathname).catch((error: unknown) => bad(error instanceof BlobNotFoundError ? "missing" : "failed"))
   if ("ok" in blob) return blob
-  return blob.pathname === upload.pathname ? { ok: true as const } : bad("missing")
+  return privatePostMediaPath(blob.url) === upload.pathname && blob.pathname === upload.pathname ? { ok: true as const } : bad("missing")
 }
 
 async function verifyUpload(upload: Reservation, platform: string, carousel: boolean) {

@@ -17,6 +17,7 @@ import { canPublishToThreads, threadsPublisher } from "./threads-publish"
 import { POST_SWITCHES_ON, publishGate } from "./switches"
 import { getPost, postView, previewCaption, type PostRow } from "./social-posts"
 import { isVideoMedia } from "@/lib/post-upload"
+import { MEDIA_PUBLISH_TTL, signPostMedia } from "./post-media"
 
 export type PublishDeps = {
   db: Db
@@ -40,7 +41,11 @@ export type PublishResult =
 
 const fail = (status: number, code: string, message: string, headers?: Record<string, string>): PublishResult => ({ status, body: { ok: false, error: { code, message } }, headers })
 
-const clean = (m: string) => m.replace(/access_token=[^&\s]+/gi, "access_token=***").replace(/Bearer\s+\S+/gi, "Bearer ***").slice(0, 500)
+const clean = (m: string) => m
+  .replace(/access_token=[^&\s]+/gi, "access_token=***")
+  .replace(/vercel-blob-(?:delegation|signature)(?:=|%3d)[^&\s"'<>]+/gi, "vercel-blob-***")
+  .replace(/Bearer\s+\S+/gi, "Bearer ***")
+  .slice(0, 500)
 
 class Processing extends Error {}
 class MetaRejected extends Error {}
@@ -199,16 +204,27 @@ export async function publishNow(d: PublishDeps, actor: Actor, accountId: string
   const caption = previewCaption({ caption: p.caption, hashtags: p.hashtags })
   let containerId = p.container_id
   try {
+    const media = (page || !containerId) ? { ...p, media_urls: await signPostMedia(db, actor.userId, p, MEDIA_PUBLISH_TTL) } : p
+    // Signing can wait on storage. Recheck the switches before sharing the media with Meta.
+    if (media.media_urls !== p.media_urls) {
+      const gateBeforeSend = await publishGate(db, acc.id, "post")
+      if (gateBeforeSend) {
+        await db.query(`update social_posts set status = $2, attempts = greatest(attempts - 1, 0),
+          error = $3, updated_at = $4 where id = $1 and status = 'publishing'`,
+        [p.id, before === "publishing" ? "approved" : before, p.error, p.updated_at])
+        return fail(422, gateBeforeSend.code, gateBeforeSend.message)
+      }
+    }
     let mediaId: string
     let permalink: string | null
     let comment: (text: string) => Promise<unknown>
     if (page) {
-      const r = await sendToPage(d, fbPub!, token, acc.ig_user_id, p, caption, containerId)
+      const r = await sendToPage(d, fbPub!, token, acc.ig_user_id, media, caption, containerId)
       ;({ mediaId, permalink } = r)
       comment = (text) => fbPub!.comment(token, mediaId, text)
     } else {
       if (!containerId) {
-        containerId = await buildContainer(d, pub!, token, acc.ig_user_id, p, caption, acc.platform)
+        containerId = await buildContainer(d, pub!, token, acc.ig_user_id, media, caption, acc.platform)
         await db.query(`update social_posts set container_id = $2 where id = $1`, [p.id, containerId])
       }
       await waitFinished(d, pub!, token, containerId) // never publishes a container still processing

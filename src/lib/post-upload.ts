@@ -39,6 +39,11 @@ export function isVideoMedia(url: string) {
   return /\.(mp4|mov)(\?|#|$)/i.test(url)
 }
 
+/** Only a Plugchat upload path in a private Vercel Blob URL is a managed attachment. */
+export function privatePostMediaPath(url: string) {
+  return /^https:\/\/[a-z0-9]+\.private\.blob\.vercel-storage\.com\/(post-media\/[0-9a-f-]{36}\.(?:jpe?g|png|gif|mp4|mov))$/i.exec(url)?.[1] ?? null
+}
+
 export function uploadTypes(name: string, platform: string): UploadType[] {
   return (["image", "video", "reel"] as const).filter((type) => uploadSpec(platform, type, name))
 }

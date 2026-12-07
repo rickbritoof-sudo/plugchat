@@ -7,6 +7,7 @@ import { Page, PageHeader } from "@/components/mc/page-header"
 import { StatusBadge, type Status } from "@/components/mc/status-badge"
 import { cn } from "@/lib/utils"
 import { fmt } from "@/lib/i18n/locale"
+import { privatePostMediaPath } from "@/lib/post-upload"
 import { getDb } from "@/server/db"
 import { getT, pageTitle } from "@/server/i18n"
 import { requireUser } from "@/server/session"
@@ -32,7 +33,11 @@ const scheduleInput = new Intl.DateTimeFormat("sv-SE", { timeZone: COORDINATOR_T
 
 /** The feed look of one post. It only reads the draft; it never publishes. */
 function Preview({ post, username, t }: { post: PostView; username: string; t: Awaited<ReturnType<typeof getT>>["t"] }) {
-  const first = post.mediaUrls[0]
+  const media = post.mediaUrls.map((url, item) => {
+    const path = privatePostMediaPath(url)
+    return path ? `/api/post-media?accountId=${post.accountId}&postId=${post.id}&item=${item}&file=${path.slice("post-media/".length)}` : url
+  })
+  const first = media[0]
   const caption = previewCaption(post)
   return (
     <article className="overflow-hidden rounded-lg border bg-card" aria-label={t.posts.previewTitle}>
@@ -40,7 +45,7 @@ function Preview({ post, username, t }: { post: PostView; username: string; t: A
       {post.type !== "text" && (
       <div className="relative grid aspect-square place-items-center bg-muted text-sm text-muted-foreground">
         {post.type === "carousel" ? (
-          <CarouselPreview mediaUrls={post.mediaUrls} />
+          <CarouselPreview mediaUrls={media} />
         ) : first && (post.type === "video" || post.type === "reel") ? (
           <video src={first} muted playsInline preload="metadata" className="size-full object-cover" />
         ) : first ? (
