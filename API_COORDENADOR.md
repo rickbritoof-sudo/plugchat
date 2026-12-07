@@ -388,6 +388,12 @@ skipped | failed, `dueAt`, `reply`, `attempts`, `reason`). A resposta sai no pri
 Falha do Instagram ou da IA tenta de novo em 5 e 15 min (3 tentativas no total); resposta
 interrompida no meio (servidor parado) volta para a fila depois de 10 min.
 
+As ações de posts entram em `events` como `{ type, at, postId, source }`, na conta do post e
+no mesmo limite da listagem. Tipos: `post.upload`, `post.edit_draft`, `post.schedule`,
+`post.reschedule`, `post.cancel_schedule`, `post.queue_now`, `post.publish` e
+`post.publish_failed`. A origem é `panel` para ações do painel, `scheduler` para a execução
+automática, ou o nome da chave para ações pela API. O upload só cria rascunho.
+
 ## Fase E — escrita no CRM (aprovada pelo dono em 04/12)
 
 Exige chave de leitura e escrita e `{ "confirmedByOwner": true }`. Sempre na conta do contato;
@@ -427,6 +433,14 @@ Resposta `{ contactId, accountId, tags }`.
 ## Painel de posts (fase 1: leitura)
 
 Posts ficam na tabela `social_posts`, sempre de uma conta conectada. Tudo filtrado por conta e dono; post de outra conta → 404.
+
+Com um Vercel Blob público conectado e `BLOB_READ_WRITE_TOKEN` no servidor, o painel envia
+até 150 arquivos por lote e mostra até 40 por página na prévia. Em posts separados, um erro
+afeta só o arquivo em questão. Para contas do Instagram, o painel também agrupa de 2 a 10
+arquivos em um carrossel, na ordem de seleção. Ele só cria esse rascunho após validar todas
+as mídias selecionadas e reaproveita os envios válidos se um item precisar ser removido.
+O navegador envia os bytes direto ao Blob. Quem tem a URL pode acessar o arquivo. Cada
+rascunho é editável antes da aprovação. O contrato do coordenador segue usando `mediaUrls`.
 Escrita (criar rascunho, aprovar, publicar, agendar) e interruptores vêm nas fases 2–4. Nada publica sem aprovação do dono.
 
 ### `GET /accounts/{accountId}/posts?status=draft,approved&limit=50&cursor=`
@@ -479,7 +493,11 @@ Quem publica na hora é o ciclo do worker (`runCycle`; `/api/cron` e o webhook o
 - aprovação e interruptores são conferidos **de novo na hora**: com o mestre (ou posts) desligado o post continua `scheduled` (nunca vira `failed`) e sai depois que o dono ligar. Isso vale também para um post atrasado: depois de ligar, ele sai mesmo passada a hora marcada;
 - falha da Meta: o worker tenta de novo no máximo 2 vezes (3 tentativas no total), com 5 min de intervalo, e depois deixa `failed` com o motivo da Meta; o dono decide. Limite da Meta e Reel ainda processando não contam como falha: o post espera;
 - a auditoria registra `post.schedule`, `post.cancel_schedule` e a publicação com origem `scheduler`.
-No painel: post aprovado ganha campo de data/hora (Brasília) + "Agendar"; post agendado ganha "Cancelar agendamento".
+No painel: um post aprovado pode ser agendado com pelo menos um minuto de antecedência em
+Brasília. O filtro Agendados lista por horário e oferece edição e cancelamento. **Publicar
+agora** no painel confirma a intenção, coloca o post aprovado na fila e aciona o worker.
+O painel informa que o post entrou na fila. O endpoint `.../publish` do coordenador mantém
+o envio imediato. O endpoint `.../schedule` ainda devolve 409 para um post já agendado.
 Atenção: com cron externo de 10 em 10 minutos (cron-job.org), a publicação pode sair até ~10 min depois da hora marcada (nunca antes).
 
 ### Fase 5: Páginas do Facebook
