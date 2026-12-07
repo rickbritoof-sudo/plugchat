@@ -1,14 +1,13 @@
 import { Suspense } from "react"
 import { redirect } from "next/navigation"
 import { connection } from "next/server"
-import { CheckIcon, MessageCircleIcon, ShieldCheckIcon, SparklesIcon, ZapIcon } from "lucide-react"
+import { MessageCircleIcon, ShieldCheckIcon, SparklesIcon, ZapIcon } from "lucide-react"
 import { Aurora } from "@/components/mc/aurora"
 import { Logo } from "@/components/mc/logo"
 import { TermsBody } from "@/components/mc/terms"
 import type { Messages } from "@/lib/i18n"
 import type { Locale } from "@/lib/i18n/locale"
 import { rich } from "@/lib/i18n/rich"
-import { TERMS } from "@/lib/terms"
 import { getT, pageTitle } from "@/server/i18n"
 import { needsSetup } from "@/server/setup"
 import { SetupForm } from "./setup-form"
@@ -25,20 +24,9 @@ function Terms({ locale, t }: { locale: Locale; t: Messages["auth"] }) {
   return (
     <div className="grid gap-3 rounded-md border border-border bg-subtle p-4">
       <p className="text-sm font-semibold">{t.beforeYouStart}</p>
-      <ul className="grid gap-2">
-        {TERMS[locale].highlights.map((h) => (
-          <li key={h} className="flex gap-2 text-sm text-muted-foreground">
-            <CheckIcon className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
-            {h}
-          </li>
-        ))}
-      </ul>
-      <details>
-        <summary className="cursor-pointer text-sm font-medium text-link underline-offset-2 hover:underline">{t.readFullTerms}</summary>
-        <div className="mt-3 max-h-72 overflow-y-auto rounded-sm border border-border bg-card p-4">
-          <TermsBody locale={locale} />
-        </div>
-      </details>
+      <div className="max-h-72 overflow-y-auto rounded-sm border border-border bg-card p-4">
+        <TermsBody locale={locale} />
+      </div>
     </div>
   )
 }

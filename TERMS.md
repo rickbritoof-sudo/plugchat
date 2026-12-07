@@ -1,67 +1,43 @@
 # Plugchat Terms and Conditions
 
-**Version 2026-12-06 — Last updated December 6, 2026**
+**Version 2026-12-07 — Last updated December 7, 2026**
 
 These are the terms every administrator accepts when installing Plugchat. The installation screen shows the same terms inside the app, and they are defined in [`src/lib/terms.ts`](src/lib/terms.ts). If the two ever differ, the version shown in the app is the one you accepted.
 
 ## What Plugchat is
 
-Plugchat is the service and growth system for the Akane clinics: it answers comments and messages on Instagram, Facebook and WhatsApp, organizes contacts in a pipeline, publishes content and tracks ads.
+Plugchat is a platform for managing customer service and sales on social media: it answers comments and messages, organizes contacts in a pipeline, publishes content and tracks ads on Instagram, Facebook, WhatsApp and Threads.
 
-Plugchat is not a public service. It is a program installed and run on the clinic's own infrastructure, with its own database and its own Meta app.
+Each installation runs on its own database and its own Meta app. Plugchat is not affiliated with Meta, Instagram, Facebook, WhatsApp or Threads.
 
 ## Code license
 
-Plugchat's code was written for the product; the automation engine, which came from the upstream project, was reimplemented in this repository. The applicable license is the one in the repository's LICENSE file.
+Plugchat's code is distributed under the license in the repository's LICENSE file: MIT together with the Commons Clause condition. Every copy keeps the license notice and the project NOTICE.
 
-Every copy keeps the license notice and the project NOTICE. The audit and the authorship record are documented in the repository.
+## Administrator responsibility
 
-## Your installation is yours
+Whoever administers the installation creates the account, connects the social networks and decides what is sent. They are responsible for keeping it secure, for its passwords, for the access granted and for everything sent from it.
 
-The administrator creates the account, chooses where it is installed and connects the social accounts. She is solely responsible for that installation: for keeping it secure, for its passwords, for the access granted and for everything sent from it.
+## No warranty and limitation of liability
 
-If access is shared with other people, what they do is also her responsibility.
+Plugchat is provided as is, without warranties of any kind. There is no guarantee that it works without errors or that it keeps working if Meta, Instagram or any other provider changes its rules or services.
 
-## No warranty
-
-Plugchat is provided as is, without warranties of any kind: not that it works without errors, not that it keeps working if Meta, Instagram, Vercel or any other provider changes its rules or services, and not that it is fit for any particular purpose.
-
-## Limitation of liability
-
-Neither Plugchat, nor Akane, nor the people who contribute to its code are liable for any damage or loss arising from using it or from being unable to use it.
-
-That includes, among others: suspensions, blocks, restrictions or bans of Instagram, Facebook, Meta, TikTok or other accounts; API limits or rejections; messages that are not delivered or are delivered more than once; loss of data, followers, sales or revenue; and any misuse of the platform.
+The project owner and the people who contribute to the code are not liable for any damage or loss arising from using it or from being unable to use it, including account blocks or suspensions, API limits, messages that are not delivered, and loss of data or revenue.
 
 ## Acceptable use
 
-Use must respect the terms and policies of every connected platform, especially the Meta Platform Terms and Developer Policies and the Instagram Community Guidelines, and the laws of the country.
-
-It must not be used to send spam, unsolicited messages, scams, illegal content or anything that harms or endangers other people.
-
-## Third-party platforms
-
-Plugchat connects to third-party services, such as Instagram, Meta and Vercel, through their official APIs and the clinic's own developer app. Those services have their own terms, which are also accepted by using them.
-
-Plugchat is not affiliated with, endorsed by or sponsored by Meta, Instagram, TikTok, Vercel or ManyChat. All those trademarks belong to their owners.
+Use must respect the terms and policies of every connected platform and the laws of the country. It must not be used to send spam, unsolicited messages, scams or illegal content.
 
 ## Data
 
-Contacts, messages and account data are stored only in the installation's database. Akane does not receive, see or store them outside that infrastructure.
-
-The administrator is responsible for handling that data under the applicable data protection laws, and for answering requests from people who want their data deleted.
+Contacts, messages and account data are stored only in the installation's database. The administrator is responsible for handling that data under the applicable data protection laws.
 
 ## Updates
 
-Updates are applied manually by the administrator, with the code she installs or publishes herself. The program does not update itself or query an external repository. Each version may change, add or remove features.
+Updates are applied manually. The program does not update itself or query an external repository. Each version may change, add or remove features.
 
-## Intellectual property
-
-The Plugchat name, symbol, palette and texts belong to Akane. The names and logos of the upstream project that still appear in dependencies or notices belong to their owners and are not used to present this installation as official to them.
-
-## Changes to these terms
+## Changes and acceptance
 
 These terms may change with a new version of Plugchat. If they do, the dashboard asks for them to be accepted again before use continues.
-
-## Acceptance
 
 By creating the administrator account or clicking "I accept", you confirm that you have read, understood and accepted these terms. If you do not agree, do not install or use Plugchat.

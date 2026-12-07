@@ -6,7 +6,6 @@ import { Aurora } from "@/components/mc/aurora"
 import { Logo } from "@/components/mc/logo"
 import { TermsBody } from "@/components/mc/terms"
 import { Button } from "@/components/ui/button"
-import { TERMS } from "@/lib/terms"
 import { getT, pageTitle } from "@/server/i18n"
 import { SESSION_COOKIE, sessionUser } from "@/server/session"
 import { logout } from "@/app/[lang]/(app)/actions"
@@ -22,13 +21,6 @@ async function Content() {
   const { locale, t } = await getT()
   return (
     <>
-      <ul className="grid gap-1.5 rounded-md border border-border bg-subtle p-4">
-        {TERMS[locale].highlights.map((h) => (
-          <li key={h} className="text-sm text-muted-foreground">
-            · {h}
-          </li>
-        ))}
-      </ul>
       <div className="max-h-[45svh] overflow-y-auto rounded-md border border-border p-4">
         <TermsBody locale={locale} />
       </div>
