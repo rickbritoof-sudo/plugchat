@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { ImageOffIcon } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -13,17 +14,24 @@ import { editUploadedDraftAction } from "./actions"
 export function CarouselPreview({ mediaUrls }: { mediaUrls: string[] }) {
   const { t } = useT()
   const [active, setActive] = useState(0)
+  const [broken, setBroken] = useState<string[]>([])
   const index = Math.min(active, mediaUrls.length - 1)
   const url = mediaUrls[index]
   if (!url) return <p>{t.posts.noMedia}</p>
   const label = fmt(t.posts.carouselPosition, { item: index + 1, total: mediaUrls.length })
+  const markBroken = () => setBroken((all) => (all.includes(url) ? all : [...all, url]))
   return (
     <div className="grid size-full grid-rows-[minmax(0,1fr)_auto]">
-      {isVideoMedia(url) ? (
-        <video key={url} src={url} aria-label={label} muted controls playsInline preload="metadata" className="size-full object-contain" />
+      {broken.includes(url) ? (
+        <div className="grid size-full place-items-center gap-1 bg-muted p-2 text-center text-xs text-muted-foreground">
+          <ImageOffIcon className="size-5" aria-hidden />
+          {t.posts.mediaUnavailable}
+        </div>
+      ) : isVideoMedia(url) ? (
+        <video key={url} src={`${url}#t=0.1`} aria-label={label} muted controls playsInline preload="metadata" onError={markBroken} className="size-full object-contain" />
       ) : (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt={label} className="size-full object-contain" loading="lazy" />
+        <img src={url} alt={label} className="size-full object-contain" loading="lazy" onError={markBroken} />
       )}
       <div className="flex items-center justify-between gap-2 bg-background px-2 text-xs">
         <Button size="sm" className="min-h-11" variant="ghost" disabled={index === 0} onClick={() => setActive(index - 1)}>{t.posts.batchPrevious}</Button>

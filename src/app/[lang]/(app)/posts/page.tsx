@@ -20,6 +20,7 @@ import { ApproveButton, CancelScheduleButton, DeleteButton, ScheduleForm, Publis
 import { postUploadsEnabled } from "@/server/post-uploads"
 import { CarouselPreview, UploadedDraftEditor } from "./upload-draft"
 import { UploadBatch } from "./upload-batch"
+import { PostMedia } from "./post-media"
 
 export const generateMetadata = pageTitle((t) => t.posts.title)
 
@@ -41,11 +42,8 @@ function Preview({ post, username, t }: { post: PostView; username: string; t: A
       <div className="relative grid aspect-square place-items-center bg-muted text-sm text-muted-foreground">
         {post.type === "carousel" ? (
           <CarouselPreview mediaUrls={post.mediaUrls} />
-        ) : first && (post.type === "video" || post.type === "reel") ? (
-          <video src={first} muted playsInline preload="metadata" className="size-full object-cover" />
         ) : first ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={first} alt="" className="size-full object-cover" loading="lazy" />
+          <PostMedia url={first} video={post.type === "video" || post.type === "reel"} label={t.posts[`type_${post.type as "image"}`]} />
         ) : (
           t.posts.noMedia
         )}
@@ -278,7 +276,7 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
       ) : (
         <>
           <p className="text-sm text-muted-foreground">{fmt(t.posts.total, { n: posts.length })}</p>
-          <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
             {posts.map((row) => ({ ...postView(row), reviewVersion: row.updated_at.getTime() })).map((post) => (
               <li key={post.id} id={`post-${post.id}`} className="grid scroll-mt-4 content-start gap-2">
                 <div className="flex flex-wrap items-center gap-2">
