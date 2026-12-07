@@ -1,7 +1,7 @@
 <div align="center">
 
 <p>
-  <img src="docs/assets/plugchat-cover.png" alt="Plugchat — One command. Full control over your digital business." width="100%" />
+  <img src="docs/assets/plugchat-cover-light.png" alt="Plugchat — Digital agencies with AI" width="100%" />
 </p>
 
 <picture>

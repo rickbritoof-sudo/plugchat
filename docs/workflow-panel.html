@@ -33,11 +33,20 @@
       justify-content: center;
       align-items: center;
       min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .panel-stage {
+      width: 1440px;
+      height: 560px;
+      position: relative;
+      flex-shrink: 0;
     }
 
     .panel {
       width: 1440px;
       height: 560px;
+      transform-origin: top left;
       background: #F4F3EF;
       display: flex;
       flex-direction: column;
@@ -399,7 +408,8 @@
   </style>
 </head>
 <body>
-  <div class="panel">
+  <div class="panel-stage" id="panel-stage">
+  <div class="panel" id="panel">
     <header class="topbar">
       <div class="topbar-left">
         <div class="flow-title">TIPS — 5 AI Tips Carousel — Follow to unlock</div>
@@ -531,5 +541,27 @@
       </aside>
     </div>
   </div>
+  </div>
+  <script>
+    (function () {
+      var stage = document.getElementById('panel-stage');
+      var panel = document.getElementById('panel');
+      var isFramed = window.self !== window.top;
+      if (isFramed) {
+        document.body.style.alignItems = 'flex-start';
+        document.body.style.minHeight = '0';
+      }
+      function fit() {
+        var vw = document.documentElement.clientWidth || window.innerWidth;
+        var pad = isFramed ? 0 : 24;
+        var s = Math.min(1, Math.max(0.45, (vw - pad) / 1440));
+        stage.style.width = Math.floor(1440 * s) + 'px';
+        stage.style.height = Math.ceil(560 * s) + 'px';
+        panel.style.transform = s < 0.999 ? 'scale(' + s + ')' : 'none';
+      }
+      fit();
+      window.addEventListener('resize', fit);
+    })();
+  </script>
 </body>
 </html>
