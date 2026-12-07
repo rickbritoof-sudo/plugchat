@@ -1,47 +1,81 @@
 <div align="center">
 
+<p>
+  <img src="docs/assets/plugchat-cover.png" alt="Plugchat — One command. Full control over your digital business." width="100%" />
+</p>
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/brand/plugchat/simbolo-branco.svg">
-  <img src="docs/brand/plugchat/simbolo-tinta.svg" alt="Plugchat" height="96">
+  <img src="docs/brand/plugchat/simbolo-tinta.svg" alt="Plugchat" height="64">
 </picture>
 
-**Agências digitais com IA, em um só lugar.**<br>
-Atendimento, automações e vendas no Instagram, Facebook, WhatsApp e Threads.
+<h3>Plugchat — AI-Powered Digital Agencies, All in One Place.</h3>
 
-[![Next.js 16](https://img.shields.io/badge/Next.js-16-0e0e10?logo=nextdotjs)](https://nextjs.org)
-[![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT%20%2B%20Commons%20Clause-d97757)](NOTICE.md)
+<p>
+  Customer support, visual comment-to-DM workflows, CRM pipelines, scheduled publishing, and Meta Ads tracking across <strong>Instagram, Facebook, WhatsApp, and Threads</strong>.
+</p>
+
+<p>
+  <a href="https://nextjs.org"><img src="https://img.shields.io/badge/Next.js-16-0e0e10?logo=nextdotjs" alt="Next.js 16" /></a>
+  <a href="NOTICE.md"><img src="https://img.shields.io/badge/License-MIT%20%2B%20Commons%20Clause-d97757" alt="MIT + Commons Clause" /></a>
+  <a href="https://rickbritoof-sudo.github.io/plugchat/"><img src="https://img.shields.io/badge/UI%20Preview-Live%20HTML%20Panel-2563EB" alt="Live HTML Panel" /></a>
+</p>
+
+<p>
+  <a href="#visual-automation-builder">Visual Builder</a> •
+  <a href="#what-it-is">What It Is</a> •
+  <a href="#features">Features</a> •
+  <a href="#run-locally">Run Locally</a> •
+  <a href="#architecture">Architecture</a> •
+  <a href="https://rickbritoof-sudo.github.io/plugchat/">Interactive HTML Showcase</a>
+</p>
 
 </div>
 
-## O que é
+---
 
-Plugchat é a plataforma de agências digitais com IA. Responde comentários e mensagens, organiza contatos em funil, publica conteúdo, acompanha anúncios e avisa quando alguém quer comprar ou agendar. É para quem vende e atende no digital — agências, infoprodutores, lojas, prestadores de serviço — qualquer negócio que precisa responder rápido e vender todo dia.
+## Visual Automation Builder
 
-Cada conta conectada tem seus próprios contatos, funil, agentes e automações. Nada é misturado entre contas.
+Build keyword-triggered **Comment-to-DM** flows in either **Visual Canvas** or **Form** mode, complete with mobile previews, follower-verification gates, lead capture, tagging, and human handoff.
 
-## Para quem
+<p align="center">
+  <img src="docs/assets/workflow-panel-en.png" alt="Plugchat Visual Automation Builder (English UI)" width="100%" />
+</p>
 
-- **Agências digitais:** gerenciam vários clientes, cada um com sua conta, seu agente e suas automações, sem misturar nada.
-- **Quem vende no digital:** infoprodutor, lojista, prestador de serviço. Abre no celular e vê o que exige atenção agora.
-- **Coordenador (IA externa):** opera pela API. Não vê tela, mas o que cria aparece nas telas e precisa ser entendido por gente.
+- Open the live interactive English HTML panel: **[`https://rickbritoof-sudo.github.io/plugchat/`](https://rickbritoof-sudo.github.io/plugchat/)** (source: [`docs/index.html`](docs/index.html) & [`docs/workflow-panel.html`](docs/workflow-panel.html)).
 
-## O que tem
+---
 
-- **Comentário vira DM.** Palavra-chave no comentário dispara mensagem privada, com botão.
-- **Pedido de follow.** Verifica se a pessoa segue a conta antes de enviar o link.
-- **Resposta pública** sob o comentário, com variantes para não parecer spam.
-- **Caixa de entrada** unificada, com notas internas, lembretes e respostas da equipe.
-- **Contatos e funil** por etapa, com etiquetas, campos e origem.
-- **Publicação** no Instagram, Facebook e Threads, com agendamento e grupos de posts.
-- **Anúncios** da Meta: leitura de métricas e políticas.
-- **Atendente de IA** com skills, versões, aprendizados e intervenção humana.
-- **Agências com IA.** Um agente por cliente, com base, tom e aprendizados próprios.
-- **Coordenador por API** para operar tudo sem abrir a tela.
-- **E-mail** com campanhas e aprovação do dono.
+## What It Is
 
-## Rodar no computador
+Plugchat is an AI-powered platform for digital agencies and online businesses. It replies to comments and DMs, organizes leads into a CRM pipeline, schedules content, monitors Meta Ads, and alerts your team whenever someone is ready to buy or book. Designed for digital agencies, course creators, retail stores, and service providers who need fast responses and daily conversions.
 
-Precisa de Node.js 20.9 ou mais novo (LTS) e Git.
+Every connected account stays strictly isolated — with its own contacts, funnel stages, AI agents, and automations. Nothing leaks between accounts.
+
+## Who It's For
+
+- **Digital agencies:** Manage multiple client accounts side by side, each with dedicated agents and flows, with zero cross-account mixing.
+- **Digital sellers:** Creators, merchants, and service businesses can open it on mobile and immediately see conversations that need attention.
+- **External AI Coordinator:** Operates via [API (`API_COORDENADOR.md`)](API_COORDENADOR.md). Everything created programmatically renders natively inside the UI for human review.
+
+## Features
+
+- **Comment-to-DM triggers:** Match keywords in comments to launch private replies with interactive quick-reply buttons.
+- **Follow verification (`Do they follow?`):** Check whether commenters follow your profile before unlocking a link or guide.
+- **Public comment replies:** Rotate multiple public reply variations so comments don't look repetitive or spammy.
+- **Unified inbox:** Handle DMs and conversations across channels with internal notes, reminders, and instant handoff to a person.
+- **Contacts & CRM funnel:** Track lead stage, custom fields, labels, 24-hour messaging window status, and attribution origin.
+- **Publishing:** Schedule and publish across Instagram, Facebook, and Threads with campaign post groups.
+- **Meta Ads:** Monitor campaign performance metrics and ad policies.
+- **AI Agent per account:** Configurable knowledge base, brand tone, skills, versions, learnings, and human escalation controls.
+- **External Coordinator API:** Automate workspace operations end to end without manually clicking through every screen.
+- **Email campaigns:** Managed campaigns gated behind owner approval.
+
+---
+
+## Run Locally
+
+Requires **Node.js 20.9+** (LTS) and **Git**.
 
 ```powershell
 npm install
@@ -49,62 +83,64 @@ copy .env.example .env.local
 notepad .env.local
 ```
 
-No `.env.local`, defina `PGLITE_DIR` com uma pasta **fora** do projeto, por exemplo `C:/plugchat-data`.
+In `.env.local`, set `PGLITE_DIR` to a directory **outside** the repository folder (for example, `C:/plugchat-data`).
 
 ```bash
-npm run dev     # painel em http://localhost:3000
-npm test        # testes
-npm run build   # build de produção
-npm run lint    # lint
+npm run dev     # App available at http://localhost:3000
+npm test        # Run test suite
+npm run build   # Production build
+npm run lint    # Lint check
 ```
 
-O banco local fica em `PGLITE_DIR`. Em produção, o Postgres vem da integração Neon da Vercel e as migrações em `db/migrations` rodam na abertura.
+Local development stores data in `PGLITE_DIR`. In production, PostgreSQL is provisioned via Vercel's Neon integration, and migrations under `db/migrations` run automatically on startup.
 
-## Variáveis
+## Environment Variables
 
-Todas são opcionais no fluxo da Vercel: os segredos são gerados na primeira abertura e ficam no banco.
+All variables are optional in the Vercel flow — secrets are generated on first launch and stored securely in the database.
 
-| Variável | Para quê |
+| Variable | Purpose |
 | --- | --- |
-| `DATABASE_URL` | Postgres de produção (a Neon define) |
-| `PGLITE_DIR` | Banco local, só no computador |
-| `OWNER_EMAIL`, `OWNER_PASSWORD` | Criar ou recuperar a conta de administrador |
-| `IG_APP_ID`, `IG_APP_SECRET` | App da Meta, se não quiser colar no painel |
-| `WEBHOOK_VERIFY_TOKEN` | Token de verificação do webhook |
-| `SESSION_SECRET` | Assina as sessões |
-| `TOKEN_ENC_KEY` | Criptografa tokens do Instagram (32 bytes em base64) |
-| `CRON_SECRET` | Protege `/api/cron` |
-| `PUBLIC_URL` | Endereço público, quando há domínio próprio |
-| `IG_ACCESS_TOKEN` | Conectar o Instagram por token, sem o botão |
+| `DATABASE_URL` | Production PostgreSQL connection string (set by Neon) |
+| `PGLITE_DIR` | Local embedded database directory (local dev only) |
+| `OWNER_EMAIL`, `OWNER_PASSWORD` | Bootstrap or recover the owner administrator account |
+| `IG_APP_ID`, `IG_APP_SECRET` | Meta App credentials (if not pasted inside the UI) |
+| `WEBHOOK_VERIFY_TOKEN` | Meta webhook verification token |
+| `SESSION_SECRET` | Signs authentication sessions |
+| `TOKEN_ENC_KEY` | Encrypts Instagram tokens (32-byte base64 key) |
+| `CRON_SECRET` | Protects `/api/cron` |
+| `PUBLIC_URL` | Public base URL when using a custom domain |
+| `IG_ACCESS_TOKEN` | Connect Instagram directly via token instead of OAuth UI |
 
-Detalhes no [.env.example](.env.example). Nunca coloque valores reais no repositório.
+See [`.env.example`](.env.example) and the Meta App walkthrough in [`docs/meta-setup.md`](docs/meta-setup.md) for details. Never commit real secrets to the repository.
 
-## Estrutura
+## Architecture
 
-- `src/app` — rotas e telas (App Router, Next.js 16).
-- `src/server` — regras de negócio: motor de automação, webhooks, IA, CRM, publicações, anúncios.
-- `src/lib` — utilitários, i18n (pt, en, es) e tipos compartilhados.
-- `db/migrations` — esquema do banco, aplicado na inicialização.
-- `docs` — guias operacionais e identidade visual.
+- `src/app` — Routes and pages (App Router, Next.js 16).
+- `src/server` — Business logic: automation engine, webhooks, AI agents, CRM, publishing, ads.
+- `src/lib` — Utilities, multi-language i18n (`pt`, `en`, `es`), and shared TypeScript types.
+- `db/migrations` — Database schema applied automatically on boot.
+- `docs` — Operational guides, brand assets, and interactive HTML UI showcase (`docs/index.html`).
 
-O motor de automação fica em `src/server/engine`. O webhook grava a notificação da Meta, responde na hora e processa na mesma função. Uma tarefa diária em `/api/cron` retoma envios pendentes e renova o acesso ao Instagram, que dura 60 dias.
+The automation engine lives in `src/server/engine`. Incoming Meta webhooks record notifications, return immediately, and process execution cleanly. A daily cron job at `/api/cron` resumes pending deliveries and refreshes 60-day Instagram tokens.
 
-## Identidade e licença
+---
 
-A identidade do produto é **Plugchat**: nome, símbolo, paleta e textos próprios. Ver [DESIGN.md](DESIGN.md) e [PRODUCT.md](PRODUCT.md).
+## Brand Identity & License
 
-O código é próprio do Plugchat; o motor de automação, que vinha do projeto de origem, foi reimplementado. O repositório usa **MIT + Commons Clause** (`Licensor: rickbritoof-sudo`): usar, copiar e modificar é livre; vender o software ou um produto que dependa dele não é. A proveniência por arquivo está em [docs/plugchat/PROVENIENCIA.md](docs/plugchat/PROVENIENCIA.md), a comparação com o snapshot do FChat em [docs/plugchat/AUDITORIA.md](docs/plugchat/AUDITORIA.md) e o aviso legal em [NOTICE.md](NOTICE.md).
+All product identity assets — name **Plugchat**, mark, color palette, and copy — belong to Plugchat. See [`DESIGN.md`](DESIGN.md) and [`PRODUCT.md`](PRODUCT.md).
 
-## Segurança
+The codebase uses **MIT + Commons Clause** (`Licensor: rickbritoof-sudo`): using, copying, and modifying are free; selling the software or a competing commercial service built on it is prohibited. File-level provenance is documented in [`docs/plugchat/PROVENIENCIA.md`](docs/plugchat/PROVENIENCIA.md), source audit notes in [`docs/plugchat/AUDITORIA.md`](docs/plugchat/AUDITORIA.md), and legal notices in [`NOTICE.md`](NOTICE.md).
 
-- Cada instalação tem seu banco; dados e acessos não passam por terceiros.
-- Tokens do Instagram e o segredo do app ficam criptografados e não chegam ao navegador.
-- Sessões podem ser encerradas individualmente; trocar a senha derruba todas.
-- Webhooks da Meta são verificados pela assinatura do app.
-- Cinco senhas erradas bloqueiam o IP por 15 minutos.
+## Security
 
-Encontrou uma falha? Abra um aviso privado no repositório antes de publicar.
+- Each deployment owns its isolated database; tokens and data never route through third parties.
+- Instagram tokens and Meta app secrets are encrypted at rest and never exposed to the browser.
+- Individual sessions can be revoked; changing the password invalidates all active sessions.
+- Meta webhooks are verified against the app signature.
+- Five consecutive failed login attempts rate-limit the source IP for 15 minutes.
 
-## Termos
+Found a vulnerability? Please open a private security advisory on GitHub before disclosing publicly (see [`SECURITY.md`](SECURITY.md)).
 
-Os termos vigentes ficam em [TERMS.md](TERMS.md) e em `/terminos` dentro do painel. Eles são aceitos na criação da conta e novamente quando mudam.
+## Terms
+
+Active terms of service are available in [`TERMS.md`](TERMS.md) and at `/terminos` inside the application.

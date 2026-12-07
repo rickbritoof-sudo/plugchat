@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plugchat — Visual Automation Builder (English)</title>
+  <style>
+    @font-face {
+      font-family: 'Inter';
+      font-weight: 600;
+      font-style: normal;
+      src: url('assets/fonts/inter-latin-600-normal.woff2') format('woff2');
+    }
+    @font-face {
+      font-family: 'Inter';
+      font-weight: 800;
+      font-style: normal;
+      src: url('assets/fonts/inter-latin-800-normal.woff2') format('woff2');
+    }
+    @font-face {
+      font-family: 'Inter';
+      font-weight: 900;
+      font-style: normal;
+      src: url('assets/fonts/inter-latin-900-normal.woff2') format('woff2');
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #F4F3EF;
+      color: #111827;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .panel {
+      width: 1440px;
+      height: 560px;
+      background: #F4F3EF;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border: 1px solid #E5E7EB;
+      border-radius: 16px;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.08);
+    }
+
+    /* Top Header */
+    .topbar {
+      height: 62px;
+      padding: 0 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #E5E7EB;
+      background: #F4F3EF;
+      flex-shrink: 0;
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+    .flow-title {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #0F172A;
+    }
+    .segmented {
+      display: inline-flex;
+      background: #EAE8E3;
+      padding: 3px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .seg-btn {
+      padding: 6px 14px;
+      border-radius: 999px;
+      color: #6B7280;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .seg-btn.is-active {
+      background: #FFFFFF;
+      color: #111827;
+      font-weight: 800;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    }
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .btn-draft {
+      padding: 9px 18px;
+      border-radius: 999px;
+      background: #EAE8E3;
+      border: 1px solid #DFDDD6;
+      color: #9CA3AF;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .btn-primary {
+      padding: 9px 20px;
+      border-radius: 999px;
+      background: #0F172A;
+      border: none;
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.15s ease;
+    }
+    .btn-primary.is-on {
+      background: #15803D;
+    }
+
+    /* Main Workspace Grid */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 346px;
+      gap: 16px;
+      padding: 12px 18px 18px 18px;
+      min-height: 0;
+    }
+
+    /* Dotted Workflow Canvas */
+    .canvas {
+      position: relative;
+      border-radius: 16px;
+      background-color: #EFECE6;
+      background-image: radial-gradient(#D7D3CA 1px, transparent 1px);
+      background-size: 18px 18px;
+      overflow: hidden;
+    }
+
+    .toolbar {
+      position: absolute;
+      left: 16px;
+      top: 14px;
+      z-index: 5;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #FFFFFF;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid #E5E7EB;
+      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06);
+      font-size: 12px;
+      color: #6B7280;
+    }
+    .toolbar-label { font-weight: 600; margin-right: 4px; color: #6B7280; }
+    .tool-pill {
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: #F3F4F6;
+      color: #111827;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      border: 1px solid #E5E7EB;
+    }
+
+    .wires {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    /* Nodes */
+    .node {
+      position: absolute;
+      border-radius: 14px;
+      background: #FFFFFF;
+      border: 1px solid #DFDDD6;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+      padding: 12px 14px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .node.is-selected {
+      border: 2px solid #0F172A;
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.12);
+    }
+    .node-dark {
+      background: #0B1220;
+      border-color: #0B1220;
+      color: #FFFFFF;
+      padding: 13px 16px;
+    }
+    .node-kicker {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #6B7280;
+      margin-bottom: 6px;
+    }
+    .node-dark .node-kicker { color: #94A3B8; }
+    .node-dark .node-val { font-size: 13px; font-weight: 800; color: #FFFFFF; }
+    .node-copy {
+      font-size: 11.5px;
+      line-height: 1.38;
+      color: #1F2937;
+      font-weight: 600;
+    }
+    .node-btn-chip {
+      margin-top: 8px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: #EAE8E2;
+      color: #111827;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .node-btn-chip.is-yes { color: #15803D; background: #ECFDF5; }
+    .dot-port {
+      width: 6px;
+      height: 6px;
+      border-radius: 99px;
+      background: #94A3B8;
+      display: inline-block;
+    }
+
+    .node-end {
+      position: absolute;
+      left: 882px;
+      top: 158px;
+      background: #FFFFFF;
+      border: 1px solid #DFDDD6;
+      border-radius: 999px;
+      padding: 7px 26px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #374151;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .wire-tag {
+      position: absolute;
+      z-index: 6;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: #EFECE6;
+      font-size: 10px;
+      font-weight: 800;
+      color: #374151;
+    }
+    .wire-tag.is-green { color: #15803D; }
+
+    /* Mini Map bottom-right of canvas */
+    .minimap {
+      position: absolute;
+      right: 12px;
+      bottom: 10px;
+      width: 144px;
+      height: 42px;
+      background: #FFFFFF;
+      border-radius: 10px;
+      border: 1px solid #E5E7EB;
+      padding: 7px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.05);
+    }
+    .minimap span {
+      height: 16px;
+      border-radius: 4px;
+      background: #E5E7EB;
+      display: block;
+    }
+
+    /* Right Inspector Panel */
+    .inspector {
+      background: #FFFFFF;
+      border-radius: 18px;
+      border: 1px solid #E5E7EB;
+      padding: 18px 18px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+    }
+    .ins-head { font-size: 16px; font-weight: 800; color: #111827; }
+    .ins-sub {
+      margin-top: 6px;
+      font-size: 12px;
+      line-height: 1.4;
+      color: #6B7280;
+      font-weight: 600;
+    }
+    .field-lbl {
+      margin-top: 14px;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #111827;
+    }
+    .textarea-box {
+      margin-top: 6px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1.5px solid #D1D5DB;
+      background: #FFFFFF;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: #111827;
+      font-weight: 600;
+      min-height: 76px;
+    }
+    .char-count {
+      margin-top: 4px;
+      text-align: right;
+      font-size: 11px;
+      color: #9CA3AF;
+      font-weight: 600;
+    }
+    .btn-card {
+      margin-top: 6px;
+      padding: 10px;
+      border-radius: 12px;
+      background: #EFECE6;
+      border: 1px solid #E5E7EB;
+    }
+    .btn-input-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-input {
+      flex: 1;
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1.5px solid #374151;
+      background: #FFFFFF;
+      font-size: 13px;
+      font-weight: 700;
+      color: #111827;
+    }
+    .btn-type {
+      margin-top: 6px;
+      padding-left: 4px;
+      font-size: 11px;
+      color: #6B7280;
+      font-weight: 600;
+    }
+    .add-btn-row {
+      margin-top: 10px;
+      display: flex;
+      gap: 8px;
+    }
+    .mini-add {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid #E5E7EB;
+      background: #FFFFFF;
+      font-size: 12px;
+      font-weight: 700;
+      color: #111827;
+    }
+    .handoff-row {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #374151;
+    }
+    .checkbox-sq {
+      width: 15px;
+      height: 15px;
+      border-radius: 4px;
+      border: 1.5px solid #9CA3AF;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="panel">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="flow-title">TIPS — 5 AI Tips Carousel — Follow to unlock</div>
+        <div class="segmented">
+          <button class="seg-btn" id="btn-form">Form</button>
+          <button class="seg-btn is-active" id="btn-visual">Visual</button>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button class="btn-draft">Save draft</button>
+        <button class="btn-primary" id="btn-turn-on" onclick="this.classList.toggle('is-on'); this.textContent = this.classList.contains('is-on') ? 'Active ✓' : 'Turn on';">Turn on</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- Visual Flow Canvas -->
+      <div class="canvas">
+        <div class="toolbar">
+          <span class="toolbar-label">Add a step</span>
+          <span class="tool-pill">+ Message</span>
+          <span class="tool-pill">+ Condition</span>
+          <span class="tool-pill">+ Do they follow?</span>
+          <span class="tool-pill">+ Ask for details</span>
+          <span class="tool-pill">+ Tag and move</span>
+        </div>
+
+        <svg class="wires" viewBox="0 0 1040 466" fill="none">
+          <!-- Trigger -> Message 1 -->
+          <path d="M 178 184 L 194 184 L 194 202 L 210 202" stroke="#94A3B8" stroke-width="1.6" fill="none"/>
+          <!-- Message 1 button 'Continue' -> Do they follow? -->
+          <path d="M 382 248 L 414 248 L 414 176 L 448 176" stroke="#94A3B8" stroke-width="1.6" fill="none"/>
+          <!-- Do they follow? 'Yes' -> Here you go! (Green route) -->
+          <path d="M 610 172 L 664 172 L 664 338 L 704 338" stroke="#15803D" stroke-width="2" fill="none"/>
+          <!-- Do they follow? 'No' -> Follow reminder -->
+          <path d="M 610 204 L 636 204 L 636 150 L 704 150" stroke="#64748B" stroke-width="1.6" fill="none"/>
+          <!-- Following button loop back -> Do they follow? -->
+          <path d="M 878 232 L 892 232 L 892 268 L 430 268 L 430 192 L 448 192" stroke="#94A3B8" stroke-width="1.3" stroke-dasharray="3 3" fill="none"/>
+          <!-- End link -->
+          <path d="M 878 144 L 906 144" stroke="#CBD5E1" stroke-width="1.5" stroke-dasharray="3 3" fill="none"/>
+        </svg>
+
+        <!-- Node 1: Trigger -->
+        <div class="node node-dark" style="left: 16px; top: 148px; width: 162px;">
+          <div class="node-kicker">⚡ Trigger</div>
+          <div class="node-val">“tips”, “tip”</div>
+        </div>
+
+        <!-- Node 2: First Message -->
+        <div class="node is-selected" style="left: 210px; top: 136px; width: 172px;">
+          <div class="node-kicker">💬 Message</div>
+          <div class="node-copy">Hey! Saw your comment 🙌 Tap «Continue» and I’ll send you the guide.</div>
+          <div class="node-btn-chip"><span>Continue</span><i class="dot-port"></i></div>
+        </div>
+
+        <div class="wire-tag" style="left: 386px; top: 202px;">Continue</div>
+
+        <!-- Node 3: Do they follow? -->
+        <div class="node" style="left: 448px; top: 126px; width: 162px;">
+          <div class="node-kicker">👤 Do they follow?</div>
+          <div class="node-btn-chip is-yes"><span>Yes</span><i class="dot-port" style="background:#15803D"></i></div>
+          <div class="node-btn-chip"><span>No</span><i class="dot-port"></i></div>
+        </div>
+
+        <div class="wire-tag" style="left: 622px; top: 138px;">No</div>
+        <div class="wire-tag" style="left: 584px; top: 258px;">Following</div>
+        <div class="wire-tag is-green" style="left: 648px; top: 292px;">Yes</div>
+
+        <!-- Node 4A: Follow Reminder -->
+        <div class="node" style="left: 704px; top: 92px; width: 174px;">
+          <div class="node-kicker">💬 Message</div>
+          <div class="node-copy">Before I send it: this guide is for followers. Follow me and tap «Following» 💛</div>
+          <div class="node-btn-chip"><span>Go to profile</span><i class="dot-port"></i></div>
+          <div class="node-btn-chip"><span>Following</span><i class="dot-port"></i></div>
+        </div>
+
+        <!-- Node 4B: Deliver Link -->
+        <div class="node" style="left: 704px; top: 282px; width: 174px;">
+          <div class="node-kicker">💬 Message</div>
+          <div class="node-copy">Here you go! 👇</div>
+          <div class="node-btn-chip is-yes"><span>Open link</span><i class="dot-port" style="background:#15803D"></i></div>
+          <div class="node-btn-chip"><span>Done</span><i class="dot-port"></i></div>
+        </div>
+
+        <!-- End Pill -->
+        <div class="node-end" style="left: 906px; top: 127px;">🏁 End</div>
+
+        <!-- Mini-map -->
+        <div class="minimap">
+          <span style="width: 22px; background: #0B1220;"></span>
+          <span style="width: 30px;"></span>
+          <span style="width: 28px;"></span>
+          <span style="width: 34px; background: #DCFCE7;"></span>
+          <span style="width: 18px;"></span>
+        </div>
+      </div>
+
+      <!-- Right Inspector -->
+      <aside class="inspector">
+        <div>
+          <div class="ins-head">Message</div>
+          <div class="ins-sub">First message: private reply to the comment. It starts when the trigger is connected.</div>
+
+          <div class="field-lbl">Text</div>
+          <div class="textarea-box">
+            Hey! Saw your comment 🙌 Tap «Continue» and I’ll send you the guide.
+          </div>
+          <div class="char-count">66/640</div>
+
+          <div class="field-lbl" style="margin-top: 10px;">Buttons</div>
+          <div class="btn-card">
+            <div class="btn-input-row">
+              <div class="btn-input">Continue</div>
+              <span style="font-size: 14px; color: #6B7280;">🗑</span>
+            </div>
+            <div class="btn-type">Reply</div>
+          </div>
+
+          <div class="add-btn-row">
+            <span class="mini-add">+ Reply</span>
+            <span class="mini-add">+ Link</span>
+            <span class="mini-add">+ Profile</span>
+          </div>
+        </div>
+
+        <div class="handoff-row">
+          <span class="checkbox-sq"></span>
+          <span>Hand the conversation to a person once sent</span>
+        </div>
+      </aside>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plugchat — Visual Automation Builder &amp; Multi-Channel AI</title>
+  <style>
+    @font-face {
+      font-family: 'Inter';
+      font-weight: 600;
+      font-style: normal;
+      src: url('assets/fonts/inter-latin-600-normal.woff2') format('woff2');
+    }
+    @font-face {
+      font-family: 'Inter';
+      font-weight: 800;
+      font-style: normal;
+      src: url('assets/fonts/inter-latin-800-normal.woff2') format('woff2');
+    }
+    @font-face {
+      font-family: 'Inter';
+      font-weight: 900;
+      font-style: normal;
+      src: url('assets/fonts/inter-latin-900-normal.woff2') format('woff2');
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0B1120;
+      color: #F8FAFC;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 28px 24px 64px;
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 24px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: #FFFFFF;
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+    }
+    .brand img {
+      width: 32px;
+      height: 32px;
+      object-fit: contain;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .nav-btn {
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      color: #E2E8F0;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .nav-btn.primary {
+      background: #FFFFFF;
+      color: #0F172A;
+      border-color: #FFFFFF;
+    }
+
+    .cover-wrap {
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.45);
+    }
+    .cover-wrap img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .section-head {
+      margin-top: 52px;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .section-kicker {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #38BDF8;
+      margin-bottom: 6px;
+    }
+    .section-title {
+      font-size: 28px;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      color: #FFFFFF;
+    }
+    .section-sub {
+      font-size: 15px;
+      font-weight: 600;
+      color: #94A3B8;
+      max-width: 720px;
+    }
+
+    .panel-frame-shell {
+      border-radius: 18px;
+      overflow-x: auto;
+      background: #F4F3EF;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+    }
+    .panel-frame-shell iframe {
+      display: block;
+      width: 100%;
+      min-width: 1200px;
+      height: 580px;
+      border: 0;
+    }
+
+    .cards {
+      margin-top: 44px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 900px) {
+      .cards { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      padding: 20px;
+    }
+    .card h3 {
+      font-size: 16px;
+      font-weight: 800;
+      color: #FFFFFF;
+      margin-bottom: 8px;
+    }
+    .card p {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #94A3B8;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="nav">
+      <a class="brand" href="#">
+        <img src="assets/plugchat-mark-color.png" alt="Plugchat" />
+        <span>Plugchat</span>
+      </a>
+      <div class="nav-links">
+        <a class="nav-btn" href="./workflow-panel.html">Open Fullscreen Panel</a>
+        <a class="nav-btn primary" href="https://github.com/rickbritoof-sudo/plugchat" target="_blank" rel="noreferrer">GitHub Repository</a>
+      </div>
+    </nav>
+
+    <div class="cover-wrap">
+      <img src="assets/plugchat-cover.png" alt="Plugchat — One command. Full control over your digital business." />
+    </div>
+
+    <div class="section-head">
+      <div>
+        <div class="section-kicker">Interactive English UI</div>
+        <h2 class="section-title">Visual Comment-to-DM Workflow Builder</h2>
+        <p class="section-sub">Trigger DMs from post comments, verify followers before delivering a link, inspect every step on the right sidebar, and toggle flows live under human approval.</p>
+      </div>
+      <a class="nav-btn" href="./workflow-panel.html">Standalone View →</a>
+    </div>
+
+    <div class="panel-frame-shell">
+      <iframe src="./workflow-panel.html" title="Plugchat Visual Automation Builder"></iframe>
+    </div>
+
+    <div class="cards">
+      <div class="card">
+        <h3>Multi-Channel Isolation</h3>
+        <p>Connect Instagram, Facebook, WhatsApp, and Threads — each connected account keeps its own AI agent, inbox, and pipeline.</p>
+      </div>
+      <div class="card">
+        <h3>Follow Gate &amp; Lead Capture</h3>
+        <p>Verify whether commenters follow your account, capture structured lead info, tag contacts, and escalate sensitive conversations to a person.</p>
+      </div>
+      <div class="card">
+        <h3>Human-Controlled Publishing</h3>
+        <p>Every automation flow, scheduled post, and campaign draft stays under Save draft and Turn on controls before reaching real customers.</p>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
