@@ -1,8 +1,8 @@
 // Posts panel, phase 2: draft, approve, delete. Shared by the dashboard and the Coordinator
 // API. A post is born a draft (never published), only the owner's yes approves it, and
 // approving does not publish. Every change is written to coordinator_audit.
-// Media is always a public link (never an uploaded file). What Meta can only judge by
-// looking at the file (size, duration, resolution) is checked when publishing (phase 3).
+// Drafts refer to media by public HTTPS link. Panel uploads validate the file before handing
+// its URL to this service. External links are checked by Meta at publish time.
 
 import type { Db } from "./db"
 import { randomUUID } from "node:crypto"
@@ -11,11 +11,10 @@ import { audit, type Actor } from "./coordinator-agents"
 import { THREADS_LIMITS } from "./threads"
 import { THREADS_IMAGE_EXT } from "./threads-publish"
 import { getPost, POST_TYPES, postView, type PostRow } from "./social-posts"
+import { CAROUSEL_MAX, CAROUSEL_MIN } from "@/lib/post-upload"
 
 export const CAPTION_MAX = 2200 // Instagram's limit
 export const HASHTAGS_MAX = 30 // Instagram's limit per post
-export const CAROUSEL_MIN = 2
-export const CAROUSEL_MAX = 10
 const IMAGE_EXT = ["jpg", "jpeg"] // the Instagram API publishes feed images as JPEG only
 const VIDEO_EXT = ["mp4", "mov"]
 
@@ -131,14 +130,16 @@ export async function createDraft(db: Db, actor: Actor, accountId: string, raw: 
 }
 
 /** draft -> approved. Only the owner's yes (checked by the caller). Does not publish. */
-export async function approvePost(db: Db, actor: Actor, accountId: string, postId: string) {
+export async function approvePost(db: Db, actor: Actor, accountId: string, postId: string, reviewVersion?: number) {
   const p = await getPost(db, actor.userId, accountId, postId)
   if (!p) return bad("post not found", "not_found", 404)
   if (p.status !== "draft") return bad(`only a draft is approved (this post is ${p.status})`, "invalid_state", 409)
+  if (reviewVersion !== undefined && reviewVersion !== p.updated_at.getTime()) return bad("the draft changed: review it again", "invalid_state", 409)
   const [done] = await db.query<{ id: string }>(
     `update social_posts set status = 'approved', approved_by = $4, approved_at = now(), updated_at = now()
-     where id = $1 and user_id = $2 and ig_account_id = $3 and status = 'draft' returning id`,
-    [postId, actor.userId, accountId, actor.keyName],
+     where id = $1 and user_id = $2 and ig_account_id = $3 and status = 'draft'
+       and date_trunc('milliseconds', updated_at) = $5 returning id`,
+    [postId, actor.userId, accountId, actor.keyName, p.updated_at],
   )
   if (!done) return bad("the post changed a moment ago: read it again", "invalid_state", 409)
   const after = (await getPost(db, actor.userId, accountId, postId))!

@@ -1,17 +1,18 @@
 "use server"
 
 import { refresh } from "next/cache"
+import { after } from "next/server"
 import { getDb } from "@/server/db"
 import { requireUser } from "@/server/session"
 import type { Actor } from "@/server/coordinator-agents"
 import { approvePost, createDraft, createDraftGroup, deletePost } from "@/server/posts-write"
-import { publisherFor } from "@/server/instagram-publish"
-import { publishNow } from "@/server/posts-publish"
-import { cancelSchedule, schedulePost } from "@/server/posts-schedule"
+import { cancelSchedule, scheduleFromPanel } from "@/server/posts-schedule"
 import { secrets } from "@/server/config"
+import { runPostQueue } from "@/server/worker"
 import { setSwitch, SWITCH_MODULES, type SwitchModule } from "@/server/switches"
+import { beginPostUpload, checkStoredPostUpload, editUploadedDraft, finishPostCarousel, finishPostUpload, type DraftText } from "@/server/post-uploads"
 
-export type Result = { ok: true; processing?: boolean } | { ok: false; error: string }
+export type Result = { ok: true } | { ok: false; error: string; code?: string }
 
 /** The owner on the page. Only the owner's own accounts are reachable. */
 async function owner(accountId: string) {
@@ -22,9 +23,9 @@ async function owner(accountId: string) {
   return { db, actor, accountId: acc?.id ?? null }
 }
 
-const done = (r: { ok: true } | { ok: false; message: string }): Result => {
+const done = (r: { ok: true } | { ok: false; message: string; code?: string }): Result => {
   refresh()
-  return r.ok ? { ok: true } : { ok: false, error: r.message }
+  return r.ok ? { ok: true } : { ok: false, error: r.message, code: r.code }
 }
 const NOT_FOUND: Result = { ok: false, error: "not found" }
 
@@ -46,10 +47,10 @@ export async function createDraftAction(accountId: string, input: { type: string
 }
 
 /** The owner clicking Approve is the owner's yes. It does not publish. */
-export async function approvePostAction(accountId: string, postId: string): Promise<Result> {
+export async function approvePostAction(accountId: string, postId: string, reviewVersion?: number): Promise<Result> {
   const { db, actor, accountId: id } = await owner(accountId)
   if (!id) return NOT_FOUND
-  return done(await approvePost(db, actor, id, String(postId).slice(0, 40)))
+  return done(await approvePost(db, actor, id, String(postId).slice(0, 40), reviewVersion))
 }
 
 export async function deletePostAction(accountId: string, postId: string): Promise<Result> {
@@ -66,28 +67,57 @@ export async function setSwitchAction(accountId: string, module: string, enabled
   return { ok: true }
 }
 
-/**
- * The owner clicking "Publish now" on a post the owner approved. The same rules as the API:
- * switches first, then Meta. Nothing is sent if publishing is off.
- */
+/** The owner's explicit request takes the post to the same queue as a scheduled post. */
 export async function publishPostAction(accountId: string, postId: string): Promise<Result> {
   const { db, actor, accountId: id } = await owner(accountId)
   if (!id) return NOT_FOUND
-  const r = await publishNow({ db, encKey: await secrets.tokenEncKey(), publisherFor }, actor, id, String(postId).slice(0, 40))
-  refresh()
-  if (r.body.ok) return { ok: true, processing: "processing" in r.body }
-  return { ok: false, error: r.body.error.message }
+  const r = await scheduleFromPanel(db, actor, id, String(postId).slice(0, 40), "queue_now")
+  if (r.ok) after(async () => await runPostQueue(db, await secrets.tokenEncKey(), r.post.id))
+  return done(r)
 }
 
 /** The owner schedules a post they approved. Brasília time (what the page's date field means). */
 export async function schedulePostAction(accountId: string, postId: string, at: string): Promise<Result> {
   const { db, actor, accountId: id } = await owner(accountId)
   if (!id) return NOT_FOUND
-  return done(await schedulePost(db, actor, id, String(postId).slice(0, 40), String(at).slice(0, 40)))
+  return done(await scheduleFromPanel(db, actor, id, String(postId).slice(0, 40), "schedule", String(at).slice(0, 40)))
+}
+
+export async function reschedulePostAction(accountId: string, postId: string, at: string): Promise<Result> {
+  const { db, actor, accountId: id } = await owner(accountId)
+  if (!id) return NOT_FOUND
+  return done(await scheduleFromPanel(db, actor, id, String(postId).slice(0, 40), "reschedule", String(at).slice(0, 40)))
 }
 
 export async function cancelScheduleAction(accountId: string, postId: string): Promise<Result> {
   const { db, actor, accountId: id } = await owner(accountId)
   if (!id) return NOT_FOUND
   return done(await cancelSchedule(db, actor, id, String(postId).slice(0, 40)))
+}
+
+export async function beginPostUploadAction(accountId: string, name: string, type: string, size: number) {
+  const { db, actor } = await owner(accountId)
+  return beginPostUpload(db, actor, accountId, name, type, size)
+}
+
+export async function finishPostUploadAction(accountId: string, uploadId: string) {
+  const { db, actor } = await owner(accountId)
+  return finishPostUpload(db, actor, accountId, uploadId)
+}
+
+export async function checkStoredPostUploadAction(accountId: string, uploadId: string) {
+  const { db, actor } = await owner(accountId)
+  return checkStoredPostUpload(db, actor, accountId, uploadId)
+}
+
+export async function finishPostCarouselAction(accountId: string, uploadIds: string[]) {
+  const { db, actor } = await owner(accountId)
+  return finishPostCarousel(db, actor, accountId, uploadIds)
+}
+
+export async function editUploadedDraftAction(accountId: string, postId: string, type: string, fields: DraftText) {
+  const { db, actor } = await owner(accountId)
+  const result = await editUploadedDraft(db, actor, accountId, postId, type, fields)
+  if (result.ok) refresh()
+  return result
 }

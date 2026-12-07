@@ -90,6 +90,11 @@ export function bootstrap(): Promise<void> {
   return g.__boot
 }
 
+export async function runPostQueue(db: Awaited<ReturnType<typeof getDb>>, encKey: string, postId?: string) {
+  await runScheduledPosts({ db, encKey, publisherFor, facebookPublisher: facebookPublisher(), waitMs: 15_000 }, postId ? 1 : 5, postId)
+    .catch((e) => log("scheduled posts failed", String(e)))
+}
+
 /** A full cycle. Slow tasks only when asked for. */
 export async function runCycle(opts: { expire?: boolean; refresh?: boolean } = {}) {
   const d = await deps()
@@ -104,7 +109,11 @@ export async function runCycle(opts: { expire?: boolean; refresh?: boolean } = {
   // agents set to learn by themselves read the closed conversations (once a day)
   await runLearning(d)
   // posts the owner approved and scheduled, when their time comes and the account's switches allow it
-  await runScheduledPosts({ db: d.db, encKey: d.encKey, publisherFor, facebookPublisher: facebookPublisher(), waitMs: 15_000 }).catch((e) => log("scheduled posts failed", String(e)))
+  await runPostQueue(d.db, d.encKey)
+  if (opts.expire && process.env.BLOB_READ_WRITE_TOKEN) {
+    const { cleanupAbandonedPostUploads } = await import("./post-uploads")
+    await cleanupAbandonedPostUploads(d.db).catch(() => log("abandoned post media cleanup failed"))
+  }
   // owner-approved e-mail campaigns, a few per cycle and never above the daily limit
   await runEmailQueue({ db: d.db, mailer: resendMailer(), secret: await secrets.session(), log }).catch((e) => log("email queue failed", String(e)))
   // replies under the Threads accounts' own posts (read every few minutes, only with the automation switch on)

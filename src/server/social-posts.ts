@@ -85,7 +85,7 @@ export async function listPosts(
   db: Db,
   userId: string,
   accountId: string,
-  o: { statuses?: PostStatus[]; limit: number; cursor?: PostCursor },
+  o: { statuses?: PostStatus[]; limit: number; cursor?: PostCursor; orderBySchedule?: boolean },
 ): Promise<{ posts: PostRow[]; next: string | null }> {
   const params: unknown[] = [userId, accountId]
   let where = `user_id = $1 and ig_account_id = $2`
@@ -93,15 +93,18 @@ export async function listPosts(
     params.push(o.statuses)
     where += ` and status = any($${params.length}::text[])`
   }
+  const time = o.orderBySchedule ? "coalesce(scheduled_at, created_at)" : "created_at"
+  const direction = o.orderBySchedule ? "asc" : "desc"
   if (o.cursor) {
     params.push(o.cursor.t, o.cursor.id)
-    where += ` and (created_at, id) < ($${params.length - 1}::timestamptz, $${params.length}::uuid)`
+    where += ` and (${time}, id) ${o.orderBySchedule ? ">" : "<"} ($${params.length - 1}::timestamptz, $${params.length}::uuid)`
   }
   params.push(o.limit + 1)
-  const rows = await db.query<PostRow>(`select ${COLS} from social_posts where ${where} order by created_at desc, id desc limit $${params.length}`, params)
+  const rows = await db.query<PostRow>(`select ${COLS} from social_posts where ${where} order by ${time} ${direction}, id ${direction} limit $${params.length}`, params)
   const page = rows.slice(0, o.limit)
   const last = page[page.length - 1]
-  return { posts: page, next: rows.length > o.limit && last ? encodeCursor({ t: last.created_at.toISOString(), id: last.id }) : null }
+  const lastTime = last && (o.orderBySchedule ? last.scheduled_at ?? last.created_at : last.created_at)
+  return { posts: page, next: rows.length > o.limit && lastTime ? encodeCursor({ t: lastTime.toISOString(), id: last.id }) : null }
 }
 
 /** One post, only if it belongs to this account of this owner. */

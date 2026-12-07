@@ -10,21 +10,25 @@ import { fmt } from "@/lib/i18n/locale"
 import { getDb } from "@/server/db"
 import { getT, pageTitle } from "@/server/i18n"
 import { requireUser } from "@/server/session"
-import { listPosts, listSiblings, POST_STATUSES, postView, previewCaption, type PostStatus, type PostView } from "@/server/social-posts"
+import { decodeCursor, getPost, listPosts, listSiblings, POST_STATUSES, postView, previewCaption, type PostStatus, type PostView } from "@/server/social-posts"
 import { COORDINATOR_TZ } from "@/server/coordinator"
 import { loadFeed } from "@/server/post-feed"
 import { canPublishToPage } from "@/server/facebook-publish"
 import { canPublishToThreads } from "@/server/threads-publish"
 import { getSwitches, SWITCH_MODULES } from "@/server/switches"
 import { ApproveButton, CancelScheduleButton, DeleteButton, ScheduleForm, PublishButton, NewDraftForm, Switches } from "./posts-client"
+import { postUploadsEnabled } from "@/server/post-uploads"
+import { CarouselPreview, UploadedDraftEditor } from "./upload-draft"
+import { UploadBatch } from "./upload-batch"
 
 export const generateMetadata = pageTitle((t) => t.posts.title)
 
-type Params = { a?: string; s?: string; v?: string; after?: string }
+type Params = { a?: string; s?: string; v?: string; after?: string; cursor?: string; d?: string }
 
 const BADGE: Record<PostStatus, Status> = { draft: "draft", approved: "new", scheduled: "stopped", published: "live", failed: "error", publishing: "stopped" }
 
-const when = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: COORDINATOR_TZ, dateStyle: "short", timeStyle: "short" })
+const when = (iso: string, locale: string) => new Date(iso).toLocaleString(locale, { timeZone: COORDINATOR_TZ, dateStyle: "short", timeStyle: "short" })
+const scheduleInput = new Intl.DateTimeFormat("sv-SE", { timeZone: COORDINATOR_TZ, dateStyle: "short", timeStyle: "short" })
 
 /** The feed look of one post. It only reads the draft; it never publishes. */
 function Preview({ post, username, t }: { post: PostView; username: string; t: Awaited<ReturnType<typeof getT>>["t"] }) {
@@ -35,7 +39,9 @@ function Preview({ post, username, t }: { post: PostView; username: string; t: A
       <p className="px-3 py-2 text-sm font-semibold">@{username}</p>
       {post.type !== "text" && (
       <div className="relative grid aspect-square place-items-center bg-muted text-sm text-muted-foreground">
-        {first && (post.type === "video" || post.type === "reel") ? (
+        {post.type === "carousel" ? (
+          <CarouselPreview mediaUrls={post.mediaUrls} />
+        ) : first && (post.type === "video" || post.type === "reel") ? (
           <video src={first} muted playsInline preload="metadata" className="size-full object-cover" />
         ) : first ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -59,7 +65,7 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
   const p = await searchParams
   const user = await requireUser()
   const db = await getDb()
-  const { t } = await getT()
+  const { locale, t } = await getT()
   const accounts = await db.query<{ id: string; username: string; platform: string; scopes: string[] }>(
     `select id, username, platform, scopes from ig_accounts where user_id = $1 and platform <> 'whatsapp' order by created_at`,
     [user.id],
@@ -67,7 +73,13 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
   if (!accounts.length) return <EmptyState icon={ImageIcon} title={t.posts.title} description={t.posts.noAccounts} />
   const account = accounts.find((a) => a.id === p.a) ?? accounts[0]
   const status = (POST_STATUSES as readonly string[]).includes(p.s ?? "") ? (p.s as PostStatus) : null
-  const { posts } = await listPosts(db, user.id, account.id, { statuses: status ? [status] : undefined, limit: 50 })
+  const orderBySchedule = status === "scheduled"
+  const cursor = orderBySchedule && typeof p.cursor === "string" && p.cursor.length < 300 ? decodeCursor(p.cursor) : null
+  const draftId = p.v === "panel" && status === "draft" && typeof p.d === "string" && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(p.d) ? p.d : null
+  const draft = draftId ? await getPost(db, user.id, account.id, draftId) : null
+  const { posts, next } = draftId
+    ? { posts: draft?.status === "draft" ? [draft] : [], next: null }
+    : await listPosts(db, user.id, account.id, { statuses: status ? [status] : undefined, limit: 50, orderBySchedule, cursor: cursor ?? undefined })
   // a Page without the publishing permission is shown as such: nothing can be published or scheduled from it
   const noPermission = (account.platform === "facebook" && !canPublishToPage(account.scopes)) || (account.platform === "threads" && !canPublishToThreads(account.scopes))
   const threadsNoPermission = account.platform === "threads" && !canPublishToThreads(account.scopes)
@@ -84,6 +96,12 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
   const link = (s: PostStatus | null) => `/posts?a=${account.id}&v=panel${s ? `&s=${s}` : ""}`
   // the feed reads the account's own Meta media list; Threads has only the panel
   const view = p.v === "panel" ? "panel" : "feed"
+  const canUpload = postUploadsEnabled()
+  const drafts = view === "panel" ? posts.filter((post) => post.status === "draft").map((post) => post.id) : []
+  const uploadedDrafts = new Set(drafts.length ? (await db.query<{ post_id: string }>(
+    "select distinct post_id from post_uploads where user_id = $1 and account_id = $2 and post_id = any($3::uuid[])",
+    [user.id, account.id, drafts],
+  )).map((row) => row.post_id) : [])
   const feed = view === "feed" ? await loadFeed(db, user.id, account.id, p.after) : null
   const pill = (active: boolean) => cn("rounded-full border px-3 py-1 text-sm hover:bg-muted", active && "border-primary bg-primary text-primary-foreground hover:bg-primary-hover")
   return (
@@ -239,8 +257,9 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
       {view === "panel" && (
         <>
       <Switches accountId={account.id} state={swState} isPage={account.platform === "facebook"} />
-      <div>
-        <NewDraftForm accountId={account.id} platform={account.platform} destinations={destinations} />
+      <div className="grid gap-3">
+        {canUpload && <UploadBatch key={account.id} accountId={account.id} platform={account.platform} username={account.username} />}
+        <NewDraftForm key={account.id} accountId={account.id} platform={account.platform} destinations={destinations} secondary={canUpload} />
       </div>
       <nav className="flex flex-wrap gap-1" aria-label={t.posts.filterAll}>
         <Link href={link(null)} aria-current={!status ? "page" : undefined} className={pill(!status)}>
@@ -248,10 +267,11 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
         </Link>
         {POST_STATUSES.map((s) => (
           <Link key={s} href={link(s)} aria-current={status === s ? "page" : undefined} className={pill(status === s)}>
-            {t.posts[`status_${s}`]}
+            {s === "scheduled" ? t.posts.scheduledFilter : t.posts[`status_${s}`]}
           </Link>
         ))}
       </nav>
+      {draftId && <Link href={link("draft")} className={pill(false)}>{t.posts.batchAllDrafts}</Link>}
       <p className="text-sm text-muted-foreground">{t.posts.previewHint}</p>
       {!posts.length ? (
         <EmptyState icon={ImageIcon} illustration="person" title={t.posts.title} description={t.posts.empty} />
@@ -259,16 +279,16 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
         <>
           <p className="text-sm text-muted-foreground">{fmt(t.posts.total, { n: posts.length })}</p>
           <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {posts.map(postView).map((post) => (
-              <li key={post.id} className="grid content-start gap-2">
+            {posts.map((row) => ({ ...postView(row), reviewVersion: row.updated_at.getTime() })).map((post) => (
+              <li key={post.id} id={`post-${post.id}`} className="grid scroll-mt-4 content-start gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge status={BADGE[post.status as PostStatus]} label={t.posts[`status_${post.status as PostStatus}`]} />
                   <span className="text-xs text-muted-foreground">{t.posts[`createdBy_${post.createdBy as "panel"}`]}</span>
                 </div>
                 <Preview post={post} username={account.username} t={t} />
                 <div className="grid gap-0.5 text-xs text-muted-foreground">
-                  {post.scheduledAt && post.status === "scheduled" && <p>{fmt(t.posts.scheduledFor, { date: when(post.scheduledAt) })}</p>}
-                  {post.publishedAt && <p>{fmt(t.posts.publishedAt, { date: when(post.publishedAt) })}</p>}
+                  {post.scheduledAt && post.status === "scheduled" && <p>{fmt(t.posts.scheduledFor, { date: when(post.scheduledAt, locale) })}</p>}
+                  {post.publishedAt && <p>{fmt(t.posts.publishedAt, { date: when(post.publishedAt, locale) })}</p>}
                   {post.approvedBy && <p>{fmt(t.posts.approvedBy, { who: post.approvedBy === "panel" ? t.common.navPanel : post.approvedBy })}</p>}
                   {post.status === "failed" && post.error && <p className="text-destructive">{fmt(t.posts.failedWhy, { error: post.error })}</p>}
                   {post.status === "draft" && <p>{t.posts.approveHint}</p>}
@@ -293,10 +313,14 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
                   )}
                 </div>
                 {!noPermission && (post.status === "approved" || post.status === "failed") && post.approvedAt && <ScheduleForm accountId={account.id} postId={post.id} />}
+                {!noPermission && post.status === "scheduled" && post.scheduledAt && post.approvedAt && (
+                  <ScheduleForm accountId={account.id} postId={post.id} scheduledFor={scheduleInput.format(new Date(post.scheduledAt)).replace(" ", "T")} />
+                )}
+                {uploadedDrafts.has(post.id) && <UploadedDraftEditor accountId={account.id} post={post} platform={account.platform} />}
                 {post.status !== "published" && (
-                  <div className="flex gap-2">
-                    {post.status === "draft" && <ApproveButton accountId={account.id} postId={post.id} />}
-                    {!noPermission && (post.status === "approved" || post.status === "failed") && post.approvedAt && <PublishButton accountId={account.id} postId={post.id} />}
+                  <div className="flex flex-wrap gap-2">
+                    {post.status === "draft" && <ApproveButton accountId={account.id} postId={post.id} reviewVersion={post.reviewVersion} />}
+                    {!noPermission && (post.status === "approved" || post.status === "failed" || post.status === "scheduled") && post.approvedAt && <PublishButton accountId={account.id} postId={post.id} />}
                     {post.status === "scheduled" && <CancelScheduleButton accountId={account.id} postId={post.id} />}
                     <DeleteButton accountId={account.id} postId={post.id} />
                   </div>
@@ -305,6 +329,12 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
             ))}
           </ul>
         </>
+      )}
+      {orderBySchedule && (cursor || next) && (
+        <div className="flex flex-wrap gap-2">
+          {cursor && <Link href={link("scheduled")} className={pill(false)}>{t.posts.scheduleFirstPage}</Link>}
+          {next && <Link href={`${link("scheduled")}&cursor=${encodeURIComponent(next)}`} className={pill(false)}>{t.posts.scheduleNextPage}</Link>}
+        </div>
       )}
         </>
       )}

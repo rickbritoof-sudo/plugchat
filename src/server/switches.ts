@@ -79,6 +79,10 @@ export async function setSwitch(
 
 export type Gate = { code: "publishing_disabled" | "posts_disabled"; message: string }
 
+// Both switches default to off. Use this predicate when selecting or claiming social_posts.
+export const POST_SWITCHES_ON = `(select count(*) from account_switches
+  where ig_account_id = social_posts.ig_account_id and enabled and module in ('publishing', 'posts')) = 2`
+
 /**
  * Checked before any call to Meta that publishes something. null means allowed; the item's
  * own approval is a separate check. A post needs the posts module too; an ad only needs

@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { useT } from "@/components/i18n"
-import { approvePostAction, cancelScheduleAction, createDraftAction, deletePostAction, publishPostAction, schedulePostAction, setSwitchAction, type Result } from "./actions"
+import { approvePostAction, cancelScheduleAction, createDraftAction, deletePostAction, publishPostAction, reschedulePostAction, schedulePostAction, setSwitchAction, type Result } from "./actions"
 
 const MODULES = ["automation", "posts", "ads", "publishing", "like_comments"] as const
 
@@ -46,11 +46,11 @@ function useAction() {
   return { pending, run }
 }
 
-export function ApproveButton({ accountId, postId }: { accountId: string; postId: string }) {
+export function ApproveButton({ accountId, postId, reviewVersion }: { accountId: string; postId: string; reviewVersion: number }) {
   const { t } = useT()
   const { pending, run } = useAction()
   return (
-    <Button size="sm" disabled={pending} onClick={() => run(() => approvePostAction(accountId, postId))}>
+    <Button size="sm" disabled={pending} onClick={() => run(() => approvePostAction(accountId, postId, reviewVersion))}>
       {t.posts.approve}
     </Button>
   )
@@ -64,11 +64,11 @@ export function PublishButton({ accountId, postId }: { accountId: string; postId
       size="sm"
       disabled={pending}
       onClick={() =>
-        confirm(t.posts.publishConfirm) &&
+        confirm(t.posts.queueConfirm) &&
         start(async () => {
           const r = await publishPostAction(accountId, postId)
           if (!r.ok) toast.error(r.error)
-          else toast.success(r.processing ? t.posts.stillProcessing : t.posts.publishedOk)
+          else toast.success(t.posts.queueSaved)
         })
       }
     >
@@ -77,22 +77,56 @@ export function PublishButton({ accountId, postId }: { accountId: string; postId
   )
 }
 
-export function ScheduleForm({ accountId, postId }: { accountId: string; postId: string }) {
+export function ScheduleForm({ accountId, postId, scheduledFor }: { accountId: string; postId: string; scheduledFor?: string }) {
   const { t } = useT()
-  const { pending, run } = useAction()
+  const [pending, start] = useTransition()
+  const [open, setOpen] = useState(false)
   const [at, setAt] = useState("")
+  const [min, setMin] = useState("")
+  const [error, setError] = useState("")
+  if (!open) {
+    return (
+      <Button className="min-h-11 w-fit" variant="outline" onClick={() => {
+        const nextMinute = Math.ceil((Date.now() + 60_000) / 60_000) * 60_000
+        const earliest = new Intl.DateTimeFormat("sv-SE", {
+          timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short",
+        }).format(new Date(nextMinute)).replace(" ", "T")
+        setAt(scheduledFor ?? "")
+        setMin(earliest)
+        setError("")
+        setOpen(true)
+      }}>{scheduledFor ? t.posts.editSchedule : t.posts.schedule}</Button>
+    )
+  }
   return (
     <form
-      className="flex flex-wrap items-center gap-2"
+      className="grid gap-2 rounded-lg border p-3"
       onSubmit={(e) => {
         e.preventDefault()
-        if (at) run(() => schedulePostAction(accountId, postId, at))
+        if (!at || pending) return
+        setError("")
+        start(async () => {
+          const action = scheduledFor ? reschedulePostAction : schedulePostAction
+          const result = await action(accountId, postId, at)
+          if (!result.ok) {
+            setError(result.code === "schedule_lead_time" || result.code === "validation" ? t.posts.scheduleLead : result.error)
+          } else {
+            setOpen(false)
+            toast.success(t.posts.scheduleSaved)
+          }
+        })
       }}
     >
-      <Input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} required aria-label={t.posts.scheduleAt} className="h-8 w-auto" />
-      <Button size="sm" variant="outline" type="submit" disabled={pending}>
-        {t.posts.schedule}
-      </Button>
+      <label className="grid gap-1 text-sm">
+        {t.posts.scheduleAt}
+        <Input type="datetime-local" value={at} min={min} onChange={(e) => setAt(e.target.value)} required disabled={pending} className="min-h-11 min-w-0 w-full" />
+      </label>
+      <p className="text-xs text-muted-foreground">{t.posts.scheduleLead}</p>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button className="min-h-11" type="submit" disabled={pending}>{scheduledFor ? t.posts.saveSchedule : t.posts.schedule}</Button>
+        <Button className="min-h-11" type="button" variant="outline" disabled={pending} onClick={() => setOpen(false)}>{t.posts.cancel}</Button>
+      </div>
     </form>
   )
 }
@@ -117,14 +151,16 @@ export function DeleteButton({ accountId, postId }: { accountId: string; postId:
   )
 }
 
-export function NewDraftForm({ accountId, platform, destinations = [] }: { accountId: string; platform: string; destinations?: { id: string; label: string }[] }) {
+export function NewDraftForm({ accountId, platform, destinations = [], secondary = false }: {
+  accountId: string; platform: string; destinations?: { id: string; label: string }[]; secondary?: boolean
+}) {
   const { t } = useT()
   const { pending, run } = useAction()
   const [open, setOpen] = useState(false)
   const [dest, setDest] = useState<string[]>([])
   const [f, setF] = useState({ type: "image", mediaUrls: "", caption: "", hashtags: "", firstComment: "" })
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }))
-  if (!open) return <Button onClick={() => setOpen(true)}>{t.posts.newDraft}</Button>
+  if (!open) return <Button className="min-h-11 w-fit" variant={secondary ? "outline" : "default"} onClick={() => setOpen(true)}>{t.posts.newDraft}</Button>
   return (
     <form
       className="grid gap-3 rounded-lg border p-4"

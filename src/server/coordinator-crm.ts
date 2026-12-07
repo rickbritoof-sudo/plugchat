@@ -93,7 +93,7 @@ export async function activityRead(db: Db, userId: string, q: URLSearchParams, n
   if (Number.isNaN(since.getTime())) return fail(422, "validation", "since must be an ISO date")
   const limitRaw = Number(q.get("limit"))
   const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(500, Math.round(limitRaw)) : 100
-  const [contacts, cards, comments, queue] = await Promise.all([
+  const [contacts, cards, comments, queue, postEvents] = await Promise.all([
     db.query<{ id: string; at: Date; username: string | null; source_channel: string | null; source_keyword: string | null; source_post_id: string | null }>(
       `select id, created_at at, username, source_channel, source_keyword, source_post_id from contacts
        where ig_account_id = $1 and created_at >= $2 order by created_at desc limit $3`,
@@ -119,6 +119,14 @@ export async function activityRead(db: Db, userId: string, q: URLSearchParams, n
        where ig_account_id = $1 and created_at >= $2 and ai_reply_status is not null order by created_at desc limit 20`,
       [acc.id, since],
     ),
+    db.query<{ action: string; at: Date; post_id: string; source: string }>(
+      `select action, created_at at, target_id post_id, key_name source from coordinator_audit
+       where user_id = $1 and target_type = 'post'
+         and action in ('post.upload', 'post.edit_draft', 'post.schedule', 'post.reschedule',
+                        'post.cancel_schedule', 'post.queue_now', 'post.publish', 'post.publish_failed')
+         and after->>'accountId' = $2 and created_at >= $3 order by created_at desc limit $4`,
+      [userId, acc.id, since, limit],
+    ),
   ])
   const sum = (f: (r: (typeof comments)[number]) => boolean) => comments.filter(f).reduce((n, r) => n + r.n, 0)
   const events = [
@@ -130,6 +138,7 @@ export async function activityRead(db: Db, userId: string, q: URLSearchParams, n
       origin: { channel: c.source_channel, keyword: c.source_keyword, postId: c.source_post_id },
     })),
     ...cards.map((d) => ({ type: `card.${d.kind}`, at: d.at, contactId: d.contact_id, username: d.username, by: d.by, fromStage: d.from_stage, toStage: d.to_stage, note: d.note })),
+    ...postEvents.map((p) => ({ type: p.action, at: p.at, postId: p.post_id, source: p.source })),
   ]
     .sort((x, y) => new Date(y.at).getTime() - new Date(x.at).getTime())
     .slice(0, limit)

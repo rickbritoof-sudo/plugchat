@@ -1,0 +1,162 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { readFileSync } from "node:fs"
+import { del, head } from "@vercel/blob"
+import { openDb, type Db } from "./db"
+import { activityRead } from "./coordinator-crm"
+import { beginPostUpload, cleanupAbandonedPostUploads, editUploadedDraft, finishPostCarousel, finishPostUpload } from "./post-uploads"
+import { approvePost } from "./posts-write"
+import { getPost } from "./social-posts"
+
+vi.mock("@vercel/blob", async (original) => ({ ...await original<typeof import("@vercel/blob")>(), head: vi.fn(), del: vi.fn() }))
+vi.mock("@vercel/blob/client", () => ({ generateClientTokenFromReadWriteToken: vi.fn().mockResolvedValue("scoped-client-token") }))
+
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==", "base64")
+const pngUrl = "https://test.public.blob.vercel-storage.com/image.png"
+const jpeg = Buffer.from("/9j/4AAQSkZJRgABAgAAAQABAAD//gAQTGF2YzYxLjMzLjEwMgD/2wBDAAgEBAQEBAUFBQUFBQYGBgYGBgYGBgYGBgYHBwcICAgHBwcGBgcHCAgICAkJCQgICAgJCQoKCgwMCwsODg4RERT/xABMAAEBAAAAAAAAAAAAAAAAAAAABwEBAQAAAAAAAAAAAAAAAAAAAAEQAQAAAAAAAAAAAAAAAAAAAAARAQAAAAAAAAAAAAAAAAAAAAD/wAARCAAgACADASIAAhEAAxEA/9oADAMBAAIRAxEAPwC/gIgAAAAAD//Z", "base64")
+// Four seconds of black video encoded with H.264. Exercises the actual metadata reader.
+const video = readFileSync(new URL("./fixtures/post-upload.mp4", import.meta.url))
+let db: Db
+let account: string
+let other: string
+let actor: { userId: string; keyId: null; keyName: string }
+
+beforeEach(async () => {
+  vi.clearAllMocks()
+  vi.stubEnv("BLOB_READ_WRITE_TOKEN", "test-configured")
+  db = await openDb({ pgliteDir: "memory://", url: "" })
+  const [user] = await db.query<{ id: string }>("insert into users (email, password_hash) values ('posts@example.com', 'x') returning id")
+  actor = { userId: user.id, keyId: null, keyName: "panel" }
+  const insert = async (id: string, platform: string) => {
+    const [row] = await db.query<{ id: string }>(
+      "insert into ig_accounts (user_id, ig_user_id, username, access_token_enc, platform, token_expires_at) values ($1, $2, $2, $3, $4, now() + interval '60 days') returning id",
+      [user.id, id, Buffer.from("token"), platform],
+    )
+    return row.id
+  }
+  account = await insert("first", "threads")
+  other = await insert("second", "instagram_fb")
+}, 30_000)
+
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
+
+async function startPng() {
+  const ticket = await beginPostUpload(db, actor, account, "photo.png", "image", png.byteLength)
+  if (!ticket.ok) throw new Error(ticket.code)
+  vi.mocked(head).mockResolvedValue({
+    size: png.byteLength, pathname: ticket.pathname, url: pngUrl, downloadUrl: pngUrl, uploadedAt: new Date(),
+    contentType: "image/png", contentDisposition: "inline", cacheControl: "", etag: "test",
+  })
+  return ticket
+}
+
+async function uploadFixtures(inputs: { name: string; type: string; data: Buffer; accountId?: string }[]) {
+  const stored = new Map<string, { data: Buffer; url: string; contentType: string }>()
+  const ids = []
+  const urls = []
+  for (const file of inputs) {
+    const ticket = await beginPostUpload(db, actor, file.accountId ?? other, file.name, file.type, file.data.byteLength)
+    if (!ticket.ok) throw new Error(ticket.code)
+    const url = new URL(ticket.pathname, "https://test.public.blob.vercel-storage.com").href
+    stored.set(ticket.pathname, { data: file.data, url, contentType: ticket.contentType })
+    ids.push(ticket.id)
+    urls.push(url)
+  }
+  vi.mocked(head).mockImplementation(async (pathname) => {
+    const file = stored.get(pathname)
+    if (!file) throw new Error("unexpected object")
+    return { ...file, size: file.data.byteLength, pathname, downloadUrl: file.url, uploadedAt: new Date(), contentDisposition: "inline", cacheControl: "", etag: "fixture" }
+  })
+  vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
+    const file = stored.get(new URL(url).pathname.slice(1))
+    if (!file) throw new Error("unexpected object")
+    const range = /^bytes=(\d+)-(\d+)$/.exec(new Headers(options?.headers).get("Range") ?? "")
+    if (!range) return new Response(new Uint8Array(file.data), { headers: { "Content-Length": String(file.data.byteLength) } })
+    const data = file.data.subarray(Number(range[1]), Number(range[2]) + 1)
+    return new Response(new Uint8Array(data), { status: 206, headers: { "Content-Length": String(data.byteLength), "Content-Range": `bytes ${range[1]}-${range[2]}/${file.data.byteLength}` } })
+  }))
+  return { ids, urls }
+}
+
+it("scopes a verified upload, saves exactly one draft and audits it in its own account", async () => {
+  const ticket = await startPng()
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(png, { headers: { "Content-Length": String(png.byteLength) } })))
+  expect(await finishPostUpload(db, actor, other, ticket.id)).toMatchObject({ ok: false, code: "notFound" })
+  expect(head).not.toHaveBeenCalled()
+  const first = await finishPostUpload(db, actor, account, ticket.id)
+  if (!first.ok) throw new Error(first.code)
+  expect(await finishPostUpload(db, actor, account, ticket.id)).toEqual(first)
+  const post = await getPost(db, actor.userId, account, first.postId)
+  expect(post).toMatchObject({ status: "draft", approved_at: null, media_urls: [pngUrl], created_by: "panel" })
+  const activity = async (id: string) => (await activityRead(db, actor.userId, new URLSearchParams({ accountId: id }))).body
+  expect(await activity(account)).toMatchObject({ events: [{ type: "post.upload", postId: first.postId, source: "panel" }] })
+  expect(await activity(other)).toMatchObject({ events: [] })
+
+  const fields = { caption: "Minha legenda", hashtags: "#foto", firstComment: "Meu comentário" }
+  expect(await editUploadedDraft(db, actor, account, first.postId, "image", fields)).toMatchObject({ ok: true })
+  expect(await getPost(db, actor.userId, account, first.postId)).toMatchObject({ caption: fields.caption, first_comment: fields.firstComment })
+  expect(await approvePost(db, actor, account, first.postId, post!.updated_at.getTime())).toMatchObject({ ok: false, status: 409 })
+  expect(await approvePost(db, actor, account, first.postId)).toMatchObject({ ok: true })
+  expect(await editUploadedDraft(db, actor, account, first.postId, "image", fields)).toMatchObject({ ok: false })
+})
+
+it("rejects incompatible or unreadable media and releases abandoned uploads", async () => {
+  expect(await beginPostUpload(db, actor, other, "photo.png", "image", png.byteLength)).toMatchObject({ ok: false, code: "format" })
+  expect(await beginPostUpload(db, actor, other, "clip.mp4", "reel", 301_000_000)).toMatchObject({ ok: false, code: "size" })
+  const ticket = await startPng()
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(new Uint8Array(png.byteLength), { headers: { "Content-Length": String(png.byteLength) } })))
+  expect(await finishPostUpload(db, actor, account, ticket.id)).toMatchObject({ ok: false, code: "unreadable" })
+  expect(await db.query("select id from social_posts")).toEqual([])
+  await db.query("update post_uploads set created_at = now() - interval '3 days' where id = $1", [ticket.id])
+  await cleanupAbandonedPostUploads(db)
+  expect(del).toHaveBeenCalledWith([ticket.pathname])
+  expect(await db.query("select id from post_uploads")).toEqual([])
+})
+
+it("creates two separate drafts even when another file in the selection is invalid", async () => {
+  const { ids, urls } = await uploadFixtures([
+    { name: "first.jpg", type: "image", data: jpeg },
+    { name: "broken.jpg", type: "image", data: Buffer.alloc(jpeg.length) },
+    { name: "last.mp4", type: "reel", data: video },
+  ])
+  const first = await finishPostUpload(db, actor, other, ids[0])
+  const broken = await finishPostUpload(db, actor, other, ids[1])
+  const last = await finishPostUpload(db, actor, other, ids[2])
+  expect(first).toMatchObject({ ok: true })
+  expect(broken).toMatchObject({ ok: false, code: "unreadable" })
+  expect(last).toMatchObject({ ok: true })
+  const drafts = await db.query("select media_urls, status, approved_at from social_posts order by created_at")
+  expect(drafts).toEqual([
+    { media_urls: [urls[0]], status: "draft", approved_at: null },
+    { media_urls: [urls[2]], status: "draft", approved_at: null },
+  ])
+})
+
+it("keeps a mixed carousel atomic, ordered, scoped to one account and safe to retry", async () => {
+  const { ids, urls } = await uploadFixtures([
+    { name: "first.jpg", type: "image", data: jpeg },
+    { name: "broken.jpg", type: "image", data: Buffer.alloc(jpeg.length) },
+    { name: "last.mp4", type: "video", data: video },
+    { name: "other.png", type: "image", data: png, accountId: account },
+  ])
+  expect(await finishPostCarousel(db, actor, other, [ids[0]])).toMatchObject({ ok: false, code: "carouselCount" })
+  expect(await finishPostCarousel(db, actor, other, [ids[0], ids[0]])).toMatchObject({ ok: false, code: "carouselCount" })
+  expect(await finishPostCarousel(db, actor, other, [ids[0], ids[3]])).toMatchObject({ ok: false, code: "notFound" })
+  expect(await finishPostCarousel(db, actor, other, ids.slice(0, 3))).toMatchObject({
+    ok: false, issues: [{ id: ids[1], code: "unreadable" }],
+  })
+  expect(await db.query("select id from social_posts")).toEqual([])
+
+  const selected = [ids[2], ids[0]]
+  const [result, retried] = await Promise.all([
+    finishPostCarousel(db, actor, other, selected), finishPostCarousel(db, actor, other, selected),
+  ])
+  if (!result.ok) throw new Error(result.code)
+  expect(retried).toEqual(result)
+  expect(await finishPostCarousel(db, actor, other, [...selected].reverse())).toMatchObject({ ok: false, code: "used" })
+  expect(await finishPostUpload(db, actor, other, selected[0])).toMatchObject({ ok: false, code: "used" })
+  expect(await getPost(db, actor.userId, other, result.postId)).toMatchObject({
+    type: "carousel", media_urls: [urls[2], urls[0]], status: "draft", approved_at: null,
+  })
+  expect(await editUploadedDraft(db, actor, other, result.postId, "carousel", { caption: "Dois itens", hashtags: "", firstComment: "" })).toMatchObject({ ok: true })
+  expect(await db.query("select id from social_posts")).toEqual([{ id: result.postId }])
+})
