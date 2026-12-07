@@ -1,17 +1,29 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { readFileSync } from "node:fs"
-import { del, head } from "@vercel/blob"
+import { randomBytes } from "node:crypto"
+import { del, head, issueSignedToken } from "@vercel/blob"
 import { openDb, type Db } from "./db"
 import { activityRead } from "./coordinator-crm"
-import { beginPostUpload, cleanupAbandonedPostUploads, editUploadedDraft, finishPostCarousel, finishPostUpload } from "./post-uploads"
+import { beginPostUpload, cleanupAbandonedPostUploads, editUploadedDraft, finishPostCarousel, finishPostUpload, signPostUpload } from "./post-uploads"
 import { approvePost } from "./posts-write"
 import { getPost } from "./social-posts"
+import { MEDIA_PUBLISH_TTL, signPostMedia } from "./post-media"
+import { publishNow } from "./posts-publish"
+import { encrypt } from "./crypto"
+import { setSwitch } from "./switches"
+import type { InstagramPublisher } from "./instagram-publish"
 
-vi.mock("@vercel/blob", async (original) => ({ ...await original<typeof import("@vercel/blob")>(), head: vi.fn(), del: vi.fn() }))
-vi.mock("@vercel/blob/client", () => ({ generateClientTokenFromReadWriteToken: vi.fn().mockResolvedValue("scoped-client-token") }))
-
+vi.mock("@vercel/blob", async (original) => ({
+  ...await original<typeof import("@vercel/blob")>(),
+  head: vi.fn(),
+  del: vi.fn(),
+  issueSignedToken: vi.fn(async () => ({ delegationToken: "delegation-fixture", clientSigningToken: "signing-fixture" })),
+  presignUrl: vi.fn(async (_token, { pathname }: { pathname: string }) => ({
+    presignedUrl: `https://test.private.blob.vercel-storage.com/${pathname}?vercel-blob-signature=mock`,
+  })),
+}))
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==", "base64")
-const pngUrl = "https://test.public.blob.vercel-storage.com/image.png"
+const blobUrl = (pathname: string) => new URL(pathname, "https://test.private.blob.vercel-storage.com").href
 const jpeg = Buffer.from("/9j/4AAQSkZJRgABAgAAAQABAAD//gAQTGF2YzYxLjMzLjEwMgD/2wBDAAgEBAQEBAUFBQUFBQYGBgYGBgYGBgYGBgYHBwcICAgHBwcGBgcHCAgICAkJCQgICAgJCQoKCgwMCwsODg4RERT/xABMAAEBAAAAAAAAAAAAAAAAAAAABwEBAQAAAAAAAAAAAAAAAAAAAAEQAQAAAAAAAAAAAAAAAAAAAAARAQAAAAAAAAAAAAAAAAAAAAD/wAARCAAgACADASIAAhEAAxEA/9oADAMBAAIRAxEAPwC/gIgAAAAAD//Z", "base64")
 // Four seconds of black video encoded with H.264. Exercises the actual metadata reader.
 const video = readFileSync(new URL("./fixtures/post-upload.mp4", import.meta.url))
@@ -22,7 +34,9 @@ let actor: { userId: string; keyId: null; keyName: string }
 
 beforeEach(async () => {
   vi.clearAllMocks()
-  vi.stubEnv("BLOB_READ_WRITE_TOKEN", "test-configured")
+  vi.stubEnv("BLOB_READ_WRITE_TOKEN", "")
+  vi.stubEnv("BLOB_STORE_ID", "store_test")
+  vi.stubEnv("BLOB_WEBHOOK_PUBLIC_KEY", "test-configured")
   db = await openDb({ pgliteDir: "memory://", url: "" })
   const [user] = await db.query<{ id: string }>("insert into users (email, password_hash) values ('posts@example.com', 'x') returning id")
   actor = { userId: user.id, keyId: null, keyName: "panel" }
@@ -43,7 +57,7 @@ async function startPng() {
   const ticket = await beginPostUpload(db, actor, account, "photo.png", "image", png.byteLength)
   if (!ticket.ok) throw new Error(ticket.code)
   vi.mocked(head).mockResolvedValue({
-    size: png.byteLength, pathname: ticket.pathname, url: pngUrl, downloadUrl: pngUrl, uploadedAt: new Date(),
+    size: png.byteLength, pathname: ticket.pathname, url: blobUrl(ticket.pathname), downloadUrl: blobUrl(ticket.pathname), uploadedAt: new Date(),
     contentType: "image/png", contentDisposition: "inline", cacheControl: "", etag: "test",
   })
   return ticket
@@ -56,7 +70,7 @@ async function uploadFixtures(inputs: { name: string; type: string; data: Buffer
   for (const file of inputs) {
     const ticket = await beginPostUpload(db, actor, file.accountId ?? other, file.name, file.type, file.data.byteLength)
     if (!ticket.ok) throw new Error(ticket.code)
-    const url = new URL(ticket.pathname, "https://test.public.blob.vercel-storage.com").href
+    const url = blobUrl(ticket.pathname)
     stored.set(ticket.pathname, { data: file.data, url, contentType: ticket.contentType })
     ids.push(ticket.id)
     urls.push(url)
@@ -86,7 +100,7 @@ it("scopes a verified upload, saves exactly one draft and audits it in its own a
   if (!first.ok) throw new Error(first.code)
   expect(await finishPostUpload(db, actor, account, ticket.id)).toEqual(first)
   const post = await getPost(db, actor.userId, account, first.postId)
-  expect(post).toMatchObject({ status: "draft", approved_at: null, media_urls: [pngUrl], created_by: "panel" })
+  expect(post).toMatchObject({ status: "draft", approved_at: null, media_urls: [blobUrl(ticket.pathname)], created_by: "panel" })
   const activity = async (id: string) => (await activityRead(db, actor.userId, new URLSearchParams({ accountId: id }))).body
   expect(await activity(account)).toMatchObject({ events: [{ type: "post.upload", postId: first.postId, source: "panel" }] })
   expect(await activity(other)).toMatchObject({ events: [] })
@@ -110,6 +124,22 @@ it("rejects incompatible or unreadable media and releases abandoned uploads", as
   await cleanupAbandonedPostUploads(db)
   expect(del).toHaveBeenCalledWith([ticket.pathname])
   expect(await db.query("select id from post_uploads")).toEqual([])
+})
+
+it("only signs the reserved private upload for the owning account before expiry", async () => {
+  const ticket = await startPng()
+  expect(await signPostUpload(db, actor, other, ticket.id, ticket.pathname)).toBeNull()
+  expect(await signPostUpload(db, actor, account, ticket.id, `${ticket.pathname}.png`)).toBeNull()
+  expect(issueSignedToken).not.toHaveBeenCalled()
+  expect(await signPostUpload(db, actor, account, ticket.id, ticket.pathname)).toMatchObject({
+    urlOptions: { validUntil: ticket.validUntil, allowOverwrite: false, addRandomSuffix: false },
+  })
+  expect(issueSignedToken).toHaveBeenCalledWith(expect.objectContaining({
+    pathname: ticket.pathname, operations: ["put"], allowedContentTypes: ["image/png"], validUntil: ticket.validUntil,
+  }))
+  await db.query("update post_uploads set created_at = now() - interval '3 hours' where id = $1", [ticket.id])
+  expect(await signPostUpload(db, actor, account, ticket.id, ticket.pathname)).toBeNull()
+  expect(issueSignedToken).toHaveBeenCalledTimes(1)
 })
 
 it("creates two separate drafts even when another file in the selection is invalid", async () => {
@@ -157,6 +187,51 @@ it("keeps a mixed carousel atomic, ordered, scoped to one account and safe to re
   expect(await getPost(db, actor.userId, other, result.postId)).toMatchObject({
     type: "carousel", media_urls: [urls[2], urls[0]], status: "draft", approved_at: null,
   })
+  const draft = (await getPost(db, actor.userId, other, result.postId))!
+  await expect(signPostMedia(db, actor.userId, { ...draft, ig_account_id: account }, MEDIA_PUBLISH_TTL)).rejects.toThrow("private post media is unavailable")
+  await expect(signPostMedia(db, actor.userId, draft, MEDIA_PUBLISH_TTL)).resolves.toEqual(
+    [urls[2], urls[0]].map((url) => `${url}?vercel-blob-signature=mock`),
+  )
+  const external = { ...draft, media_urls: ["https://example.com/photo.jpg"] }
+  await expect(signPostMedia(db, actor.userId, external, MEDIA_PUBLISH_TTL)).resolves.toBe(external.media_urls)
   expect(await editUploadedDraft(db, actor, other, result.postId, "carousel", { caption: "Dois itens", hashtags: "", firstComment: "" })).toMatchObject({ ok: true })
   expect(await db.query("select id from social_posts")).toEqual([{ id: result.postId }])
+})
+
+it("only shares a time-limited URL after approval and both switches, and redacts it from errors", async () => {
+  const { ids, urls } = await uploadFixtures([{ name: "cover.jpg", type: "image", data: jpeg }])
+  const saved = await finishPostUpload(db, actor, other, ids[0])
+  if (!saved.ok) throw new Error(saved.code)
+  vi.mocked(issueSignedToken).mockClear()
+  const encKey = randomBytes(32).toString("base64")
+  await db.query("update ig_accounts set access_token_enc = $2 where id = $1", [other, encrypt("test", encKey)])
+  const createContainer = vi.fn(async (_token: string, _user: string, fields: Record<string, string>) => {
+    throw new Error(`Meta rejected ${fields.image_url}`)
+  })
+  const publisher: InstagramPublisher = {
+    quota: async () => null,
+    createContainer,
+    containerStatus: async () => ({ status_code: "FINISHED" }),
+    publish: async () => ({ id: "fake" }),
+    permalink: async () => null,
+    comment: async () => ({ id: "fake" }),
+  }
+  const send = () => publishNow({ db, encKey, publisherFor: () => publisher }, actor, other, saved.postId)
+  expect(await send()).toMatchObject({ status: 422, body: { error: { code: "not_approved" } } })
+  await approvePost(db, actor, other, saved.postId)
+  expect(await send()).toMatchObject({ status: 422, body: { error: { code: "publishing_disabled" } } })
+  expect(issueSignedToken).not.toHaveBeenCalled()
+  expect(createContainer).not.toHaveBeenCalled()
+
+  await setSwitch(db, actor, other, "posts", true)
+  await setSwitch(db, actor, other, "publishing", true)
+  const result = await send()
+  expect(createContainer).toHaveBeenCalledWith("test", expect.any(String), expect.objectContaining({
+    image_url: `${urls[0]}?vercel-blob-signature=mock`,
+  }))
+  expect(result).toMatchObject({ status: 502, body: { error: { code: "meta_error" } } })
+  expect(JSON.stringify(result)).not.toContain("signature=mock")
+  const post = await getPost(db, actor.userId, other, saved.postId)
+  expect(post?.media_urls).toEqual([urls[0]])
+  expect(post?.error).not.toContain("signature=mock")
 })
