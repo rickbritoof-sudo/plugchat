@@ -1,0 +1,32 @@
+import { issueSignedToken, presignUrl } from "@vercel/blob"
+import { privatePostMediaPath } from "@/lib/post-upload"
+import type { Db } from "./db"
+
+const MINUTE = 60_000
+export const MEDIA_PREVIEW_TTL = 5 * MINUTE
+export const MEDIA_PUBLISH_TTL = 60 * MINUTE
+
+export async function signPrivateMedia(url: string, ttl: number) {
+  const pathname = privatePostMediaPath(url)
+  if (!pathname) throw new Error("private post media is unavailable")
+  const validUntil = Date.now() + ttl
+  const token = await issueSignedToken({ pathname, operations: ["get"], validUntil, abortSignal: AbortSignal.timeout(10_000) })
+  const { presignedUrl } = await presignUrl(token, { pathname, operation: "get", access: "private", validUntil })
+  if (new URL(presignedUrl).origin !== new URL(url).origin) throw new Error("private post media is unavailable")
+  return presignedUrl
+}
+
+/** Existing link-based posts bypass Blob. Sign only private uploads attached to this post. */
+export async function signPostMedia(
+  db: Db, userId: string, post: { id: string; ig_account_id: string; media_urls: string[] }, ttl: number,
+) {
+  const paths = post.media_urls.map(privatePostMediaPath)
+  if (!paths.some(Boolean)) return post.media_urls
+  const uploads = await db.query<{ pathname: string }>(
+    "select pathname from post_uploads where user_id = $1 and account_id = $2 and post_id = $3 and finalized_at is not null",
+    [userId, post.ig_account_id, post.id],
+  )
+  const owned = new Set(uploads.map(({ pathname }) => pathname))
+  if (paths.some((path) => path && !owned.has(path))) throw new Error("private post media is unavailable")
+  return Promise.all(post.media_urls.map((url, i) => paths[i] ? signPrivateMedia(url, ttl) : url))
+}

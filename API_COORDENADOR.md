@@ -434,13 +434,16 @@ Resposta `{ contactId, accountId, tags }`.
 
 Posts ficam na tabela `social_posts`, sempre de uma conta conectada. Tudo filtrado por conta e dono; post de outra conta → 404.
 
-Com um Vercel Blob público conectado e `BLOB_READ_WRITE_TOKEN` no servidor, o painel envia
+Com um Vercel Blob privado conectado por OIDC, o painel envia
 até 150 arquivos por lote e mostra até 40 por página na prévia. Em posts separados, um erro
 afeta só o arquivo em questão. Para contas do Instagram, o painel também agrupa de 2 a 10
 arquivos em um carrossel, na ordem de seleção. Ele só cria esse rascunho após validar todas
 as mídias selecionadas e reaproveita os envios válidos se um item precisar ser removido.
-O navegador envia os bytes direto ao Blob. Quem tem a URL pode acessar o arquivo. Cada
-rascunho é editável antes da aprovação. O contrato do coordenador segue usando `mediaUrls`.
+O navegador envia os bytes direto ao Blob. Os rascunhos guardam a referência privada em
+`mediaUrls`. O painel verifica a sessão e a conta e autoriza a prévia por cinco minutos.
+O publicador gera uma URL temporária de leitura para a Meta depois da aprovação e das
+verificações de publicação. Os links externos enviados pelo coordenador continuam no
+contrato de URLs públicas. Cada rascunho é editável antes da aprovação.
 Escrita (criar rascunho, aprovar, publicar, agendar) e interruptores vêm nas fases 2–4. Nada publica sem aprovação do dono.
 
 ### `GET /accounts/{accountId}/posts?status=draft,approved&limit=50&cursor=`
