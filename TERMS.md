@@ -1,6 +1,6 @@
 # Plugchat Terms and Conditions
 
-**Version 2026-12-05.1 — Last updated December 5, 2026**
+**Version 2026-12-06 — Last updated December 6, 2026**
 
 These are the terms every administrator accepts when installing Plugchat. The installation screen shows the same terms inside the app, and they are defined in [`src/lib/terms.ts`](src/lib/terms.ts). If the two ever differ, the version shown in the app is the one you accepted.
 
@@ -52,7 +52,7 @@ The administrator is responsible for handling that data under the applicable dat
 
 ## Updates
 
-Automatic updates are optional. If turned on, the copy updates itself with versions published in the configured repository. Each version may change, add or remove features, and it can be turned off at any time.
+Updates are applied manually by the administrator, with the code she installs or publishes herself. The program does not update itself or query an external repository. Each version may change, add or remove features.
 
 ## Intellectual property
 

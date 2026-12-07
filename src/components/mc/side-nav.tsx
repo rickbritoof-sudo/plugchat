@@ -15,7 +15,6 @@ import {
   LogOutIcon,
   MegaphoneIcon,
   MenuIcon,
-  RefreshCwIcon,
   SettingsIcon,
   UsersIcon,
   WorkflowIcon,
@@ -167,9 +166,6 @@ export function SideNav({ username, picture, email, unread, logout, current }: T
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem render={<Link href="/settings/actualizaciones" />}>
-          <RefreshCwIcon aria-hidden /> {t.common.menuUpdates}
-        </DropdownMenuItem>
         <DropdownMenuItem render={<Link href="/terminos" target="_blank" />}>
           <FileTextIcon aria-hidden /> {t.common.menuTerms}
         </DropdownMenuItem>

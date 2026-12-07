@@ -15,7 +15,6 @@ import { getT, pageTitle } from "@/server/i18n"
 import { cn } from "@/lib/utils"
 import { funnel, homeSummary, listAccounts, recentComments } from "@/server/queries"
 import { requireUser } from "@/server/session"
-import { updateInfo } from "@/server/update"
 
 export const generateMetadata = pageTitle((t) => t.home.title)
 
@@ -104,7 +103,7 @@ type Step = { title: string; description: string; done: boolean; href?: string; 
 async function NextSteps() {
   const [user, { t: all }] = await Promise.all([requireUser(), getT()])
   const t = all.home
-  const [s, u] = await Promise.all([homeSummary(user.id), updateInfo()])
+  const s = await homeSummary(user.id)
   const steps: Step[] = [
     { title: t.stepAccount, description: t.stepAccountText, done: true },
     { title: t.stepInstagram, description: t.stepInstagramText, done: s.accounts > 0, href: "/conectar", cta: t.connect },
@@ -113,9 +112,6 @@ async function NextSteps() {
     { title: t.stepComment, description: t.stepCommentText, done: s.comments > 0 },
     { title: t.stepInbox, description: t.stepInboxText, done: s.humanReplies > 0, href: "/inbox", cta: t.stepInboxCta },
   ]
-  if (u.onVercel && !u.isUpstream) {
-    steps.push({ title: t.stepUpdates, description: t.stepUpdatesText, done: u.autoUpdate, href: "/settings/actualizaciones", cta: t.stepUpdatesCta })
-  }
   const done = steps.filter((x) => x.done).length
   const next = steps.find((x) => !x.done)
   return (

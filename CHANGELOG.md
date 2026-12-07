@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Plugchat. Installations with automatic updates get each version through the **Atualizar Plugchat** workflow; the version you run is in **Settings › Updates**.
+All notable changes to Plugchat. Plugchat has no automatic update mechanism: the administrator updates each installation manually, with the code she installs or publishes.
 
 Entries up to 1.1.1 describe the upstream project this code started from, kept here as history. Version 2.0.0 is the first one released as Plugchat.
 
@@ -9,7 +9,7 @@ Entries up to 1.1.1 describe the upstream project this code started from, kept h
 ### Changed
 
 - The project now presents itself as Plugchat everywhere: README, license notice, terms, security policy, contribution guide, i18n, package metadata and documentation no longer use the upstream name.
-- Automatic updates point to this installation's repository (`rickbritoof-sudo/fchat`) instead of the upstream project, and the workflow was renamed to `atualizar-plugchat.yml`. `PLUGCHAT_REPO` can override the repository.
+- The automatic update feature was removed: the version check, the update workflow, the **Updates** settings page and the update banner are gone. Installations are now updated manually by the administrator, so an update never overwrites local code or additions.
 - The terms were rewritten for the internal use of the Akane clinics, and the code-license section now points to the repository `LICENSE`.
 - The `LICENSE` now names `Software: Plugchat` and `Licensor: rickbritoof-sudo`, keeping the MIT license with the Commons Clause condition. The previous version, which named the upstream project, remains in the Git history.
 - The language cookie is now `plugchat_lang` and generated webhook tokens use the `plugchat-` prefix. Existing browsers pick their language again on the next visit.

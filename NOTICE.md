@@ -17,7 +17,7 @@ O `LICENSE` foi atualizado em 2026-12-05: antes ele nomeava `Software: FChat` e 
 - Nome, símbolo, paleta, tipografia e textos de marca (`docs/brand/plugchat`, `src/components/mc/logo.tsx`, `DESIGN.md`).
 - Termos e condições reescritos para o uso interno das clínicas Akane.
 - README, guia de projeto e documentação de produto próprios.
-- Configuração de atualização apontando para o repositório desta instalação, sem depender do repositório de origem.
+- Remoção da atualização automática: o Plugchat não verifica versões nem sobrescreve a instalação; quem administra aplica as atualizações manualmente.
 - Os módulos reimplementados listados em [`docs/plugchat/AUDITORIA.md`](docs/plugchat/AUDITORIA.md#9-resultado-desta-etapa).
 
 ## Terceiros

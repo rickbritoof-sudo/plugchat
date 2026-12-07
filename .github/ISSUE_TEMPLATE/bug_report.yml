@@ -29,7 +29,7 @@ body:
     id: version
     attributes:
       label: Plugchat version
-      description: Shown in Settings › Updates, or in package.json.
+      description: Shown in package.json.
       placeholder: "2.0.0"
     validations:
       required: true

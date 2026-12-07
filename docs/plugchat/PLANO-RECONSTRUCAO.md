@@ -55,21 +55,21 @@ Tamanho real do que ainda tem linhas em comum com o snapshot do FChat, por área
 | --- | --- |
 | Reconstrução "cosmética" (mesma estrutura, nomes trocados) | Revisão de contrato antes do código: a implementação nova parte do documento, não do arquivo antigo |
 | Regressão silenciosa | Testes independentes + testes existentes + build em cada lote |
-| Auto-update reintroduzir a origem | Workflow aponta para o repositório desta instalação; instalações antigas precisam ser migradas |
+| Auto-update reintroduzir a origem | Controle obsoleto: a atualização automática foi removida; a instalação só muda quando quem administra aplica a versão manualmente |
 | Perda de dados | Nenhuma migração de schema nesta fase; mudanças de banco só com migração aditiva |
 | Pressa comercial | `NOTICE.md` e os termos apontam para o `LICENSE` (MIT + Commons Clause): uso interno permitido, revenda por terceiros não |
 
 ## 6. O que muda no produto
 
-Nada visível. O objetivo é independência de implementação, não redesenho. A única mudança perceptível já feita é a de identidade: nome, termos, README e configuração de atualização.
+Nada visível na interface além da identidade: o objetivo é independência de implementação, não redesenho. As mudanças perceptíveis são o nome, os termos e o README, e a remoção da atualização automática: agora quem administra aplica cada versão manualmente.
 
-## 7. Estado desta etapa (2026-12-05)
+## 7. Estado desta etapa (2026-12-07)
 
 Feito:
 
 - Auditoria completa em `AUDITORIA.md`.
-- Identidade migrada: README, termos, i18n, metadados, configuração, workflow.
-- Dependência do repositório de origem removida do fluxo de atualização.
+- Identidade migrada: README, termos, i18n, metadados e guias.
+- Atualização automática removida por completo: verificação de versão, workflow, tela de configurações e banner.
 - Primeiro módulo reconstruído (`cleanGraph`) com testes independentes.
 - Contrato do motor (`ENGINE-SPEC.md`).
 - Lote de fundação reconstruído com testes independentes: `crypto.ts`, `login-guard.ts`, `config.ts`, `server/i18n.ts`, `lib/format.ts`, `lib/message.ts` e `lib/i18n/*` (locale, define, index, rich).

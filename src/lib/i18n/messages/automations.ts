@@ -93,7 +93,7 @@ export const automations = defineMessages({
     readyTitle: "Listas para usar",
     fromScratch: "Empezar desde cero",
     soonTitle: "Próximamente",
-    soonText: "Llegan en las próximas versiones de Plugchat y se instalan solas con las actualizaciones.",
+    soonText: "Llegan en las próximas versiones de Plugchat.",
     seqTitle: "Secuencias",
     seqHeading: "<g>Secuencias</g> de mensajes",
     seqIntro:
@@ -121,7 +121,7 @@ export const automations = defineMessages({
       "Instagram deja escribirle a alguien solo dentro de las 24 horas desde su último mensaje o el último botón que tocó. Por eso, en Instagram cada secuencia termina dentro de esa ventana, y cada botón que la persona toca la vuelve a abrir por 24 horas más. El editor te va a marcar qué mensajes quedan fuera.",
     seqMeanwhile: "Mientras tanto",
     seqMeanwhileText:
-      "La plantilla de comentarios a DM ya manda tu link con botón y pide que te sigan. Las secuencias llegan en una próxima versión y se instalan solas.",
+      "La plantilla de comentarios a DM ya manda tu link con botón y pide que te sigan. Las secuencias llegan en una próxima versión.",
     seqSeeTemplates: "Ver las plantillas",
     // wizard
     fixBeforePublish: "Hay cosas para corregir antes de publicar",
@@ -295,7 +295,7 @@ export const automations = defineMessages({
     readyTitle: "Ready to use",
     fromScratch: "Start from scratch",
     soonTitle: "Coming soon",
-    soonText: "They arrive in the next Plugchat versions and install themselves with the updates.",
+    soonText: "They arrive in the next Plugchat versions.",
     seqTitle: "Sequences",
     seqHeading: "Message <g>sequences</g>",
     seqIntro:
@@ -323,7 +323,7 @@ export const automations = defineMessages({
       "Instagram only lets you message someone within 24 hours of their last message or the last button they tapped. That is why, on Instagram, every sequence ends inside that window, and every button the person taps opens it again for 24 more hours. The editor will mark which messages fall outside.",
     seqMeanwhile: "In the meantime",
     seqMeanwhileText:
-      "The comments-to-DM template already sends your link with a button and asks people to follow you. Sequences arrive in a future version and install themselves.",
+      "The comments-to-DM template already sends your link with a button and asks people to follow you. Sequences arrive in a future version.",
     seqSeeTemplates: "See the templates",
     fixBeforePublish: "There are things to fix before publishing",
     saveFailed: "Could not save",
@@ -496,7 +496,7 @@ export const automations = defineMessages({
     readyTitle: "Prontos para usar",
     fromScratch: "Começar do zero",
     soonTitle: "Em breve",
-    soonText: "Chegam nas próximas versões do Plugchat e se instalam sozinhos com as atualizações.",
+    soonText: "Chegam nas próximas versões do Plugchat.",
     seqTitle: "Sequências",
     seqHeading: "<g>Sequências</g> de mensagens",
     seqIntro:
@@ -524,7 +524,7 @@ export const automations = defineMessages({
       "O Instagram só permite escrever para alguém dentro de 24 horas a partir da última mensagem dela ou do último botão em que tocou. Por isso, no Instagram cada sequência termina dentro dessa janela, e cada botão em que a pessoa toca a reabre por mais 24 horas. O editor vai marcar quais mensagens ficam de fora.",
     seqMeanwhile: "Enquanto isso",
     seqMeanwhileText:
-      "O modelo de comentários para DM já envia o seu link com botão e pede que sigam você. As sequências chegam em uma próxima versão e se instalam sozinhas.",
+      "O modelo de comentários para DM já envia o seu link com botão e pede que sigam você. As sequências chegam em uma próxima versão.",
     seqSeeTemplates: "Ver os modelos",
     // wizard
     fixBeforePublish: "Há coisas para corrigir antes de publicar",

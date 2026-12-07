@@ -68,11 +68,11 @@ And please:
 
 1. A maintainer reviews the pull request, may ask for changes, and runs the checks above.
 2. Accepted pull requests are merged with **squash and merge**, so the history stays clean and the author of the commit is kept.
-3. The change is deployed to the clinic's installation. Installations with automatic updates receive the new version from the repository configured in `PLUGCHAT_REPO`.
+3. The change is deployed to the clinic's installation. Plugchat has no automatic update mechanism, so each installation is updated manually by its administrator.
 
 ## Releases
 
-Plugchat follows [semantic versioning](https://semver.org). The version lives in `package.json`; **Settings › Updates** compares it with the configured repository to tell the administrator when a new version is out.
+Plugchat follows [semantic versioning](https://semver.org). The version lives in `package.json` and is recorded in the changelog; the administrator applies each version manually.
 
 ## License of contributions
 

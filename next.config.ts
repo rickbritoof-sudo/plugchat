@@ -1,10 +1,4 @@
-import { existsSync } from "node:fs";
-import path from "node:path";
 import type { NextConfig } from "next";
-
-// Whether the repository has the workflow that brings new versions: the dashboard
-// shows it in Settings › Updates and stops asking for it to be enabled.
-const autoUpdate = existsSync(path.join(process.cwd(), ".github/workflows/atualizar-plugchat.yml"));
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -14,7 +8,6 @@ const nextConfig: NextConfig = {
   // migrations are read from disk when the database opens: they ship with the Vercel functions
   outputFileTracingIncludes: { "/**": ["./db/migrations/**"] },
   poweredByHeader: false,
-  env: { PLUGCHAT_AUTOUPDATE: autoUpdate ? "1" : "0" },
   // Browser safeguards: no other site can put the dashboard in an iframe to trick
   // clicks, guess file types or read where you came from. No search engines.
   async headers() {

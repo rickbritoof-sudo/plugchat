@@ -4,7 +4,7 @@
 
 import type { Locale } from "@/lib/i18n/locale"
 
-export const TERMS_VERSION = "2026-12-05.1"
+export const TERMS_VERSION = "2026-12-06"
 
 export type TermsSection = { title: string; body: string[] }
 
@@ -19,7 +19,7 @@ export type Terms = {
 }
 
 const es: Terms = {
-  date: "5 de diciembre de 2026",
+  date: "6 de diciembre de 2026",
   updated: "Última actualización:",
   highlights: [
     "Es un sistema de uso interno de las clínicas Akane: no se vende ni se distribuye como producto.",
@@ -85,7 +85,7 @@ const es: Terms = {
     {
       title: "Actualizaciones",
       body: [
-        "Las actualizaciones automáticas son opcionales. Si se activan, la copia se actualiza con las versiones publicadas en el repositorio configurado. Cada versión puede cambiar, agregar o quitar funciones, y se puede desactivar cuando se quiera.",
+        "Las actualizaciones las aplica manualmente la administradora, con el código que ella misma instala o publica. El programa no se actualiza solo ni consulta un repositorio externo. Cada versión puede cambiar, agregar o quitar funciones.",
       ],
     },
     {
@@ -110,7 +110,7 @@ const es: Terms = {
 }
 
 const en: Terms = {
-  date: "December 5, 2026",
+  date: "December 6, 2026",
   updated: "Last updated",
   highlights: [
     "It is an internal system for the Akane clinics: not sold or distributed as a product.",
@@ -176,7 +176,7 @@ const en: Terms = {
     {
       title: "Updates",
       body: [
-        "Automatic updates are optional. If turned on, the copy updates itself with versions published in the configured repository. Each version may change, add or remove features, and it can be turned off at any time.",
+        "Updates are applied manually by the administrator, with the code she installs or publishes herself. The program does not update itself or query an external repository. Each version may change, add or remove features.",
       ],
     },
     {
@@ -201,7 +201,7 @@ const en: Terms = {
 }
 
 const pt: Terms = {
-  date: "5 de dezembro de 2026",
+  date: "6 de dezembro de 2026",
   updated: "Última atualização:",
   highlights: [
     "É um sistema de uso interno das clínicas Akane: não é vendido nem distribuído como produto.",
@@ -267,7 +267,7 @@ const pt: Terms = {
     {
       title: "Atualizações",
       body: [
-        "As atualizações automáticas são opcionais. Se ativadas, a cópia se atualiza com as versões publicadas no repositório configurado. Cada versão pode mudar, acrescentar ou remover funções, e o recurso pode ser desativado quando se quiser.",
+        "As atualizações são aplicadas manualmente pela administradora, com o código que ela mesma instala ou publica. O programa não se atualiza sozinho nem consulta um repositório externo. Cada versão pode mudar, acrescentar ou remover funções.",
       ],
     },
     {

@@ -17,9 +17,7 @@ A comparação textual com o snapshot 1.1.1 do FChat continua registrada em [`AU
 | `docs/plugchat/PLANO-RECONSTRUCAO.md` | Original | 2026-12-05 | Plano e critérios de aceite |
 | `docs/plugchat/ENGINE-SPEC.md` | Original | 2026-12-05 | Contrato de comportamento do motor |
 | `src/components/mc/logo.tsx`, `docs/brand/plugchat/*` | Original | anterior | Identidade Plugchat |
-| `src/lib/repo.ts` | Original | 2026-12-05 | Repositório de versões configurável |
-| `src/lib/update-workflow.ts` | Original | 2026-12-05 | Workflow próprio, sem o repositório de origem |
-| `src/server/update.ts` | Original, alterado | 2026-12-05 | Origem da versão e nomes de workflow são do Plugchat |
+| `src/lib/repo.ts`, `src/lib/update-workflow.ts`, `src/server/update.ts` | Removido | 2026-12-06 | Atualização automática removida; não há verificação de versão |
 | `src/server/engine/clean.ts` | **Original** | 2026-12-05 | Reimplementado a partir do contrato; mesma API pública |
 | `src/server/engine/clean.independent.test.ts` | Original | 2026-12-05 | Testes de comportamento |
 | `src/server/crypto.ts` | **Original** | 2026-12-05 | Reimplementado do contrato observável; mesmos formatos de token, hash e assinatura |
@@ -52,7 +50,7 @@ A comparação textual com o snapshot 1.1.1 do FChat continua registrada em [`AU
 | `db/migrations/**` | Original — autoria do dono | 2026-12-05 | Schema funcionalmente necessário; declarado pelo autor |
 | `docs/img/plugchat-*.webp` | Captura do produto | 2026-12-05 | Telas da interface com identidade Plugchat; nomes migrados |
 | `docs/brand/fchat-*` | Removido | 2026-12-05 | 8 logos da origem apagados; nenhum era referenciado |
-| `.github/workflows/atualizar-plugchat.yml` | Original | 2026-12-05 | Substitui o workflow da origem |
+| `.github/workflows/atualizar-plugchat.yml` | Removido | 2026-12-06 | Atualização automática removida |
 
 ## Como atualizar
 

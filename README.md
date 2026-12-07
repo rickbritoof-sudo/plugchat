@@ -75,7 +75,6 @@ Todas são opcionais no fluxo da Vercel: os segredos são gerados na primeira ab
 | `CRON_SECRET` | Protege `/api/cron` |
 | `PUBLIC_URL` | Endereço público, quando há domínio próprio |
 | `IG_ACCESS_TOKEN` | Conectar o Instagram por token, sem o botão |
-| `PLUGCHAT_REPO` | Repositório que publica versões, formato `dono/repo` |
 
 Detalhes no [.env.example](.env.example). Nunca coloque valores reais no repositório.
 

@@ -42,8 +42,8 @@ Ou seja: a camada visível já foi renomeada antes desta auditoria. O que restav
 
 | Dependência | Onde | Risco | Situação |
 | --- | --- | --- | --- |
-| Atualização automática puxando `paidbyfacu/fchat` | `src/server/update.ts`, `src/lib/update-workflow.ts`, `next.config.ts` | **Alto**: sobrescrevia o repositório com o código de origem, reintroduzindo a implementação e a marca | Corrigido nesta etapa: aponta para `rickbritoof-sudo/fchat`, configurável por `PLUGCHAT_REPO` |
-| Workflow `actualizar-fchat.yml` | `.github/` (ausente no clone; criado pelo painel) | Alto: mesmo efeito acima | Substituído por `atualizar-plugchat.yml` |
+| Atualização automática puxando `paidbyfacu/fchat` | `src/server/update.ts`, `src/lib/update-workflow.ts`, `next.config.ts` | **Alto**: sobrescrevia o repositório com o código de origem, reintroduzindo a implementação e a marca | Removida por completo nesta etapa: a instalação não verifica versões nem sobrescreve arquivos; a atualização é manual |
+| Workflow `actualizar-fchat.yml` | `.github/` (ausente no clone; criado pelo painel) | Alto: mesmo efeito acima | Removido; nenhum workflow de atualização permanece |
 | Nome do pacote `fchat` | `package.json` | Médio: metadados e versão comparada com a origem | Corrigido: `plugchat`, versão 2.0.0 |
 | Cookie `fchat_lang` | `src/lib/i18n/locale.ts` | Baixo | Corrigido: `plugchat_lang` (preferência de idioma reinicia) |
 | Prefixo de token `fchat-` | `src/server/config.ts` | Baixo | Corrigido: `plugchat-` |
@@ -111,7 +111,7 @@ Não há, nesta data, arquivo de código de terceiros pendente de substituição
 
 - **A licença agora é MIT + Commons Clause com o próprio dono como licenciante** (`Licensor: rickbritoof-sudo`). Ela impede que terceiros vendam o software ou um produto que dependa dele, e não impede o dono de vender, relicenciar ou publicar o código sob outra licença.
 - **Reconstrução sem testes de comportamento vira regressão silenciosa.** Cada módulo reimplementado precisa de testes escritos a partir do comportamento observado, não copiados dos testes de origem.
-- **Auto-update reintroduz o código de origem.** Já neutralizado, mas qualquer instalação antiga que ainda rode o workflow antigo precisa ser apontada para o repositório novo ou ter o workflow desativado.
+- **Atualização automática reintroduzia o código de origem.** Removida por completo: sem verificação de versão e sem workflow, a instalação não é sobrescrita. Quem administra aplica cada versão manualmente.
 - **Dados**: nada nesta etapa toca o banco de produção.
 
 ## 9. Resultado desta etapa
@@ -120,7 +120,7 @@ Não há, nesta data, arquivo de código de terceiros pendente de substituição
 | --- | --- |
 | Auditoria de código, licença e dependências | Concluída |
 | Migração de identidade (README, termos, i18n, metadados, guias, workflow) | Concluída |
-| Remoção da dependência do repositório de origem no auto-update | Concluída |
+| Remoção da atualização automática | Concluída: verificação de versão, workflow, tela de configurações e banner removidos |
 | Remoção dos logos FChat não referenciados | Concluída (8 arquivos) |
 | Lote de fundação reimplementado com testes independentes | Concluída: `crypto`, `login-guard`, `config`, `server/i18n`, `format`, `message` e `lib/i18n/*` |
 | Motor de automação reimplementado | Concluída: `clean`, `graph`, `conditions`, `actions`, `answer`, `lead`, `validate`, `compile`, `ingest`, `engine` e `engine.test.ts` |
@@ -132,13 +132,13 @@ Não há, nesta data, arquivo de código de terceiros pendente de substituição
 
 Registro por arquivo em [`PROVENIENCIA.md`](PROVENIENCIA.md). Plano e critérios de aceite em [`PLANO-RECONSTRUCAO.md`](PLANO-RECONSTRUCAO.md).
 
-## 10. Verificação desta etapa (2026-12-05)
+## 10. Verificação desta etapa (2026-12-07)
 
 | Comando | Resultado |
 | --- | --- |
-| `npm run build` | OK: 144 páginas e todas as rotas compiladas |
+| `npm run build` | OK: 140 páginas geradas e todas as rotas compiladas |
 | `npx tsc --noEmit` | OK, sem erros |
 | `npm run lint` | 0 erros, 93 avisos pré-existentes |
-| `npx vitest run --pool=threads --no-file-parallelism` | 92 arquivos, 747 testes, todos passando (11min06s) |
+| `npx vitest run --pool=threads --no-file-parallelism` | 91 arquivos, 745 testes, todos passando (13min20s) |
 
 Nesta máquina Windows, o build e a suíte precisam de workers reduzidos (`CIRCLE_NODE_TOTAL=1` e `--no-file-parallelism`): com a memória livre baixa, os workers do Next e do Vitest morrem por OOM antes de rodar os testes. Não havia linha de base verde anterior para comparar; a primeira execução da suíte falhou por memória, não por teste.
