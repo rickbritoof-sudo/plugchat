@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Plugchat — Repository Cover</title>
+  <title>Plugchat — Presentation Cover</title>
   <style>
     @font-face {
       font-family: 'Inter';
@@ -22,143 +22,247 @@
       font-style: normal;
       src: url('assets/fonts/inter-latin-900-normal.woff2') format('woff2');
     }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       width: 1280px;
       height: 640px;
       overflow: hidden;
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: #070B14;
-      color: #FFFFFF;
-    }
-    .cover {
-      width: 1280px;
-      height: 640px;
+      background: #F7F6F2;
+      color: #111827;
       position: relative;
+    }
+
+    /* Subtle warm dot grid matching the Plugchat canvas */
+    .bg-dots {
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(#E2DFD5 1px, transparent 1px);
+      background-size: 24px 24px;
+      opacity: 0.7;
+    }
+
+    /* Soft warm glow behind the illustration */
+    .bg-glow {
+      position: absolute;
+      right: 40px;
+      bottom: -40px;
+      width: 560px;
+      height: 460px;
+      background: radial-gradient(circle at center, rgba(235, 94, 40, 0.08), transparent 68%);
+      pointer-events: none;
+    }
+
+    .frame {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      padding: 50px 64px 44px;
+      display: grid;
+      grid-template-columns: 1.12fr 0.88fr;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .left-col {
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: 56px 72px;
-      background:
-        radial-gradient(circle at 18% 20%, rgba(34, 195, 238, 0.22) 0%, transparent 45%),
-        radial-gradient(circle at 82% 24%, rgba(159, 64, 166, 0.26) 0%, transparent 48%),
-        radial-gradient(circle at 74% 85%, rgba(228, 62, 130, 0.18) 0%, transparent 45%),
-        #070B14;
-    }
-    .dots {
-      position: absolute;
-      inset: 0;
-      background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1.5px, transparent 1.5px);
-      background-size: 30px 30px;
-      pointer-events: none;
-    }
-    .top-row {
-      position: relative;
-      z-index: 2;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .brand-lockup {
-      display: inline-flex;
-      align-items: center;
-      gap: 22px;
-      padding: 18px 34px;
-      border-radius: 26px;
-      background: rgba(13, 20, 38, 0.88);
-      border: 1.5px solid rgba(255, 255, 255, 0.18);
-      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55), 0 0 60px rgba(55, 115, 242, 0.25);
-    }
-    .brand-lockup img { width: 68px; height: 68px; display: block; }
-    .brand-lockup span { font-size: 46px; font-weight: 900; letter-spacing: -0.03em; color: #FFFFFF; }
-    .status-pill {
-      padding: 10px 20px;
-      border-radius: 999px;
-      background: rgba(34, 197, 94, 0.14);
-      border: 1px solid rgba(34, 197, 94, 0.45);
-      color: #86EFAC;
-      font-size: 14px;
-      font-weight: 800;
-      letter-spacing: 0.04em;
+      height: 100%;
     }
 
-    .hero {
-      position: relative;
-      z-index: 2;
-      max-width: 1040px;
+    .brand-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 16px;
     }
-    .hero h1 {
-      font-size: 54px;
+    .brand-row img {
+      width: 58px;
+      height: 58px;
+      object-fit: contain;
+    }
+    .brand-word {
+      font-size: 42px;
       font-weight: 900;
-      line-height: 1.1;
-      letter-spacing: -0.03em;
-      color: #FFFFFF;
+      letter-spacing: -0.04em;
+      color: #111827;
     }
-    .hero h1 em {
-      font-style: normal;
-      background: linear-gradient(135deg, #22C3EE 0%, #3773F2 35%, #9F40A6 68%, #E43E82 88%, #F26C5B 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+
+    .copy-block {
+      margin-top: 8px;
     }
-    .hero p {
-      margin-top: 18px;
-      font-size: 21px;
+    h1 {
+      font-size: 76px;
+      font-weight: 900;
+      line-height: 0.96;
+      letter-spacing: -0.045em;
+      color: #111827;
+    }
+    h1 .accent {
+      color: #EB5E28;
+    }
+
+    .sub {
+      margin-top: 22px;
+      max-width: 470px;
+      font-size: 22px;
       font-weight: 600;
-      line-height: 1.45;
-      color: #CBD5E1;
-      max-width: 920px;
+      line-height: 1.42;
+      color: #374151;
     }
 
     .pills {
-      position: relative;
-      z-index: 2;
       display: flex;
-      gap: 12px;
-      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: nowrap;
     }
     .pill {
-      padding: 10px 18px;
-      border-radius: 14px;
-      background: rgba(15, 23, 42, 0.9);
-      border: 1.5px solid rgba(255, 255, 255, 0.15);
-      font-size: 15px;
-      font-weight: 800;
-      color: #E2E8F0;
       display: inline-flex;
       align-items: center;
-      gap: 9px;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: #FFFFFF;
+      border: 1px solid #E5E2D9;
+      box-shadow: 0 2px 6px rgba(17, 24, 39, 0.04);
+      font-size: 12px;
+      font-weight: 700;
+      color: #1F2937;
+      white-space: nowrap;
     }
-    .pill i { width: 10px; height: 10px; border-radius: 99px; display: inline-block; }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 99px;
+    }
+
+    /* Right side crisp Notion-style vector illustration */
+    .art-wrap {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      height: 100%;
+      padding-bottom: 18px;
+    }
+    .art-svg {
+      width: 530px;
+      height: 490px;
+      overflow: visible;
+    }
   </style>
 </head>
 <body>
-  <div class="cover">
-    <div class="dots"></div>
+  <div class="bg-dots"></div>
+  <div class="bg-glow"></div>
 
-    <div class="top-row">
-      <div class="brand-lockup">
-        <img src="assets/plugchat-mark-color.png" alt="Plugchat" />
-        <span>Plugchat</span>
+  <div class="frame">
+    <div class="left-col">
+      <div class="brand-row">
+        <img src="assets/plugchat-mark-color.png" alt="Plugchat Logo" />
+        <span class="brand-word">Plugchat</span>
       </div>
-      <div class="status-pill">● VISUAL FLOWS · MULTI-CHANNEL AI · HUMAN CONTROL</div>
+
+      <div class="copy-block">
+        <h1>Digital<br/>agencies<br/>with <span class="accent">AI</span></h1>
+        <p class="sub">Customer service, automations, and digital sales — all in one place.</p>
+      </div>
+
+      <div class="pills">
+        <span class="pill"><i class="dot" style="background:#E1306C"></i>Instagram</span>
+        <span class="pill"><i class="dot" style="background:#1877F2"></i>Facebook</span>
+        <span class="pill"><i class="dot" style="background:#16A34A"></i>WhatsApp</span>
+        <span class="pill"><i class="dot" style="background:#111827"></i>Threads</span>
+        <span class="pill"><i class="dot" style="background:#EB5E28"></i>Visual Flows</span>
+        <span class="pill"><i class="dot" style="background:#0EA5E9"></i>CRM &amp; Funnel</span>
+      </div>
     </div>
 
-    <div class="hero">
-      <h1>One command. <em>Full control</em> over your digital business.</h1>
-      <p>
-        Visual comment-to-DM workflows, multi-account AI agents, unified inbox, CRM funnel,
-        scheduled publishing, and Meta Ads oversight — nothing goes live without your approval.
-      </p>
-    </div>
+    <div class="art-wrap">
+      <svg class="art-svg" viewBox="0 0 540 500" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Ground floor line -->
+        <line x1="28" y1="456" x2="522" y2="456" stroke="#111827" stroke-width="3.2" stroke-linecap="round"/>
 
-    <div class="pills">
-      <span class="pill"><i style="background:#E43E82"></i>Instagram</span>
-      <span class="pill"><i style="background:#3773F2"></i>Facebook</span>
-      <span class="pill"><i style="background:#22C55E"></i>WhatsApp</span>
-      <span class="pill"><i style="background:#F8FAFC"></i>Threads</span>
-      <span class="pill"><i style="background:#9F40A6"></i>Visual Automation</span>
-      <span class="pill"><i style="background:#22C3EE"></i>CRM & Funnel</span>
-      <span class="pill"><i style="background:#F26C5B"></i>Coordinator API</span>
+        <!-- Paper plane top-right -->
+        <g transform="translate(424, 52) rotate(-8)">
+          <path d="M4 22 L66 4 L40 48 L30 30 Z" fill="#FFFFFF" stroke="#111827" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M66 4 L30 30 L34 45 L42 36" fill="none" stroke="#111827" stroke-width="2.6" stroke-linejoin="round"/>
+          <path d="M-24 38 Q-12 30 0 32" stroke="#9CA3AF" stroke-width="2" stroke-dasharray="4 5" stroke-linecap="round"/>
+        </g>
+
+        <!-- Chat bubble top-center -->
+        <g transform="translate(230, 56)">
+          <rect x="0" y="0" width="96" height="62" rx="14" fill="#FFFFFF" stroke="#111827" stroke-width="3.2"/>
+          <path d="M22 62 L14 78 L36 62" fill="#FFFFFF" stroke="#111827" stroke-width="3.2" stroke-linejoin="round"/>
+          <line x1="20" y1="62" x2="36" y2="62" stroke="#FFFFFF" stroke-width="4"/>
+          <circle cx="28" cy="31" r="4.2" fill="#111827"/>
+          <circle cx="48" cy="31" r="4.2" fill="#111827"/>
+          <circle cx="68" cy="31" r="4.2" fill="#111827"/>
+        </g>
+
+        <!-- Automation gear + arrow left -->
+        <g transform="translate(76, 134)">
+          <!-- curved arrow above gear -->
+          <path d="M12 22 C10 6 24 -2 38 6" stroke="#111827" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <path d="M32 10 L40 7 L37 -1" stroke="#111827" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          <!-- gear -->
+          <g transform="translate(18, 28)">
+            <path d="M22 2 L26 2 L27.5 7.5 A14 14 0 0 1 32 9.4 L36.8 6.4 L39.6 9.2 L36.6 14 A14 14 0 0 1 38.5 18.5 L44 20 L44 24 L38.5 25.5 A14 14 0 0 1 36.6 30 L39.6 34.8 L36.8 37.6 L32 34.6 A14 14 0 0 1 27.5 36.5 L26 42 L22 42 L20.5 36.5 A14 14 0 0 1 16 34.6 L11.2 37.6 L8.4 34.8 L11.4 30 A14 14 0 0 1 9.5 25.5 L4 24 L4 20 L9.5 18.5 A14 14 0 0 1 11.4 14 L8.4 9.2 L11.2 6.4 L16 9.4 A14 14 0 0 1 20.5 7.5 Z" fill="#FFFFFF" stroke="#111827" stroke-width="2.8" stroke-linejoin="round"/>
+            <circle cx="24" cy="22" r="7" fill="#F7F6F2" stroke="#111827" stroke-width="2.8"/>
+          </g>
+        </g>
+
+        <!-- Beanbag chair -->
+        <path d="M148 398 C134 326 196 226 296 206 C386 188 468 242 478 334 C486 402 454 456 392 456 L176 456 C158 456 152 428 148 398 Z"
+              fill="#ECEAE2" stroke="#111827" stroke-width="3.2" stroke-linejoin="round"/>
+        <!-- Beanbag shading crease -->
+        <path d="M404 280 C432 318 438 386 410 434" stroke="#9CA3AF" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+
+        <!-- Back leg & sneaker (stepped cleanly forward) -->
+        <path d="M214 356 L128 424 L152 440 L236 378" fill="#FFFFFF" stroke="#111827" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M128 422 L152 436 L146 444 L122 430 Z" fill="#F7F6F2" stroke="#111827" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M124 432 L92 438 C82 440 80 448 84 456 L148 456 L148 438 Z" fill="#FFFFFF" stroke="#111827" stroke-width="3" stroke-linejoin="round"/>
+
+        <!-- Front leg (bent comfortably) & sneaker -->
+        <path d="M266 340 C244 342 222 358 202 428 L228 436 L258 380 L318 378" fill="#FFFFFF" stroke="#111827" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M200 426 L228 434 L225 442 L196 435 Z" fill="#F7F6F2" stroke="#111827" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M200 436 L168 441 C158 443 156 450 158 456 L228 456 L226 438 Z" fill="#FFFFFF" stroke="#111827" stroke-width="3" stroke-linejoin="round"/>
+
+        <!-- Torso (relaxed tee, continuous fill) -->
+        <path d="M276 246 C264 278 264 316 266 348 L338 354 C350 318 350 274 334 244 C318 238 292 238 276 246 Z"
+              fill="#FFFFFF" stroke="#111827" stroke-width="3.2" stroke-linejoin="round"/>
+        <!-- Sleeve & forearm on keyboard -->
+        <path d="M328 248 C348 258 360 282 356 306 C355 314 352 322 342 326 L288 336 L286 322 L332 304 L328 290" fill="#FFFFFF" stroke="#111827" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <!-- Left arm behind laptop -->
+        <path d="M272 262 L254 298 L268 308" fill="#FFFFFF" stroke="#111827" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+
+        <!-- Head & hair (crisp Notion ink style) -->
+        <path d="M294 226 L296 246 L316 246 L314 226" fill="#FFFFFF" stroke="#111827" stroke-width="3"/>
+        <path d="M278 184 C278 164 294 152 314 156 C330 160 338 176 336 196 C334 218 318 230 300 228 C286 226 278 210 278 184 Z"
+              fill="#FFFFFF" stroke="#111827" stroke-width="3.2"/>
+        <!-- Wavy hair contour -->
+        <path d="M278 186 C272 172 276 154 290 146 C298 140 310 140 320 144 C332 142 344 152 346 166 C348 180 342 194 334 202 C332 184 326 172 314 168 C298 164 286 172 278 186 Z"
+              fill="#F7F6F2" stroke="#111827" stroke-width="3" stroke-linejoin="round"/>
+        <!-- Ear -->
+        <path d="M326 192 C332 192 334 202 326 205" stroke="#111827" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+        <!-- Eyes & gentle smile looking toward laptop -->
+        <circle cx="290" cy="188" r="2.6" fill="#111827"/>
+        <circle cx="305" cy="189" r="2.6" fill="#111827"/>
+        <path d="M294 192 L291 200 L296 201" stroke="#111827" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        <path d="M291 210 C296 214 303 213 306 209" stroke="#111827" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+
+        <!-- Coral-Orange Laptop (matching brand accent) -->
+        <!-- Screen lid -->
+        <path d="M124 252 L242 252 C249 252 254 257 254 264 L262 328 L138 328 L120 264 C118 257 119 252 124 252 Z"
+              fill="#EB5E28" stroke="#111827" stroke-width="3.2" stroke-linejoin="round"/>
+        <!-- Laptop emblem dot -->
+        <circle cx="190" cy="290" r="8" fill="#FFFFFF"/>
+        <!-- Laptop keyboard base -->
+        <path d="M138 328 L314 328 C318 328 320 336 312 338 L142 338 C136 338 134 332 138 328 Z"
+              fill="#EB5E28" stroke="#111827" stroke-width="3" stroke-linejoin="round"/>
+      </svg>
     </div>
   </div>
 </body>
