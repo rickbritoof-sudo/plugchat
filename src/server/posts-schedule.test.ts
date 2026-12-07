@@ -8,7 +8,8 @@ import { createKey } from "./coordinator-keys"
 import { IgError } from "./instagram"
 import type { InstagramPublisher } from "./instagram-publish"
 import { setSwitch } from "./switches"
-import { runScheduledPosts, parseScheduledAt } from "./posts-schedule"
+import { runScheduledPosts, parseScheduledAt, scheduleFromPanel } from "./posts-schedule"
+import { decodeCursor, listPosts } from "./social-posts"
 
 const KEY = randomBytes(32).toString("base64")
 const SECRET = "coord-secret-abc"
@@ -81,6 +82,63 @@ describe("posts panel, phase 4 (schedule)", () => {
   const row = async (id: string) => (await db.query<any>(`select * from social_posts where id = $1`, [id]))[0] // eslint-disable-line @typescript-eslint/no-explicit-any
   const cycle = () => runScheduledPosts({ db, encKey: KEY, publisherFor: () => f.pub, waitMs: 0, pollMs: 0, sleep: async () => {}, now: () => clock })
   const at = (mins: number) => new Date(T0.getTime() + mins * 60_000).toISOString()
+
+  it("requires one minute in the panel, edits atomically and queues a request to publish now", async () => {
+    const id = await approved()
+    await on()
+    const panel = (operation: "schedule" | "reschedule" | "queue_now", when?: string) =>
+      scheduleFromPanel(db, actor, accA, id, operation, when, clock)
+    expect(await panel("schedule", new Date(clock.getTime() + 59_000).toISOString())).toMatchObject({ ok: false, code: "schedule_lead_time" })
+    expect(await panel("schedule", at(1))).toMatchObject({ ok: true, post: { status: "scheduled", scheduledAt: at(1) } })
+    expect(await panel("reschedule", "2027-02-30T09:00")).toMatchObject({ ok: false, code: "validation" })
+    expect((await row(id)).scheduled_at.toISOString()).toBe(at(1))
+    expect(await panel("reschedule", at(5))).toMatchObject({ ok: true, post: { scheduledAt: at(5) } })
+    const other = await approved()
+    expect(await schedule(other, at(1))).toMatchObject({ status: 200 })
+    clock = new Date(at(2))
+    expect(await panel("queue_now")).toMatchObject({ ok: true, post: { status: "scheduled", scheduledAt: at(2) } })
+    expect(f.calls).toEqual([])
+    await runScheduledPosts({ db, encKey: KEY, publisherFor: () => f.pub, waitMs: 0, now: () => clock }, 1, id)
+    expect((await row(id)).status).toBe("published")
+    expect((await row(other)).status).toBe("scheduled")
+    const events = await db.query<{ action: string; key_name: string }>(
+      `select action, key_name from coordinator_audit where target_id = $1 and action in ('post.reschedule', 'post.queue_now', 'post.publish') order by created_at`, [id],
+    )
+    expect(events).toEqual([
+      { action: "post.reschedule", key_name: "panel" },
+      { action: "post.queue_now", key_name: "panel" },
+      { action: "post.publish", key_name: "scheduler" },
+    ])
+  })
+
+  it("cannot send a selected post after its schedule is moved or canceled during the quota check", async () => {
+    await on()
+    const later = await approved()
+    const canceled = await approved()
+    expect(await schedule(later, at(1))).toMatchObject({ status: 200 })
+    expect(await schedule(canceled, at(2))).toMatchObject({ status: 200 })
+    clock = new Date(at(3))
+    const options = { statuses: ["scheduled" as const], limit: 1, orderBySchedule: true }
+    const first = await listPosts(db, actor.userId, accA, options)
+    expect(first.posts.map(p => p.id)).toEqual([later])
+    const second = await listPosts(db, actor.userId, accA, { ...options, cursor: decodeCursor(first.next!)! })
+    expect(second.posts.map(p => p.id)).toEqual([canceled])
+
+    let checks = 0
+    f.pub.quota = async () => {
+      if (checks++ === 0) {
+        expect(await scheduleFromPanel(db, actor, accA, later, "reschedule", at(8), clock)).toMatchObject({ ok: true })
+      } else {
+        expect(await call("POST", `/accounts/${accA}/posts/${canceled}/cancel-schedule`)).toMatchObject({ status: 200 })
+      }
+      return null
+    }
+    await cycle()
+    expect(checks).toBe(2)
+    expect(f.calls).toEqual([])
+    expect((await row(later)).scheduled_at.toISOString()).toBe(at(8))
+    expect((await row(canceled)).status).toBe("approved")
+  })
 
   it("parses Brasília time when no offset is given, and refuses the past", () => {
     const r = parseScheduledAt("2026-12-10T15:00", T0)

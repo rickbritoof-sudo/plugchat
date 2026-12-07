@@ -14,8 +14,9 @@ import { IgError } from "./instagram"
 import { publishesVia, RATE_LIMIT_CODES, type InstagramPublisher } from "./instagram-publish"
 import { canPublishToPage, FB_DAILY_API_POSTS, facebookPublisher, type FacebookPublisher } from "./facebook-publish"
 import { canPublishToThreads, threadsPublisher } from "./threads-publish"
-import { publishGate } from "./switches"
+import { POST_SWITCHES_ON, publishGate } from "./switches"
 import { getPost, postView, previewCaption, type PostRow } from "./social-posts"
+import { isVideoMedia } from "@/lib/post-upload"
 
 export type PublishDeps = {
   db: Db
@@ -39,7 +40,6 @@ export type PublishResult =
 
 const fail = (status: number, code: string, message: string, headers?: Record<string, string>): PublishResult => ({ status, body: { ok: false, error: { code, message } }, headers })
 
-const isVideo = (url: string) => /\.(mp4|mov)(\?|#|$)/i.test(url)
 const clean = (m: string) => m.replace(/access_token=[^&\s]+/gi, "access_token=***").replace(/Bearer\s+\S+/gi, "Bearer ***").slice(0, 500)
 
 class Processing extends Error {}
@@ -76,7 +76,7 @@ async function buildContainer(d: PublishDeps, pub: InstagramPublisher, token: st
   if (p.type !== "carousel") return (await pub.createContainer(token, igUserId, containerFields(p, caption, platform))).id
   const children: string[] = []
   for (const url of p.media_urls) {
-    const c = await pub.createContainer(token, igUserId, isVideo(url) ? { is_carousel_item: "true", media_type: "VIDEO", video_url: url } : { is_carousel_item: "true", image_url: url })
+    const c = await pub.createContainer(token, igUserId, isVideoMedia(url) ? { is_carousel_item: "true", media_type: "VIDEO", video_url: url } : { is_carousel_item: "true", image_url: url })
     children.push(c.id)
   }
   for (const id of children) await waitFinished(d, pub, token, id)
@@ -132,7 +132,7 @@ const attempt = (db: Db, postId: string, ok: boolean, error?: string) => db.quer
  * Publishes one approved post of one account right now. `actor` is the owner on the page
  * ("panel") or a Coordinator key; either way the owner's approval of THIS post must already exist.
  */
-export async function publishNow(d: PublishDeps, actor: Actor, accountId: string, postId: string): Promise<PublishResult> {
+export async function publishNow(d: PublishDeps, actor: Actor, accountId: string, postId: string, dispatch?: { at: Date; revision: Date; selectedAt: Date }): Promise<PublishResult> {
   const { db } = d
   const [acc] = await db.query<{ id: string; platform: string; ig_user_id: string; status: string; access_token_enc: Uint8Array; scopes: string[] }>(
     `select id, platform, ig_user_id, status, access_token_enc, scopes from ig_accounts where id = $1 and user_id = $2`,
@@ -141,6 +141,10 @@ export async function publishNow(d: PublishDeps, actor: Actor, accountId: string
   if (!acc) return fail(404, "not_found", "account not found")
   const p = await getPost(db, actor.userId, acc.id, postId)
   if (!p) return fail(404, "not_found", "post not found")
+  if (dispatch && (p.status !== "scheduled" || p.scheduled_at?.getTime() !== dispatch.at.getTime() ||
+    p.updated_at.getTime() !== dispatch.revision.getTime() || dispatch.at > dispatch.selectedAt)) {
+    return fail(409, "schedule_changed", "the schedule changed before publication")
+  }
   if (p.status === "published") return fail(409, "already_published", "this post is already published")
   if (p.status === "publishing" && Date.now() - p.updated_at.getTime() < 10 * 60_000) return fail(409, "publishing_in_progress", "this post is being sent right now")
   if (!p.approved_at || !["approved", "failed", "scheduled", "publishing"].includes(p.status)) {
@@ -180,10 +184,17 @@ export async function publishNow(d: PublishDeps, actor: Actor, accountId: string
     `update social_posts set status = 'publishing', attempts = attempts + 1, updated_at = now(), error = null
      where id = $1 and user_id = $2 and ig_account_id = $3
        and (status in ('approved', 'failed', 'scheduled') or (status = 'publishing' and updated_at < now() - interval '10 minutes'))
+       and approved_at is not null and ${POST_SWITCHES_ON}
+       and ($4::timestamptz is null or (status = 'scheduled' and scheduled_at = $4
+         and scheduled_at <= $5::timestamptz and date_trunc('milliseconds', updated_at) = $6))
      returning id`,
-    [p.id, actor.userId, acc.id],
+    [p.id, actor.userId, acc.id, dispatch?.at ?? null, dispatch?.selectedAt ?? null, dispatch?.revision ?? null],
   )
-  if (!claimed) return fail(409, "publishing_in_progress", "this post changed a moment ago: read it again")
+  if (!claimed) {
+    const currentGate = await publishGate(db, acc.id, "post")
+    if (currentGate) return fail(422, currentGate.code, currentGate.message)
+    return fail(409, dispatch ? "schedule_changed" : "publishing_in_progress", "this post changed a moment ago: read it again")
+  }
 
   const caption = previewCaption({ caption: p.caption, hashtags: p.hashtags })
   let containerId = p.container_id
@@ -215,7 +226,7 @@ export async function publishNow(d: PublishDeps, actor: Actor, accountId: string
       await comment(p.first_comment).catch(async (e) => attempt(db, p.id, true, `first comment not posted: ${clean(e instanceof Error ? e.message : String(e))}`))
     }
     const done = (await getPost(db, actor.userId, acc.id, p.id))!
-    await audit(db, actor, { action: "post.publish", targetType: "post", targetId: p.id, before: { status: before }, after: { status: "published", mediaId }, confirmed: true })
+    await audit(db, actor, { action: "post.publish", targetType: "post", targetId: p.id, before: { status: before }, after: { accountId: acc.id, status: "published", mediaId }, confirmed: true })
     return { status: 200, body: { ok: true, published: true, post: postView(done) } }
   } catch (e) {
     if (e instanceof Processing) {
@@ -233,7 +244,7 @@ export async function publishNow(d: PublishDeps, actor: Actor, accountId: string
     const message = e instanceof IgError && e.tokenInvalid ? `the ${acc.platform === "threads" ? "Threads" : "Instagram"} login expired or was revoked: reconnect the account (${clean(raw)})` : clean(raw)
     await db.query(`update social_posts set status = 'failed', error = $2, container_id = null, updated_at = now() where id = $1`, [p.id, message])
     await attempt(db, p.id, false, message)
-    await audit(db, actor, { action: "post.publish_failed", targetType: "post", targetId: p.id, before: { status: before }, after: { status: "failed", error: message }, confirmed: true })
+    await audit(db, actor, { action: "post.publish_failed", targetType: "post", targetId: p.id, before: { status: before }, after: { accountId: acc.id, status: "failed", error: message }, confirmed: true })
     return fail(e instanceof IgError && e.tokenInvalid ? 409 : 502, e instanceof IgError && e.tokenInvalid ? "meta_login_expired" : "meta_error", message)
   }
 }
