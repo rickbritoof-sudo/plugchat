@@ -1,11 +1,11 @@
 # Plugchat: produto
 
 ## O que é
-Plugchat é o sistema de atendimento e crescimento da Clínica Sares (odontologia e harmonização orofacial, Guarulhos) e das clínicas que a Akane atender. Responde comentários e mensagens do Instagram, Facebook e WhatsApp com IA, organiza os contatos em um funil, publica posts, acompanha anúncios e avisa a equipe quando uma pessoa quer agendar. Uso interno: não é vendido como produto.
+Plugchat é a plataforma de agências digitais com IA. Responde comentários e mensagens do Instagram, Facebook, WhatsApp e Threads com IA, organiza os contatos em um funil, publica posts, acompanha anúncios e avisa quando uma pessoa quer comprar ou agendar. É um produto para quem vende e atende no digital: agências, infoprodutores, lojas, prestadores de serviço.
 
 ## Quem usa
-- **Dona e equipe da clínica** (Juliana e atendentes): não são técnicas. Abrem no celular entre um paciente e outro. Precisam ver "o que exige minha atenção agora".
-- **Akane**: configura contas, agentes, automações e anúncios. Usa no computador, em sessões longas.
+- **Agências digitais**: configuram contas, agentes, automações e anúncios para vários clientes, cada um com sua conta, seu agente e suas automações, sem misturar nada.
+- **Quem vende no digital** (infoprodutor, lojista, prestador de serviço): não são técnicos. Abrem no celular e precisam ver "o que exige minha atenção agora".
 - **Coordenador (IA externa)**: opera pela API. Não vê tela, mas o que ele cria aparece nas telas e precisa ser entendido por gente.
 
 ## Modo

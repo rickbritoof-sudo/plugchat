@@ -5,24 +5,24 @@
   <img src="docs/brand/plugchat/simbolo-tinta.svg" alt="Plugchat" height="96">
 </picture>
 
-**Atendimento e crescimento das clínicas Akane, em um só lugar.**<br>
-Instagram, Facebook e WhatsApp com IA, funil de contatos, publicações e acompanhamento de anúncios.
+**Agências digitais com IA, em um só lugar.**<br>
+Atendimento, automações e vendas no Instagram, Facebook, WhatsApp e Threads.
 
 [![Next.js 16](https://img.shields.io/badge/Next.js-16-0e0e10?logo=nextdotjs)](https://nextjs.org)
-[![Licença](https://img.shields.io/badge/licen%C3%A7a-ver%20NOTICE.md-d97757)](NOTICE.md)
+[![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT%20%2B%20Commons%20Clause-d97757)](NOTICE.md)
 
 </div>
 
 ## O que é
 
-Plugchat responde comentários e mensagens, organiza contatos em funil, publica conteúdo, acompanha anúncios e avisa a equipe quando alguém quer agendar. É operado pela Clínica Sares e pelas clínicas que a Akane atende.
+Plugchat é a plataforma de agências digitais com IA. Responde comentários e mensagens, organiza contatos em funil, publica conteúdo, acompanha anúncios e avisa quando alguém quer comprar ou agendar. É para quem vende e atende no digital — agências, infoprodutores, lojas, prestadores de serviço — qualquer negócio que precisa responder rápido e vender todo dia.
 
 Cada conta conectada tem seus próprios contatos, funil, agentes e automações. Nada é misturado entre contas.
 
 ## Para quem
 
-- **Dona e equipe da clínica:** abrem no celular entre um paciente e outro. Precisam ver o que exige atenção agora.
-- **Akane:** configura contas, agentes, automações e anúncios, em sessões longas no computador.
+- **Agências digitais:** gerenciam vários clientes, cada um com sua conta, seu agente e suas automações, sem misturar nada.
+- **Quem vende no digital:** infoprodutor, lojista, prestador de serviço. Abre no celular e vê o que exige atenção agora.
 - **Coordenador (IA externa):** opera pela API. Não vê tela, mas o que cria aparece nas telas e precisa ser entendido por gente.
 
 ## O que tem
@@ -35,6 +35,7 @@ Cada conta conectada tem seus próprios contatos, funil, agentes e automações.
 - **Publicação** no Instagram, Facebook e Threads, com agendamento e grupos de posts.
 - **Anúncios** da Meta: leitura de métricas e políticas.
 - **Atendente de IA** com skills, versões, aprendizados e intervenção humana.
+- **Agências com IA.** Um agente por cliente, com base, tom e aprendizados próprios.
 - **Coordenador por API** para operar tudo sem abrir a tela.
 - **E-mail** com campanhas e aprovação do dono.
 
@@ -102,7 +103,7 @@ O código é próprio do Plugchat; o motor de automação, que vinha do projeto 
 - Webhooks da Meta são verificados pela assinatura do app.
 - Cinco senhas erradas bloqueiam o IP por 15 minutos.
 
-Encontrou uma falha? Abra um aviso privado para a Akane antes de publicar.
+Encontrou uma falha? Abra um aviso privado no repositório antes de publicar.
 
 ## Termos
 
