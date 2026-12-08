@@ -2,6 +2,11 @@ import { defineMessages } from "../define"
 
 export const home = defineMessages({
   es: {
+    shortcuts: "Accesos rápidos",
+    accountAttentionOne: "1 cuenta requiere atención",
+    accountAttentionMany: "{n} cuentas requieren atención",
+    openDashboard: "Ver panel",
+    activateAutomation: "Activa tu primera automatización",
     title: "Inicio",
     statusReplied: "DM enviado",
     statusMatched: "en curso",
@@ -61,6 +66,11 @@ export const home = defineMessages({
     weekText: "Lo que hicieron tus automatizaciones esta semana.",
   },
   en: {
+    shortcuts: "Quick links",
+    accountAttentionOne: "1 account needs attention",
+    accountAttentionMany: "{n} accounts need attention",
+    openDashboard: "View dashboard",
+    activateAutomation: "Activate your first automation",
     title: "Home",
     statusReplied: "DM sent",
     statusMatched: "in progress",
@@ -120,6 +130,11 @@ export const home = defineMessages({
     weekText: "What your automations did this week.",
   },
   pt: {
+    shortcuts: "Atalhos",
+    accountAttentionOne: "1 conta precisa de atenção",
+    accountAttentionMany: "{n} contas precisam de atenção",
+    openDashboard: "Ver painel",
+    activateAutomation: "Ative sua primeira automação",
     title: "Início",
     statusReplied: "DM enviada",
     statusMatched: "em andamento",

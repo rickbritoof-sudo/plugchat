@@ -1,10 +1,10 @@
-import Link from "next/link"
 import { Suspense } from "react"
 import { KanbanIcon } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/mc/feedback"
 import { Page, PageHeader } from "@/components/mc/page-header"
-import { cn } from "@/lib/utils"
+import { AccountPicker } from "@/components/mc/account-picker"
+import { accountChannel, accountLabel } from "@/lib/account-label"
 import { fmt } from "@/lib/i18n/locale"
 import { getDb } from "@/server/db"
 import { getT, pageTitle } from "@/server/i18n"
@@ -47,23 +47,9 @@ async function Funnel({ searchParams }: { searchParams: Promise<Params> }) {
   }))
   return (
     <div className="grid gap-4">
-      {accounts.length > 1 && (
-        <nav className="flex flex-wrap gap-1" aria-label={t.crm.title}>
-          {accounts.map((a) => (
-            <Link
-              key={a.id}
-              href={`/funil?a=${a.id}`}
-              aria-current={a.id === account.id ? "page" : undefined}
-              className={cn(
-                "rounded-full border px-3 py-1 text-sm hover:bg-muted",
-                a.id === account.id && "border-primary bg-primary text-primary-foreground hover:bg-primary-hover",
-              )}
-            >
-              @{a.username} <span className="text-xs opacity-70">{a.platform === "facebook" ? "Facebook" : a.platform === "whatsapp" ? "WhatsApp" : "Instagram"}</span>
-            </Link>
-          ))}
-        </nav>
-      )}
+      <AccountPicker currentId={account.id} accounts={accounts.map((a) => ({
+        id: a.id, label: accountLabel(a.username, a.platform), platform: accountChannel(a.platform), href: `/funil?a=${a.id}`,
+      }))} />
       <p className="text-sm text-muted-foreground">{fmt(t.crm.total, { n: cards.length })}</p>
       <Board stages={pipeline.stages} cards={cards} />
       <StageEditor pipelineId={pipeline.id} stages={pipeline.stages} counts={Object.fromEntries(pipeline.stages.map((s) => [s.id, cards.filter((c) => c.stageId === s.id).length]))} />

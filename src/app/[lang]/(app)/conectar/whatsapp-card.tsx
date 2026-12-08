@@ -1,4 +1,5 @@
 import { MessageCircleIcon } from "lucide-react"
+import { AccountDirectory } from "@/components/mc/account-picker"
 import { Button } from "@/components/ui/button"
 import { getSetting } from "@/server/config"
 import { getDb } from "@/server/db"
@@ -35,9 +36,11 @@ export async function WhatsAppCard({ origin }: { origin: string }) {
       {numbers.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t.noNumbers}</p>
       ) : (
-        <ul className="grid gap-2">
-          {numbers.map((n) => (
-            <li key={n.phone_number_id} className="grid gap-2 rounded-md border p-3">
+        <AccountDirectory accounts={numbers.map((n) => ({
+          id: n.phone_number_id,
+          label: n.display_phone ? `+${n.display_phone}` : n.phone_number_id,
+          content: (
+            <div className="grid gap-2 rounded-lg border p-2.5">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span className="font-medium">{n.display_phone ? `+${n.display_phone}` : n.phone_number_id}</span>
                 <span className="text-xs text-muted-foreground">
@@ -64,9 +67,9 @@ export async function WhatsAppCard({ origin }: { origin: string }) {
                   </>
                 )}
               </form>
-            </li>
-          ))}
-        </ul>
+            </div>
+          ),
+        }))} />
       )}
     </section>
   )

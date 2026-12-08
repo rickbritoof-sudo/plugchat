@@ -2,6 +2,12 @@ import { defineMessages } from "../define"
 
 export const common = defineMessages({
   es: {
+    chooseAccount: "Seleccionar cuenta",
+    searchAccounts: "Buscar cuentas",
+    noMatchingAccounts: "No hay cuentas que coincidan con la búsqueda.",
+    accountRange: "{from} a {to} de {total}",
+    previousAccounts: "Cuentas anteriores",
+    nextAccounts: "Más cuentas",
     appDescription: "Automatizaciones de Instagram: comentan una palabra y reciben tu link por mensaje directo.",
     navHome: "Inicio",
     navAutomations: "Automatizaciones",
@@ -63,6 +69,12 @@ export const common = defineMessages({
     funnelVsPrev: "Respecto del paso anterior",
   },
   en: {
+    chooseAccount: "Choose account",
+    searchAccounts: "Search accounts",
+    noMatchingAccounts: "No accounts match your search.",
+    accountRange: "{from} to {to} of {total}",
+    previousAccounts: "Previous accounts",
+    nextAccounts: "More accounts",
     appDescription: "Instagram automations: people comment a keyword and get your link by direct message.",
     navHome: "Home",
     navAutomations: "Automations",
@@ -124,6 +136,12 @@ export const common = defineMessages({
     funnelVsPrev: "Against the previous step",
   },
   pt: {
+    chooseAccount: "Selecionar conta",
+    searchAccounts: "Buscar contas",
+    noMatchingAccounts: "Nenhuma conta corresponde à busca.",
+    accountRange: "{from} a {to} de {total}",
+    previousAccounts: "Contas anteriores",
+    nextAccounts: "Mais contas",
     appDescription: "Automações do Instagram: comentam uma palavra e recebem o seu link por mensagem direta.",
     navHome: "Início",
     navAutomations: "Automações",

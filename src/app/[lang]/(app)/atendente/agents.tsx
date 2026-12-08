@@ -19,6 +19,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { ChannelBadge } from "@/components/mc/channel-icons"
+import { AccountDirectory } from "@/components/mc/account-picker"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useT } from "@/components/i18n"
 import { fmt } from "@/lib/i18n/locale"
@@ -62,12 +63,14 @@ export function AgentCards({ agents, current }: { agents: AgentView[]; current: 
                 </span>
                 <span className="flex flex-wrap gap-1">
                   {ag.accounts.length ? (
-                    ag.accounts.map((acc) => (
-                      <span key={acc.id} className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-xs">
-                        <ChannelBadge channel={acc.platform} className="size-3.5 shrink-0" />
-                        <span className="truncate">{handle(acc)}</span>
+                    ag.accounts.length > 1 ? (
+                      <span className="text-xs text-muted-foreground">{fmt(t.home.channelsOther, { n: ag.accounts.length })}</span>
+                    ) : (
+                      <span className="inline-flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+                        <ChannelBadge channel={ag.accounts[0].platform} className="size-4 shrink-0" />
+                        <span className="truncate">{handle(ag.accounts[0])}</span>
                       </span>
-                    ))
+                    )
                   ) : (
                     <span className="text-xs text-warning">{a.agentNoAccounts}</span>
                   )}
@@ -279,34 +282,35 @@ export function AgentAccounts({ agentId, accounts, agents }: { agentId: string; 
   const [pending, start] = useTransition()
   const nameOf = (id: string | null) => agents.find((x) => x.id === id)?.name
   return (
-    <ul className="grid gap-2">
-      {accounts.map((acc) => {
-        const mine = acc.agentId === agentId
-        const other = !mine && acc.agentId ? nameOf(acc.agentId) : null
-        return (
-          <li key={acc.id}>
-            <label className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border p-3 text-sm">
-              <Checkbox
-                checked={mine}
-                disabled={pending}
-                onCheckedChange={(v) =>
-                  start(async () => {
-                    const r = await assignAccount(acc.id, v === true ? agentId : null)
-                    if (r.ok) toast.success(a.agentAssigned)
-                    else toast.error(r.error)
-                  })
-                }
-              />
-              <ChannelBadge channel={acc.platform} className="size-5" />
-              <span className="min-w-0 flex-1 basis-24 truncate font-medium">{handle(acc)}</span>
-              <span className="ml-auto text-xs text-muted-foreground">
-                {mine ? "" : other ? fmt(a.agentAccountOther, { name: other }) : a.agentAccountNone}
-              </span>
-            </label>
-          </li>
-        )
-      })}
-    </ul>
+    <AccountDirectory accounts={accounts.map((acc) => {
+      const mine = acc.agentId === agentId
+      const other = !mine && acc.agentId ? nameOf(acc.agentId) : null
+      return {
+        id: acc.id,
+        label: handle(acc),
+        platform: acc.platform,
+        content: (
+          <label className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border px-3 py-2 text-sm">
+            <Checkbox
+              checked={mine}
+              disabled={pending}
+              onCheckedChange={(v) =>
+                start(async () => {
+                  const r = await assignAccount(acc.id, v === true ? agentId : null)
+                  if (r.ok) toast.success(a.agentAssigned)
+                  else toast.error(r.error)
+                })
+              }
+            />
+            <ChannelBadge channel={acc.platform} className="size-5" />
+            <span className="min-w-0 flex-1 basis-24 truncate font-medium">{handle(acc)}</span>
+            <span className="ml-auto text-xs text-muted-foreground">
+              {mine ? "" : other ? fmt(a.agentAccountOther, { name: other }) : a.agentAccountNone}
+            </span>
+          </label>
+        ),
+      }
+    })} />
   )
 }
 
