@@ -40,6 +40,7 @@ const errors = (t: T, f: Messages["facebook"], th: Messages["threads"]): Record<
   state: t.errState,
   exchange: t.errExchange,
   noigpage: t.errNoIgPage,
+  iglookup: t.errIgLookup,
   config: t.errConfig,
   fbconfig: f.errConfig,
   fbdenied: f.errDenied,
@@ -176,14 +177,13 @@ async function Channels() {
                 <span className="font-semibold">Instagram</span>
                 <span className="text-xs text-muted-foreground">{t.igText}</span>
               </span>
-              {ig.length === 0 &&
-                (app ? (
+              {app ? (
                   <a href="/api/instagram/connect" className={buttonVariants()}>
-                    {t.connectInstagram}
+                    {ig.length > 0 ? t.connectAnother : t.connectInstagram}
                   </a>
-                ) : (
+                ) : ig.length === 0 ? (
                   <span className="text-xs font-medium text-muted-foreground">{t.notConnected}</span>
-                ))}
+                ) : null}
             </div>
             {ig.length > 0 && <AccountList accounts={ig} t={t} reconnectHref="/api/instagram/connect" agents={agents} />}
           </div>

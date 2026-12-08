@@ -11,7 +11,7 @@ import { IGFB_SCOPES, IGFB_TOKEN_SECONDS, IGFB_WEBHOOK_FIELDS, httpInstagramFb }
 /** A portfolio token lasts 60 days and is not renewed yet: it is marked to expire a little earlier. */
 const PORTFOLIO_TOKEN_SECONDS = 55 * 86400
 
-export type ConnectResult = { ok: true; accounts: string[]; subscribed: number } | { ok: false; error: "exchange" | "noaccount" | "subscribe" }
+export type ConnectResult = { ok: true; accounts: string[]; subscribed: number } | { ok: false; error: "exchange" | "noaccount" | "subscribe" | "lookup" }
 
 export async function connectInstagramUnified(opts: {
   db: Db
@@ -39,7 +39,8 @@ export async function connectInstagramUnified(opts: {
     .longLivedUserToken(app.appId, app.appSecret, short.access_token)
     .catch(() => short.access_token!)
   const igfb = httpInstagramFb(apiVersion, fetchImpl)
-  const linked = await igfb.listLinkedInstagram(longUser)
+  const linked = await igfb.listLinkedInstagram(longUser).catch(() => null)
+  if (!linked) return { ok: false, error: "lookup" }
   if (!linked.length) return { ok: false, error: "noaccount" }
 
   let subscribed = 0

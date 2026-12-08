@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
         encKey: await secrets.tokenEncKey(),
         log: (m, d) => console.log(m, d ?? ""),
       })
-      if (!r.ok) return back(r.error === "noaccount" ? "error=noigpage" : r.error === "subscribe" ? "error=fbsubscribe" : "error=exchange")
+      if (!r.ok) return back(r.error === "noaccount" ? "error=noigpage" : r.error === "lookup" ? "error=iglookup" : r.error === "subscribe" ? "error=fbsubscribe" : "error=exchange")
       await seedDefaultAutomation(await getDb())
       const res = back(r.subscribed ? "connected=1" : "error=fbsubscribe")
       res.cookies.delete("ig_oauth_state")
