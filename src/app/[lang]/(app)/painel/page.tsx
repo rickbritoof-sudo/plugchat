@@ -4,7 +4,9 @@ import { ChartColumnIcon, DownloadIcon } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/mc/feedback"
 import { Page, PageHeader } from "@/components/mc/page-header"
+import { AccountPicker } from "@/components/mc/account-picker"
 import { StatTile } from "@/components/mc/stats"
+import { accountChannel, accountLabel } from "@/lib/account-label"
 import { cn } from "@/lib/utils"
 import { fmt } from "@/lib/i18n/locale"
 import { getDb } from "@/server/db"
@@ -97,17 +99,9 @@ async function Panel({ searchParams }: { searchParams: Promise<Params> }) {
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        {accounts.length > 1 ? (
-          <Pills
-            items={accounts.map((a) => ({
-              href: href(a.id, days),
-              label: `@${a.username} · ${a.platform === "facebook" ? "Facebook" : a.platform === "whatsapp" ? "WhatsApp" : "Instagram"}`,
-              on: a.id === account.id,
-            }))}
-          />
-        ) : (
-          <span className="text-sm text-muted-foreground">@{account.username}</span>
-        )}
+        <AccountPicker currentId={account.id} accounts={accounts.map((a) => ({
+          id: a.id, label: accountLabel(a.username, a.platform), platform: accountChannel(a.platform), href: href(a.id, days),
+        }))} />
         <div className="flex flex-wrap items-center gap-2">
         <a href={`/api/report/csv?a=${account.id}&p=${days}`} className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-sm font-medium hover:bg-accent">
           <DownloadIcon className="size-4" aria-hidden /> {t.exportCsv}

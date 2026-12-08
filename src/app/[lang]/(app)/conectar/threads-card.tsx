@@ -1,7 +1,10 @@
 import { AtSignIcon } from "lucide-react"
+import { AccountPicker } from "@/components/mc/account-picker"
 import { buttonVariants } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { cn } from "@/lib/utils"
+import { accountLabel } from "@/lib/account-label"
+import { daysLeft } from "@/lib/format"
 import { threadsApp } from "@/server/config"
 import { getDb } from "@/server/db"
 import { requireUser } from "@/server/session"
@@ -17,10 +20,10 @@ import { getAutoReply } from "@/server/threads-auto"
 type Row = { id: string; username: string; profile_pic_url: string | null; status: string; token_expires_at: Date; scopes: string[] | null }
 
 /** Connect Threads: app ID/secret, the login button and what is still missing on each profile (never a token). */
-export async function ThreadsCard({ origin }: { origin: string }) {
+export async function ThreadsCard({ origin, searchParams }: { origin: string; searchParams: PageProps<"/[lang]/conectar">["searchParams"] }) {
   const user = await requireUser()
   const db = await getDb()
-  const [app, accounts, { t: all }] = await Promise.all([
+  const [app, accounts, { t: all }, params] = await Promise.all([
     threadsApp().catch(() => null),
     db.query<Row>(
       `select id, username, profile_pic_url, status, token_expires_at, scopes from ig_accounts
@@ -28,10 +31,16 @@ export async function ThreadsCard({ origin }: { origin: string }) {
       [user.id],
     ),
     getT(),
+    searchParams,
   ])
-  const now = new Date().getTime()
-  const trg = Object.fromEntries(await Promise.all(accounts.map(async (a) => [a.id, (await listTriggers(db, user.id, a.id)).map((x) => ({ id: x.id, name: x.name, keywords: x.keywords_include, exclude: x.keywords_exclude, replyText: x.reply_text, active: x.is_active }))] as const)))
-  const auto = Object.fromEntries(await Promise.all(accounts.map(async (a) => { const r = await getAutoReply(db, user.id, a.id); return [a.id, r.ok ? r.autoReply : { enabled: false, hasAgent: false }] as const })))
+  const account = accounts.find((a) => a.id === params.threadsAccount) ?? accounts[0]
+  const [triggers, auto] = account ? await Promise.all([
+    listTriggers(db, user.id, account.id),
+    getAutoReply(db, user.id, account.id),
+  ]) : [[], null]
+  const gaps = account ? threadsGaps(account) : []
+  const lacksReplyScopes = account ? threadsLacksReplyScopes(account.scopes) : false
+  const days = account ? daysLeft(account.token_expires_at) : 0
   const t = all.threads
   const gapText: Record<ThreadsGap, string> = { publish_permission: t.gapPublish, token_expired: t.gapToken }
   return (
@@ -52,46 +61,50 @@ export async function ThreadsCard({ origin }: { origin: string }) {
           </a>
         )}
       </div>
-      {accounts.length === 0 ? (
+      {!account ? (
         <p className="text-sm text-muted-foreground">{t.noAccounts}</p>
       ) : (
-        <ul className="grid gap-2">
-          {accounts.map((a) => {
-            const gaps = threadsGaps(a)
-            const days = Math.max(0, Math.ceil((new Date(a.token_expires_at).getTime() - now) / 86_400_000))
-            return (
-              <li key={a.id} className="flex flex-wrap items-center gap-3 rounded-md border border-border p-3">
-                <Avatar size="lg">
-                  {a.profile_pic_url && <AvatarImage src={a.profile_pic_url} alt="" />}
-                  <AvatarFallback>{a.username.slice(0, 1).toUpperCase()}</AvatarFallback>
-                </Avatar>
-                <div className="grid min-w-0 flex-1 gap-1">
-                  <span className="truncate font-semibold">@{a.username}</span>
-                  {gaps.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">
-                      {t.statusOk} · {fmt(t.renews, { n: days })}
-                    </p>
-                  ) : (
-                    gaps.map((g) => (
-                      <p key={g} role="alert" className="text-xs text-destructive">
-                        {gapText[g]}
-                      </p>
-                    ))
-                  )}
-                </div>
-                <div className="basis-full">
-                  <ThreadsTriggers accountId={a.id} triggers={trg[a.id] ?? []} canReply={!threadsLacksReplyScopes(a.scopes) && gaps.length === 0} autoReply={auto[a.id]?.enabled ?? false} hasAgent={auto[a.id]?.hasAgent ?? false} />
-                </div>
-                {gaps.length === 0 && threadsLacksReplyScopes(a.scopes) && <p className="basis-full text-xs text-muted-foreground">{t.gapReplies}</p>}
-                {(gaps.length > 0 || threadsLacksReplyScopes(a.scopes)) && app && (
-                  <a href="/api/threads/connect" className={buttonVariants({ size: "sm" })}>
-                    {t.reconnect}
-                  </a>
-                )}
-              </li>
-            )
-          })}
-        </ul>
+        <>
+          {accounts.length > 1 && <AccountPicker currentId={account.id} accounts={accounts.map((a) => ({
+            id: a.id, label: accountLabel(a.username, "threads"), href: `/conectar?threadsAccount=${a.id}#threads`,
+          }))} />}
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-3">
+            <Avatar size="lg">
+              {account.profile_pic_url && <AvatarImage src={account.profile_pic_url} alt="" />}
+              <AvatarFallback>{account.username.slice(0, 1).toUpperCase()}</AvatarFallback>
+            </Avatar>
+            <div className="grid min-w-0 flex-1 gap-1">
+              <span className="truncate font-semibold">{accountLabel(account.username, "threads")}</span>
+              {gaps.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  {t.statusOk} · {fmt(t.renews, { n: days })}
+                </p>
+              ) : (
+                gaps.map((g) => (
+                  <p key={g} role="alert" className="text-xs text-destructive">
+                    {gapText[g]}
+                  </p>
+                ))
+              )}
+            </div>
+            <div className="basis-full">
+              <ThreadsTriggers
+                key={account.id}
+                accountId={account.id}
+                triggers={triggers.map((x) => ({ id: x.id, name: x.name, keywords: x.keywords_include, exclude: x.keywords_exclude, replyText: x.reply_text, active: x.is_active }))}
+                canReply={!lacksReplyScopes && gaps.length === 0}
+                autoReply={auto?.ok ? auto.autoReply.enabled : false}
+                hasAgent={auto?.ok ? auto.autoReply.hasAgent : false}
+              />
+            </div>
+            {gaps.length === 0 && lacksReplyScopes && <p className="basis-full text-xs text-muted-foreground">{t.gapReplies}</p>}
+            {(gaps.length > 0 || lacksReplyScopes) && app && (
+              <a href="/api/threads/connect" className={buttonVariants({ size: "sm" })}>
+                {t.reconnect}
+              </a>
+            )}
+          </div>
+        </>
       )}
       <details open={!app} className="grid gap-3 text-sm">
         <summary className="cursor-pointer text-muted-foreground">{t.appHelp}</summary>

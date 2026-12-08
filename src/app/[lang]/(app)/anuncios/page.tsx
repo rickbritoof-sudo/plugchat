@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { Suspense } from "react"
+import { AccountPicker } from "@/components/mc/account-picker"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Banner } from "@/components/mc/feedback"
@@ -155,8 +156,10 @@ async function Ads({ searchParams }: { searchParams: Promise<Params> }) {
       </div>
 
       {!state.canCreate && <Banner tone="info" title={t.noCreate} />}
-      {state.accounts.length > 1 && (
-        <Pills items={state.accounts.map((a) => ({ href: href(a.id, period), label: a.name || a.id, on: a.id === current?.id }))} />
+      {current && (
+        <AccountPicker currentId={current.id} accounts={state.accounts.map((a) => ({
+          id: a.id, label: a.name || a.id, href: href(a.id, period),
+        }))} />
       )}
 
       {q.linked && <Banner tone={q.linked === "1" ? "success" : "warning"} title={q.linked === "1" ? t.linkedOk : t.linkedFail} />}

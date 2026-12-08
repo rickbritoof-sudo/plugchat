@@ -110,22 +110,6 @@ export async function listContacts(userId: string, search = "", limit = 100) {
   )
 }
 
-export type ActivityRow = { at: Date; username: string | null; text: string; status: string; automation: string | null }
-
-export async function recentComments(userId: string, limit = 8) {
-  const db = await getDb()
-  return db.query<ActivityRow>(
-    `select ce.created_at at, ce.username, ce.text, ce.status, a.name automation
-     from comment_events ce
-     join ig_accounts acc on acc.id = ce.ig_account_id
-     left join triggers t on t.id = ce.trigger_id
-     left join automations a on a.id = t.automation_id
-     where acc.user_id = $1
-     order by ce.created_at desc limit $2`,
-    [userId, limit],
-  )
-}
-
 /** Unread messages in open conversations, for the Inbox count in the menu. */
 export async function unreadTotal(userId: string) {
   const db = await getDb()

@@ -5,10 +5,12 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ChannelBadge } from "@/components/mc/channel-icons"
+import { AccountDirectory } from "@/components/mc/account-picker"
 import { Banner } from "@/components/mc/feedback"
 import { Page } from "@/components/mc/page-header"
 import { StatusBadge } from "@/components/mc/status-badge"
 import { daysLeft } from "@/lib/format"
+import { accountLabel } from "@/lib/account-label"
 import { cn } from "@/lib/utils"
 import type { Messages } from "@/lib/i18n"
 import { fmt } from "@/lib/i18n/locale"
@@ -116,16 +118,18 @@ function statusOf(a: AccountRow, t: T) {
 
 function AccountList({ accounts, t, reconnectHref, agents }: { accounts: AccountRow[]; t: T; reconnectHref: string; agents: { id: string; name: string }[] }) {
   return (
-    <ul className="grid gap-2">
-      {accounts.map((a) => (
-        <li key={a.id} className="flex flex-wrap items-center gap-3 rounded-md border border-border p-3">
-          <Avatar size="lg">
+    <AccountDirectory accounts={accounts.map((a) => ({
+      id: a.id,
+      label: accountLabel(a.username, a.platform),
+      content: (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2.5 sm:gap-3">
+          <Avatar size="sm">
             {a.profile_pic_url && <AvatarImage src={a.profile_pic_url} alt="" />}
             <AvatarFallback>{a.username.slice(0, 1).toUpperCase()}</AvatarFallback>
           </Avatar>
-          <div className="grid min-w-0 flex-1 gap-1">
+          <div className="grid min-w-0 flex-1 basis-36 gap-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="truncate font-semibold">{a.platform === "facebook" ? a.username : `@${a.username}`}</span>
+              <span className="min-w-0 truncate text-sm font-semibold">{accountLabel(a.username, a.platform)}</span>
               {statusOf(a, t)}
             </div>
             <p className="text-xs text-muted-foreground">
@@ -144,9 +148,9 @@ function AccountList({ accounts, t, reconnectHref, agents }: { accounts: Account
               {t.reconnect}
             </a>
           </div>
-        </li>
-      ))}
-    </ul>
+        </div>
+      ),
+    }))} />
   )
 }
 
@@ -625,7 +629,7 @@ export default async function ConectarPage({ searchParams }: PageProps<"/[lang]/
         <WhatsAppCard origin={env.publicUrl()} />
       </Suspense>
       <Suspense fallback={<Skeleton className="h-32 bg-muted/60" />}>
-        <ThreadsCard origin={env.publicUrl()} />
+        <ThreadsCard origin={env.publicUrl()} searchParams={searchParams} />
       </Suspense>
       <Suspense fallback={<Skeleton className="h-96 bg-muted/60" />}>
         <Guide />

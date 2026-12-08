@@ -1,5 +1,7 @@
 "use client"
 
+import { AccountDirectory } from "@/components/mc/account-picker"
+
 import { useState, useTransition } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -210,12 +212,18 @@ export function NewDraftForm({ accountId, platform, destinations = [], secondary
         {destinations.length === 0 ? (
           <span className="text-xs text-muted-foreground">{t.posts.noDestinations}</span>
         ) : (
-          destinations.map((d) => (
-            <label key={d.id} className="flex items-center gap-2">
-              <input type="checkbox" checked={dest.includes(d.id)} onChange={(e) => setDest((x) => (e.target.checked ? [...x, d.id] : x.filter((i) => i !== d.id)))} />
-              {d.label}
-            </label>
-          ))
+          <AccountDirectory accounts={destinations.map((d) => ({
+            ...d,
+            content: (
+              <label className="flex min-h-11 items-center gap-2">
+                <input type="checkbox" checked={dest.includes(d.id)} onChange={(event) => {
+                  const checked = event.currentTarget.checked
+                  setDest((selected) => checked ? [...selected, d.id] : selected.filter((id) => id !== d.id))
+                }} />
+                {d.label}
+              </label>
+            ),
+          }))} />
         )}
         <span className="text-xs text-muted-foreground">{t.posts.destinationsHint}</span>
       </fieldset>

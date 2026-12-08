@@ -2,11 +2,13 @@ import Link from "next/link"
 import { Suspense } from "react"
 import { BookmarkIcon, EyeIcon, HeartIcon, ImageIcon, MessageCircleIcon, RadioIcon, SendIcon, UsersIcon } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
+import { AccountPicker } from "@/components/mc/account-picker"
 import { Banner, EmptyState } from "@/components/mc/feedback"
 import { Page, PageHeader } from "@/components/mc/page-header"
 import { StatusBadge, type Status } from "@/components/mc/status-badge"
 import { cn } from "@/lib/utils"
 import { fmt } from "@/lib/i18n/locale"
+import { accountChannel, accountLabel } from "@/lib/account-label"
 import { privatePostMediaPath } from "@/lib/post-upload"
 import { getDb } from "@/server/db"
 import { getT, pageTitle } from "@/server/i18n"
@@ -16,7 +18,7 @@ import { COORDINATOR_TZ } from "@/server/coordinator"
 import { loadFeed } from "@/server/post-feed"
 import { canPublishToPage } from "@/server/facebook-publish"
 import { canPublishToThreads } from "@/server/threads-publish"
-import { getSwitches, SWITCH_MODULES } from "@/server/switches"
+import { getSwitches, SWITCH_DEFAULT, SWITCH_MODULES } from "@/server/switches"
 import { ApproveButton, CancelScheduleButton, DeleteButton, ScheduleForm, PublishButton, NewDraftForm, Switches } from "./posts-client"
 import { postUploadsEnabled } from "@/server/post-uploads"
 import { CarouselPreview, UploadedDraftEditor } from "./upload-draft"
@@ -41,10 +43,9 @@ function Preview({ post, username, t }: { post: PostView; username: string; t: A
   const first = media[0]
   const caption = previewCaption(post)
   return (
-    <article className="overflow-hidden rounded-lg border bg-card" aria-label={t.posts.previewTitle}>
-      <p className="px-3 py-2 text-sm font-semibold">@{username}</p>
+    <article className="overflow-hidden rounded-xl border bg-card" aria-label={t.posts.previewTitle}>
       {post.type !== "text" && (
-      <div className="relative grid aspect-square place-items-center bg-muted text-sm text-muted-foreground">
+      <div className="relative grid h-44 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center overflow-hidden bg-muted text-sm text-muted-foreground">
         {post.type === "carousel" ? (
           <CarouselPreview mediaUrls={media} />
         ) : first ? (
@@ -58,7 +59,7 @@ function Preview({ post, username, t }: { post: PostView; username: string; t: A
         </span>
       </div>
       )}
-      {caption && <p className="line-clamp-4 px-3 py-2 text-sm whitespace-pre-line">{caption}</p>}
+      {caption && <p className="line-clamp-3 px-3 py-2 text-sm whitespace-pre-line">{caption}</p>}
       <p className="border-t px-3 py-2 text-xs text-muted-foreground">{fmt(t.posts.previewDestination, { account: username })}</p>
     </article>
   )
@@ -75,6 +76,7 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
   )
   if (!accounts.length) return <EmptyState icon={ImageIcon} title={t.posts.title} description={t.posts.noAccounts} />
   const account = accounts.find((a) => a.id === p.a) ?? accounts[0]
+  const view = p.v === "panel" ? "panel" : "feed"
   const status = (POST_STATUSES as readonly string[]).includes(p.s ?? "") ? (p.s as PostStatus) : null
   const orderBySchedule = status === "scheduled"
   const cursor = orderBySchedule && typeof p.cursor === "string" && p.cursor.length < 300 ? decodeCursor(p.cursor) : null
@@ -82,23 +84,33 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
   const draft = draftId ? await getPost(db, user.id, account.id, draftId) : null
   const { posts, next } = draftId
     ? { posts: draft?.status === "draft" ? [draft] : [], next: null }
-    : await listPosts(db, user.id, account.id, { statuses: status ? [status] : undefined, limit: 50, orderBySchedule, cursor: cursor ?? undefined })
+    : view === "panel"
+      ? await listPosts(db, user.id, account.id, { statuses: status ? [status] : undefined, limit: 50, orderBySchedule, cursor: cursor ?? undefined })
+      : { posts: [], next: null }
   // a Page without the publishing permission is shown as such: nothing can be published or scheduled from it
   const noPermission = (account.platform === "facebook" && !canPublishToPage(account.scopes)) || (account.platform === "threads" && !canPublishToThreads(account.scopes))
   const threadsNoPermission = account.platform === "threads" && !canPublishToThreads(account.scopes)
-  const sw = await getSwitches(db, account.id)
-  const swState = Object.fromEntries(SWITCH_MODULES.map((m) => [m, sw[m].enabled])) as Record<(typeof SWITCH_MODULES)[number], boolean>
-  // other destinations the draft can also go to: the owner's accounts that publish and have both switches on
-  const destinations: { id: string; label: string }[] = []
-  for (const a of accounts) {
-    if (a.id === account.id || a.platform === "whatsapp") continue
-    const x = await getSwitches(db, a.id)
-    if (x.posts.enabled && x.publishing.enabled) destinations.push({ id: a.id, label: `@${a.username} · ${a.platform === "facebook" ? "Facebook" : a.platform === "threads" ? "Threads" : "Instagram"}` })
-  }
+  const [switches, enabledDestinations] = view === "panel" ? await Promise.all([
+    getSwitches(db, account.id),
+    db.query<{ id: string }>(
+      `select a.id from ig_accounts a join account_switches s on s.ig_account_id = a.id
+       where a.user_id = $1 and a.id <> $2 and a.platform <> 'whatsapp'
+         and s.enabled and s.module in ('posts', 'publishing')
+       group by a.id having count(*) = 2`,
+      [user.id, account.id],
+    ),
+  ]) : [null, []]
+  const swState = switches
+    ? Object.fromEntries(SWITCH_MODULES.map((m) => [m, switches[m].enabled])) as typeof SWITCH_DEFAULT
+    : SWITCH_DEFAULT
+  const destinationIds = new Set(enabledDestinations.map((destination) => destination.id))
+  const destinations = accounts.filter((a) => destinationIds.has(a.id)).map((a) => ({
+    id: a.id,
+    label: `${accountLabel(a.username, a.platform)} · ${accountChannel(a.platform)}`,
+  }))
   const siblingsOf = new Map(await Promise.all(posts.filter((p0) => p0.group_id).map(async (p0) => [p0.id, await listSiblings(db, user.id, p0)] as const)))
   const link = (s: PostStatus | null) => `/posts?a=${account.id}&v=panel${s ? `&s=${s}` : ""}`
   // the feed reads the account's own Meta media list; Threads has only the panel
-  const view = p.v === "panel" ? "panel" : "feed"
   const canUpload = postUploadsEnabled()
   const drafts = view === "panel" ? posts.filter((post) => post.status === "draft").map((post) => post.id) : []
   const uploadedDrafts = new Set(drafts.length ? (await db.query<{ post_id: string }>(
@@ -109,15 +121,12 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
   const pill = (active: boolean) => cn("rounded-full border px-3 py-1 text-sm hover:bg-muted", active && "border-primary bg-primary text-primary-foreground hover:bg-primary-hover")
   return (
     <div className="grid gap-4">
-      {accounts.length > 1 && (
-        <nav className="flex flex-wrap gap-1" aria-label={t.posts.title}>
-          {accounts.map((a) => (
-            <Link key={a.id} href={`/posts?a=${a.id}${p.v === "panel" ? "&v=panel" : ""}`} aria-current={a.id === account.id ? "page" : undefined} className={pill(a.id === account.id)}>
-              @{a.username} <span className="text-xs opacity-70">{a.platform === "facebook" ? "Facebook" : a.platform === "whatsapp" ? "WhatsApp" : a.platform === "threads" ? "Threads" : "Instagram"}</span>
-            </Link>
-          ))}
-        </nav>
-      )}
+      <AccountPicker currentId={account.id} accounts={accounts.map((a) => ({
+        id: a.id,
+        label: accountLabel(a.username, a.platform),
+        platform: accountChannel(a.platform),
+        href: `/posts?a=${a.id}${view === "panel" ? "&v=panel" : ""}`,
+      }))} />
       {threadsNoPermission && (
         <Banner
           tone="warning"
@@ -177,13 +186,13 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
                   </Link>
                 </Banner>
               )}
-              <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,9rem),1fr))] gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] sm:gap-3">
                 {feed.items.map((it) => (
-                  <li key={it.id} className="grid content-start gap-2 rounded-2xl bg-card p-2 shadow-card">
-                    <div className="relative aspect-square overflow-hidden rounded-xl bg-muted">
+                  <li key={it.id} className="grid min-w-0 content-start gap-2 rounded-xl border border-border bg-card p-1.5">
+                    <div className="relative h-32 overflow-hidden rounded-lg bg-muted sm:h-40">
                       {it.thumbnail && (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={it.thumbnail} alt="" className="size-full object-cover" loading="lazy" referrerPolicy="no-referrer" />
+                        <img src={it.thumbnail} alt="" className="size-full object-contain" loading="lazy" referrerPolicy="no-referrer" />
                       )}
                       <span className="absolute top-2 right-2 rounded-full bg-background/90 px-2 py-0.5 text-xs font-medium">{t.posts[`feedKind_${it.kind}`]}</span>
                     </div>
@@ -281,9 +290,9 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
       ) : (
         <>
           <p className="text-sm text-muted-foreground">{fmt(t.posts.total, { n: posts.length })}</p>
-          <ul className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-3">
             {posts.map((row) => ({ ...postView(row), reviewVersion: row.updated_at.getTime() })).map((post) => (
-              <li key={post.id} id={`post-${post.id}`} className="grid scroll-mt-4 content-start gap-2">
+              <li key={post.id} id={`post-${post.id}`} className="grid min-w-0 scroll-mt-4 content-start gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge status={BADGE[post.status as PostStatus]} label={t.posts[`status_${post.status as PostStatus}`]} />
                   <span className="text-xs text-muted-foreground">{t.posts[`createdBy_${post.createdBy as "panel"}`]}</span>

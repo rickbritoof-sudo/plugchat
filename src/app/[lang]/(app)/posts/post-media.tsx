@@ -26,10 +26,10 @@ export function PostMedia({ url, video, label }: { url: string; video: boolean; 
       preload="metadata"
       aria-label={label}
       onError={() => setFailed(true)}
-      className="size-full object-cover"
+      className="size-full object-contain"
     />
   ) : (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={url} alt={label} loading="lazy" onError={() => setFailed(true)} className="size-full object-cover" />
+    <img src={url} alt={label} loading="lazy" onError={() => setFailed(true)} className="size-full object-contain" />
   )
 }
