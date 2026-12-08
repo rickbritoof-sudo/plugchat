@@ -86,14 +86,23 @@ export function httpInstagramFb(apiVersion: string, fetchImpl: typeof fetch = fe
     refreshToken: async (token) => ({ access_token: token, expires_in: IGFB_TOKEN_SECONDS }),
 
     listLinkedInstagram: async (userToken) => {
-      const r = await call<{
-        data?: {
-          id: string
-          access_token: string
-          instagram_business_account?: { id: string; username?: string; profile_picture_url?: string }
-        }[]
-      }>(userToken, "GET", "me/accounts", { fields: "id,access_token,instagram_business_account{id,username,profile_picture_url}", limit: "100" })
-      const viaPages = (r.data ?? [])
+      const [pagesResult, assignedResult] = await Promise.allSettled([
+        call<{
+          data?: {
+            id: string
+            access_token: string
+            instagram_business_account?: { id: string; username?: string; profile_picture_url?: string }
+          }[]
+        }>(userToken, "GET", "me/accounts", { fields: "id,access_token,instagram_business_account{id,username,profile_picture_url}", limit: "100" }),
+        call<{ data?: { id: string; username?: string; profile_picture_url?: string }[] }>(
+          userToken, "GET", "me/assigned_instagram_accounts", { fields: "id,username,profile_picture_url", limit: "100" },
+        ),
+      ])
+      if (pagesResult.status === "rejected") console.warn("[instagram] Could not list linked Pages")
+      if (assignedResult.status === "rejected") console.warn("[instagram] Could not list assigned Instagram accounts")
+      if (pagesResult.status === "rejected" && assignedResult.status === "rejected") throw new Error("Instagram account lookup failed")
+
+      const viaPages = (pagesResult.status === "fulfilled" ? pagesResult.value.data ?? [] : [])
         .filter((p) => p.instagram_business_account && p.access_token)
         .map((p) => ({
           pageId: p.id,
@@ -102,23 +111,25 @@ export function httpInstagramFb(apiVersion: string, fetchImpl: typeof fetch = fe
           username: p.instagram_business_account!.username ?? p.instagram_business_account!.id,
           pictureUrl: p.instagram_business_account!.profile_picture_url,
         }))
-      if (viaPages.length) return viaPages
-
-      // No Page: the unified login can share an Instagram account through a business
-      // portfolio. Those accounts are reached with the user token itself.
-      const assigned = await call<{ data?: { id: string; username?: string; profile_picture_url?: string }[] }>(
-        userToken,
-        "GET",
-        "me/assigned_instagram_accounts",
-        { fields: "id,username,profile_picture_url", limit: "100" },
-      ).catch(() => ({ data: [] as { id: string; username?: string; profile_picture_url?: string }[] }))
-      return (assigned.data ?? []).map((a) => ({
+      const seenIds = new Set<string>()
+      const uniquePages = viaPages.filter((account) => {
+        if (seenIds.has(account.igUserId)) return false
+        seenIds.add(account.igUserId)
+        return true
+      })
+      const assigned = assignedResult.status === "fulfilled" ? assignedResult.value.data ?? [] : []
+      const viaPortfolio = assigned.filter((account) => {
+        if (seenIds.has(account.id)) return false
+        seenIds.add(account.id)
+        return true
+      }).map((a) => ({
         pageId: "",
         pageToken: userToken,
         igUserId: a.id,
         username: a.username ?? a.id,
         pictureUrl: a.profile_picture_url,
       }))
+      return [...uniquePages, ...viaPortfolio]
     },
   }
 }

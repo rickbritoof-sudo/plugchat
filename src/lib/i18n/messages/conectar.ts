@@ -11,7 +11,8 @@ export const conectar = defineMessages({
     errExchange:
       "Instagram no devolvió el acceso. Revisa que la dirección de regreso del paso 5 esté pegada tal cual en Meta y que la clave secreta del paso 3 sea la correcta.",
     errNoIgPage:
-      "Instagram no devolvió ninguna cuenta ligada a una página de Facebook. Liga el Instagram a la página y, al dar permiso, marca la página y la cuenta.",
+      "No se encontró ningún perfil de Instagram. Comprueba que elegiste el portafolio empresarial correcto y seleccionaste el perfil al conceder acceso.",
+    errIgLookup: "No se pudieron consultar tus cuentas de Instagram. Intenta conectarlas de nuevo.",
     errConfig: "Primero pega el identificador y la clave secreta de tu app, en el paso 3.",
     connectedTitle: "¡Instagram conectado!",
     connectedText: "Ya llegan los comentarios y mensajes de tu cuenta.",
@@ -128,7 +129,8 @@ export const conectar = defineMessages({
     errExchange:
       "Instagram did not return access. Check that the redirect URI from step 5 is pasted exactly as is in Meta and that the app secret from step 3 is correct.",
     errNoIgPage:
-      "Instagram returned no account linked to a Facebook Page. Link the Instagram to the Page and, when granting permission, tick the Page and the account.",
+      "No Instagram profile was found. Check that you chose the correct business portfolio and selected the profile when granting access.",
+    errIgLookup: "Your Instagram accounts could not be checked. Try connecting again.",
     errConfig: "First paste your app ID and app secret, in step 3.",
     connectedTitle: "Instagram connected!",
     connectedText: "Comments and messages from your account are now coming in.",
@@ -245,7 +247,8 @@ export const conectar = defineMessages({
     errExchange:
       "O Instagram não devolveu o acesso. Confira se o endereço de retorno do passo 5 está colado exatamente como está na Meta e se a chave secreta do passo 3 é a correta.",
     errNoIgPage:
-      "O Instagram não devolveu nenhuma conta ligada a uma página do Facebook. Ligue o Instagram à página e, ao dar a permissão, marque a página e a conta.",
+      "Nenhum perfil do Instagram foi encontrado. Confira se você escolheu o portfólio empresarial correto e selecionou o perfil ao autorizar o acesso.",
+    errIgLookup: "Não foi possível consultar suas contas do Instagram. Tente conectar novamente.",
     errConfig: "Primeiro cole o identificador e a chave secreta do seu app, no passo 3.",
     connectedTitle: "Instagram conectado!",
     connectedText: "Os comentários e mensagens da sua conta já estão chegando.",

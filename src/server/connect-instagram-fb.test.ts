@@ -12,7 +12,7 @@ const APP = { appId: "3184465285098132", appSecret: "s".repeat(32) }
 type Call = { url: URL; method: string; body?: unknown }
 
 /** A Meta that answers the unified-login calls and remembers what it was asked. */
-function fakeMeta(opts: { codeOk?: boolean; pages?: unknown[]; assigned?: unknown[]; subscribeFails?: boolean; nothingSticks?: boolean; noComments?: boolean } = {}) {
+function fakeMeta(opts: { codeOk?: boolean; pages?: unknown[]; assigned?: unknown[]; pagesFail?: boolean; assignedFail?: boolean; subscribeFails?: boolean; nothingSticks?: boolean; noComments?: boolean } = {}) {
   const calls: Call[] = []
   const impl = (async (input: URL | string, init?: RequestInit) => {
     const url = new URL(String(input))
@@ -23,14 +23,14 @@ function fakeMeta(opts: { codeOk?: boolean; pages?: unknown[]; assigned?: unknow
       return opts.codeOk === false ? json({ error: { message: "bad code", code: 100 } }, 400) : json({ access_token: "SHORT-USER" })
     }
     if (url.pathname.endsWith("/me/accounts"))
-      return json({
+      return opts.pagesFail ? json({ error: { message: "unavailable" } }, 500) : json({
         data: opts.pages ?? [
           { id: "P1", access_token: "PAGE-TOKEN", instagram_business_account: { id: "17841400000000001", username: "clinicasares", profile_picture_url: "https://x/y.jpg" } },
           { id: "P2", access_token: "OTHER", name: "Page without Instagram" },
         ],
       })
     if (url.pathname.endsWith("/me/assigned_instagram_accounts"))
-      return json({ data: opts.assigned ?? [] })
+      return opts.assignedFail ? json({ error: { message: "unavailable" } }, 500) : json({ data: opts.assigned ?? [] })
     if (url.pathname.endsWith("/subscribed_apps") && (init?.method ?? "GET") === "GET")
       return json({ data: opts.nothingSticks ? [] : [{ id: APP.appId, subscribed_fields: opts.noComments ? ["messages", "messaging_postbacks"] : ["comments", "messages", "messaging_postbacks"] }] })
     if (url.pathname.endsWith("/subscribed_apps"))
@@ -117,6 +117,32 @@ describe("Instagram unified login", () => {
     expect(decrypt(acc.access_token_enc, KEY)).toBe("LONG-USER")
     const sub = meta.calls.find((c) => c.url.pathname.endsWith("/subscribed_apps") && c.method === "POST")!
     expect(sub.url.pathname).toBe("/v23.0/17841499999999999/subscribed_apps")
+  })
+
+  it("combines Page and portfolio accounts, keeping the Page token for duplicates", async () => {
+    const meta = fakeMeta({ assigned: [
+      { id: "17841400000000001", username: "duplicate" },
+      { id: "17841499999999999", username: "portfolio" },
+    ] })
+    const result = await run(meta, await user(db))
+    expect(result).toEqual({ ok: true, accounts: ["clinicasares", "portfolio"], subscribed: 2 })
+    const rows = await db.query<{ ig_user_id: string; access_token_enc: Uint8Array }>(`select ig_user_id, access_token_enc from ig_accounts order by ig_user_id`)
+    expect(rows).toHaveLength(2)
+    expect(decrypt(rows[0].access_token_enc, KEY)).toBe("PAGE-TOKEN")
+    expect(decrypt(rows[1].access_token_enc, KEY)).toBe("LONG-USER")
+  })
+
+  it("continues with the portfolio when the Page lookup fails", async () => {
+    const meta = fakeMeta({ pagesFail: true, assigned: [{ id: "17841499999999999", username: "portfolio" }] })
+    expect(await run(meta, await user(db))).toEqual({ ok: true, accounts: ["portfolio"], subscribed: 1 })
+  })
+
+  it("continues with Pages when the portfolio lookup fails", async () => {
+    expect(await run(fakeMeta({ assignedFail: true }), await user(db))).toEqual({ ok: true, accounts: ["clinicasares"], subscribed: 1 })
+  })
+
+  it("reports a lookup failure when both sources fail", async () => {
+    expect(await run(fakeMeta({ pagesFail: true, assignedFail: true }), await user(db))).toEqual({ ok: false, error: "lookup" })
   })
 
   it("keeps the account but does not mark webhooks when the subscription fails", async () => {
