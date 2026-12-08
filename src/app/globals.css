@@ -50,6 +50,14 @@
 /* Animated background: very soft color blobs that move slowly behind the content.
    It goes inside a container with isolate; with reduced motion they stay still. */
 @layer components {
+  .workspace-surface {
+    @apply min-w-0 rounded-xl border border-border bg-card;
+  }
+
+  .workspace-toolbar {
+    @apply flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-2.5 sm:px-3;
+  }
+
   /* One highlighted word inside a title: <h1>Atenda mais, <em class="fc-accent">sem perder</em> ninguém</h1> */
   .fc-accent {
     font-family: var(--tk-font-accent);

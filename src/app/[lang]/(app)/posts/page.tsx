@@ -3,6 +3,7 @@ import { Suspense } from "react"
 import { BookmarkIcon, EyeIcon, HeartIcon, ImageIcon, MessageCircleIcon, RadioIcon, SendIcon, UsersIcon } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { AccountPicker } from "@/components/mc/account-picker"
+import { FeedPreview } from "./feed-preview"
 import { Banner, EmptyState } from "@/components/mc/feedback"
 import { Page, PageHeader } from "@/components/mc/page-header"
 import { StatusBadge, type Status } from "@/components/mc/status-badge"
@@ -118,15 +119,29 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
     [user.id, account.id, drafts],
   )).map((row) => row.post_id) : [])
   const feed = view === "feed" ? await loadFeed(db, user.id, account.id, p.after) : null
-  const pill = (active: boolean) => cn("rounded-full border px-3 py-1 text-sm hover:bg-muted", active && "border-primary bg-primary text-primary-foreground hover:bg-primary-hover")
+  const pill = (active: boolean) => cn("inline-flex min-h-11 items-center rounded-full border px-3 text-sm hover:bg-muted", active && "border-primary bg-primary text-primary-foreground hover:bg-primary-hover")
   return (
     <div className="grid gap-4">
-      <AccountPicker currentId={account.id} accounts={accounts.map((a) => ({
-        id: a.id,
-        label: accountLabel(a.username, a.platform),
-        platform: accountChannel(a.platform),
-        href: `/posts?a=${a.id}${view === "panel" ? "&v=panel" : ""}`,
-      }))} />
+      <div className="workspace-toolbar justify-between">
+        <AccountPicker currentId={account.id} accounts={accounts.map((a) => ({
+          id: a.id,
+          label: accountLabel(a.username, a.platform),
+          platform: accountChannel(a.platform),
+          href: `/posts?a=${a.id}${view === "panel" ? "&v=panel" : ""}`,
+        }))} />
+        <nav className="inline-flex w-fit rounded-full bg-muted p-1" aria-label={t.posts.title}>
+          {(["feed", "panel"] as const).map((v) => (
+            <Link
+              key={v}
+              href={`/posts?a=${account.id}${v === "panel" ? "&v=panel" : ""}`}
+              aria-current={view === v ? "page" : undefined}
+              className={cn("inline-flex min-h-11 items-center rounded-full px-4 text-sm font-medium", view === v ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}
+            >
+              {v === "feed" ? t.posts.tabFeed : t.posts.tabPanel}
+            </Link>
+          ))}
+        </nav>
+      </div>
       {threadsNoPermission && (
         <Banner
           tone="warning"
@@ -153,18 +168,6 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
           {t.posts.noPublishPermissionHint}
         </Banner>
       )}
-      <nav className="inline-flex w-fit rounded-full bg-muted p-1" aria-label={t.posts.title}>
-        {(["feed", "panel"] as const).map((v) => (
-          <Link
-            key={v}
-            href={`/posts?a=${account.id}${v === "panel" ? "&v=panel" : ""}`}
-            aria-current={view === v ? "page" : undefined}
-            className={cn("rounded-full px-4 py-1.5 text-sm font-medium", view === v ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}
-          >
-            {v === "feed" ? t.posts.tabFeed : t.posts.tabPanel}
-          </Link>
-        ))}
-      </nav>
       {view === "feed" && feed && (
         <>
           {!feed.ok ? (
@@ -189,12 +192,9 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
               <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,9rem),1fr))] gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] sm:gap-3">
                 {feed.items.map((it) => (
                   <li key={it.id} className="grid min-w-0 content-start gap-2 rounded-xl border border-border bg-card p-1.5">
-                    <div className="relative h-32 overflow-hidden rounded-lg bg-muted sm:h-40">
-                      {it.thumbnail && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={it.thumbnail} alt="" className="size-full object-contain" loading="lazy" referrerPolicy="no-referrer" />
-                      )}
-                      <span className="absolute top-2 right-2 rounded-full bg-background/90 px-2 py-0.5 text-xs font-medium">{t.posts[`feedKind_${it.kind}`]}</span>
+                    <div className="relative h-32 overflow-hidden rounded-lg bg-subtle/70 sm:h-40">
+                      {it.thumbnail && <FeedPreview image={it.thumbnail} caption={it.caption} kind={t.posts[`feedKind_${it.kind}`]} />}
+                      <span className="pointer-events-none absolute top-2 right-2 rounded-full bg-background/90 px-2 py-0.5 text-xs font-medium">{t.posts[`feedKind_${it.kind}`]}</span>
                     </div>
                     <div className="grid gap-1.5 px-1 pb-1">
                       <p className="line-clamp-2 text-sm font-medium">{it.caption || t.posts.feedNoCaption}</p>

@@ -1,8 +1,9 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { FacebookGlyph, InstagramGlyph, WhatsAppGlyph } from "@/components/mc/channel-icons"
 import { cn } from "@/lib/utils"
+import { AtSignIcon } from "lucide-react"
 
-export type AvatarChannel = "instagram" | "facebook" | "whatsapp"
+export type AvatarChannel = "instagram" | "facebook" | "whatsapp" | "threads"
 
 /** Up to two initials of the name (or @username), uppercase. "?" when there is nothing. */
 export function initialsOf(label: string | null | undefined): string {
@@ -21,10 +22,11 @@ export function fallbackTone(seed: string): string {
   return FALLBACKS[h % FALLBACKS.length]
 }
 
-const BADGE: Record<AvatarChannel, { bg: string; Icon: typeof InstagramGlyph }> = {
+const BADGE = {
   instagram: { bg: "bg-[#e1306c]", Icon: InstagramGlyph },
   facebook: { bg: "bg-[#1877f2]", Icon: FacebookGlyph },
   whatsapp: { bg: "bg-[#25d366]", Icon: WhatsAppGlyph },
+  threads: { bg: "bg-foreground", Icon: AtSignIcon },
 }
 
 /**

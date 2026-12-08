@@ -37,7 +37,7 @@ async function List() {
     )
   }
   return (
-    <div className="overflow-x-auto rounded-md bg-card shadow-card">
+    <div className="workspace-surface overflow-hidden">
       <Table>
         <TableHeader>
           <TableRow>
@@ -56,7 +56,7 @@ async function List() {
           {rows.map((a) => (
             <TableRow key={a.id}>
               <TableCell className="max-w-72">
-                <Link href={`/automations/${a.id}`} className="block truncate font-medium hover:underline">
+                <Link href={`/automations/${a.id}`} className="block truncate font-semibold text-link hover:underline">
                   {a.name}
                 </Link>
                 <span className="text-xs text-muted-foreground">@{a.username}</span>
@@ -86,7 +86,7 @@ async function List() {
 
 function ListSkeleton({ label }: { label: string }) {
   return (
-    <div className="grid gap-2 rounded-md bg-card p-4 shadow-card" aria-busy="true" aria-label={label}>
+    <div className="workspace-surface grid gap-2 p-4" aria-busy="true" aria-label={label}>
       {[0, 1, 2].map((i) => (
         <Skeleton key={i} className="h-12 bg-muted" />
       ))}

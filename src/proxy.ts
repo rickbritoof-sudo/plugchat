@@ -2,15 +2,13 @@ import { NextResponse, type NextRequest } from "next/server"
 import { verify } from "@/server/crypto"
 import { LOCALE_COOKIE, pickLocale } from "@/lib/i18n/locale"
 
-// The whole dashboard needs a session. Public: login, setup, the terms, Meta webhooks,
+// The whole dashboard needs a session. Public: product, login, setup, the terms, Meta webhooks,
 // the pages Meta asks for, the health check, tracked links and /design in development.
 // /api/cron, /api/coordinator/ and /api/mcp do not use the cookie: they protect themselves.
 // Only the cookie is checked here; pages, actions and API routes also check that the
 // session is still active in the database, with requireUser or sessionUser.
 const PUBLIC = [
-  /^\/login$/,
-  /^\/setup$/,
-  /^\/terminos$/,
+  /^(?:\/(?:en|es|pt))?\/(?:produto|login|setup|terminos|privacy|data-deletion)\/?$/,
   /^\/webhook$/,
   /^\/api\/webhooks\//,
   /^\/api\/health$/,
@@ -18,8 +16,6 @@ const PUBLIC = [
   /^\/api\/email\/unsubscribe$/,
   /^\/api\/coordinator\//,
   /^\/api\/mcp$/,
-  /^\/privacy$/,
-  /^\/data-deletion$/,
   /^\/l\//,
 ]
 

@@ -24,9 +24,9 @@ export function Banner({
   const b = BANNER[tone]
   const Icon = b.icon
   return (
-    <div role={b.role} className={cn("flex items-start gap-3 rounded-md px-4 py-3", b.className)}>
+    <div role={b.role} className={cn("flex flex-wrap items-start gap-3 rounded-xl px-4 py-3", b.className)}>
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
-      <div className="grid flex-1 gap-0.5">
+      <div className="grid min-w-0 flex-1 basis-36 gap-0.5 wrap-anywhere">
         <p className="text-sm font-semibold">{title}</p>
         {children && <div className="text-sm text-foreground">{children}</div>}
       </div>
@@ -50,9 +50,9 @@ export function EmptyState({
   action?: ReactNode
 }) {
   return (
-    <div className="grid justify-items-center gap-2 rounded-2xl bg-card px-6 py-12 text-center shadow-card">
+    <div className="workspace-surface grid justify-items-center gap-2 px-5 py-10 text-center">
       {illustration ? <Illustration name={illustration} className="mb-2" /> : <Icon className="size-8 text-muted-foreground" aria-hidden />}
-      <p className="text-lg">{title}</p>
+      <p className="font-heading text-lg font-semibold">{title}</p>
       <p className="max-w-sm text-sm text-muted-foreground">{description}</p>
       {action && <div className="mt-2">{action}</div>}
     </div>

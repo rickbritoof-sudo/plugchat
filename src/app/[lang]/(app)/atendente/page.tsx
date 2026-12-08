@@ -58,8 +58,8 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/aten
   const names = agents.map((x) => ({ id: x.id, name: x.name }))
   const rules = [a.ruleAsked, a.ruleUrgent, a.ruleComplaint, a.ruleDiscount, a.ruleUnknown, a.ruleTooMany, a.ruleHuman, ...(s.whatsappNumber ? [a.ruleWhatsapp] : [])]
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-8">
-      <aside aria-labelledby="ai-agents" className="grid gap-3 lg:sticky lg:top-24">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <aside aria-labelledby="ai-agents" className="workspace-surface grid content-start gap-3 p-3 lg:sticky lg:top-6">
         <div className="flex items-center justify-between gap-2">
           <h2 id="ai-agents" className="text-lg">
             {a.agentsTitle}
@@ -79,7 +79,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/aten
               panels={{
                 overview: (
                   <>
-                    <div className="grid gap-3 rounded-md bg-card p-4 shadow-card sm:p-5">
+                    <div className="workspace-surface grid gap-3 p-4 sm:p-5">
                       <div className="flex flex-wrap items-center gap-3">
                         <span className={s.enabled ? "rounded-full bg-success-subtle p-2 text-success" : "rounded-full bg-muted p-2 text-muted-foreground"}>
                           <BotIcon className="size-5" aria-hidden />
@@ -115,7 +115,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/aten
                         </h3>
                         <p className="text-sm text-muted-foreground">{a.rulesText}</p>
                       </div>
-                      <ul className="grid gap-2 rounded-md bg-card p-4 text-sm shadow-card sm:p-5">
+                      <ul className="workspace-surface grid gap-2 p-4 text-sm sm:p-5">
                         {rules.map((r) => (
                           <li key={r} className="flex items-start gap-2">
                             <UserRoundIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -174,7 +174,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/aten
         </AgentProvider>
 
         <details className="group rounded-md border border-border bg-card/60 open:bg-transparent" open={!s.hasKey || undefined}>
-          <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 p-4 sm:px-5 [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 p-4 sm:px-5 [&::-webkit-details-marker]:hidden">
             <ChevronRightIcon className="size-4 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
             <span className="font-medium">{a.sharedOpen}</span>
             <span className="text-xs text-muted-foreground">
@@ -193,7 +193,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/aten
               <h3 id="ai-key" className="text-base font-medium">
                 {s.provider === "meta" ? a.metaKeyTitle : a.keyTitle}
               </h3>
-              <div className="grid gap-3 rounded-md bg-card p-4 shadow-card sm:p-5">
+              <div className="workspace-surface grid gap-3 p-4 sm:p-5">
                 {s.provider === "meta" ? (
                   <p className="text-sm text-muted-foreground">
                     {a.metaKeyText}{" "}

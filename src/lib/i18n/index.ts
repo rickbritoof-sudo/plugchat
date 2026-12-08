@@ -19,12 +19,13 @@ import { threads } from "./messages/threads"
 import { posts } from "./messages/posts"
 import { flow } from "./messages/flow"
 import { email } from "./messages/email"
+import { product } from "./messages/product"
 
 /**
  * Todos os textos do painel, por namespace. Cada namespace tem as mesmas chaves em
  * "es" e "en", o que defineMessages confere. Texto novo entra sempre nos dois idiomas.
  */
-const namespaces = { common, settings, home, automations, wizard, conectar, facebook, contacts, inbox, auth, legal, ui, ai, crm, panel, ads, whatsapp, threads, posts, flow, email }
+const namespaces = { common, settings, home, automations, wizard, conectar, facebook, contacts, inbox, auth, legal, ui, ai, crm, panel, ads, whatsapp, threads, posts, flow, email, product }
 
 export type Messages = { [K in keyof typeof namespaces]: (typeof namespaces)[K]["es"] }
 

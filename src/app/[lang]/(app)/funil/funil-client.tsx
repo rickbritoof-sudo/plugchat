@@ -53,12 +53,12 @@ const kindColor: Record<Stage["kind"], string> = {
 export function Board({ stages, cards }: { stages: Stage[]; cards: BoardCard[] }) {
   const { t } = useT()
   return (
-    <div className="flex gap-3 overflow-x-auto pb-2">
+    <div className="flex min-w-0 snap-x gap-3 overflow-x-auto overscroll-x-contain pb-2">
       {stages.map((s) => {
         const mine = cards.filter((c) => c.stageId === s.id)
         const total = mine.reduce((n, c) => n + (c.valueCents ?? 0), 0)
         return (
-          <section key={s.id} aria-label={s.name} className="flex w-72 shrink-0 flex-col gap-3 rounded-2xl bg-muted/60 p-2">
+          <section key={s.id} aria-label={s.name} className="flex w-[min(17rem,85vw)] shrink-0 snap-start flex-col gap-2 rounded-xl border border-border bg-subtle/45 p-2.5">
             <header className="flex items-center justify-between gap-2 px-1 pt-1">
               <h2 className={cn("flex h-7 min-w-0 items-center gap-2 rounded-full px-3 text-xs font-semibold", kindColor[s.kind])}>
                 <span className="truncate">{s.name}</span> <span className="font-normal opacity-70">{mine.length}</span>
@@ -92,7 +92,7 @@ function Card({ card, stages }: { card: BoardCard; stages: Stage[] }) {
   }
 
   return (
-    <article className="grid gap-2 rounded-2xl bg-card p-4 text-sm shadow-card">
+    <article className="workspace-surface grid gap-2 p-3 text-sm">
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <ContactAvatar name={card.name} src={card.photo} channel={card.channel} size="sm" />
@@ -107,55 +107,62 @@ function Card({ card, stages }: { card: BoardCard; stages: Stage[] }) {
       )}
       {card.intent && <p className="line-clamp-2 text-xs">{card.intent}</p>}
       {card.lostReason && <p className="text-xs text-destructive">{card.lostReason}</p>}
-      <form
-        className="flex items-center gap-1"
-        onSubmit={(e) => {
-          e.preventDefault()
-          run(() => saveCardValue(card.id, value))
-        }}
-      >
-        <span className="text-xs text-muted-foreground">R$</span>
-        <Input value={value} onChange={(e) => setValue(e.target.value)} inputMode="decimal" aria-label={t.crm.value} placeholder="0,00" className="h-7 text-xs" onBlur={() => value !== (card.valueCents == null ? "" : money(card.valueCents)) && run(() => saveCardValue(card.id, value))} />
-      </form>
-      <label className="grid gap-1 text-xs text-muted-foreground">
-        {t.crm.moveTo}
-        <select
-          className="h-9 rounded-xl border bg-background px-2 text-sm text-foreground"
-          value={lostTo ?? card.stageId}
-          disabled={pending}
-          onChange={(e) => move(e.target.value)}
-        >
-          {stages.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      {lostTo && (
+      <details className="border-t border-border">
+        <summary className="flex min-h-11 cursor-pointer items-center text-xs font-semibold text-link sm:min-h-8">
+          {t.crm.cardActions}
+        </summary>
+        <div className="grid gap-2 pb-1">
         <form
-          className="grid gap-1"
+          className="flex items-center gap-1"
           onSubmit={(e) => {
             e.preventDefault()
-            if (!reason.trim()) return toast.error(t.crm.errReason)
-            run(() => moveCard(card.id, lostTo, card.updatedAt, reason), t.crm.moved)
-            setLostTo(null)
+            run(() => saveCardValue(card.id, value))
           }}
         >
-          <label className="text-xs font-medium" htmlFor={`r-${card.id}`}>
-            {t.crm.lostReason}
-          </label>
-          <Input id={`r-${card.id}`} autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t.crm.lostReasonPlaceholder} maxLength={200} className="h-8" />
-          <div className="flex gap-1">
-            <Button type="submit" size="sm" disabled={pending}>
-              {t.crm.confirm}
-            </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setLostTo(null)}>
-              {t.crm.cancel}
-            </Button>
-          </div>
+          <span className="text-xs text-muted-foreground">R$</span>
+          <Input value={value} onChange={(e) => setValue(e.target.value)} inputMode="decimal" aria-label={t.crm.value} placeholder="0,00" className="h-7 text-xs" onBlur={() => value !== (card.valueCents == null ? "" : money(card.valueCents)) && run(() => saveCardValue(card.id, value))} />
         </form>
-      )}
+        <label className="grid gap-1 text-xs text-muted-foreground">
+          {t.crm.moveTo}
+          <select
+            className="h-9 rounded-xl border bg-background px-2 text-sm text-foreground"
+            value={lostTo ?? card.stageId}
+            disabled={pending}
+            onChange={(e) => move(e.target.value)}
+          >
+            {stages.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {lostTo && (
+          <form
+            className="grid gap-1"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!reason.trim()) return toast.error(t.crm.errReason)
+              run(() => moveCard(card.id, lostTo, card.updatedAt, reason), t.crm.moved)
+              setLostTo(null)
+            }}
+          >
+            <label className="text-xs font-medium" htmlFor={`r-${card.id}`}>
+              {t.crm.lostReason}
+            </label>
+            <Input id={`r-${card.id}`} autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t.crm.lostReasonPlaceholder} maxLength={200} className="h-8" />
+            <div className="flex gap-1">
+              <Button type="submit" size="sm" disabled={pending}>
+                {t.crm.confirm}
+              </Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setLostTo(null)}>
+                {t.crm.cancel}
+              </Button>
+            </div>
+          </form>
+        )}
+        </div>
+      </details>
     </article>
   )
 }
@@ -165,7 +172,7 @@ export function StageEditor({ pipelineId, stages, counts }: { pipelineId: string
   const [pending, run] = useRun()
   const [name, setName] = useState("")
   return (
-    <details className="rounded-2xl bg-card p-5 shadow-card">
+    <details className="workspace-surface p-4">
       <summary className="cursor-pointer text-sm font-semibold">{t.crm.stagesTitle}</summary>
       <p className="mt-2 text-xs text-muted-foreground">{t.crm.stagesHint}</p>
       <ul className="mt-3 grid gap-2">

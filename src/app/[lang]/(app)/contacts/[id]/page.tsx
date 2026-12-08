@@ -66,7 +66,7 @@ async function Ficha({ params }: { params: PageProps<"/[lang]/contacts/[id]">["p
         <ArrowLeftIcon className="size-4" aria-hidden /> {t.fic_back}
       </Link>
       <div className="grid gap-4 lg:grid-cols-[360px_1fr]">
-        <section className="grid content-start gap-4 rounded-2xl bg-card p-5 shadow-card">
+        <section className="workspace-surface grid content-start gap-4 p-4 sm:p-5">
           <div className="flex items-center gap-3">
             <ContactAvatar name={name} src={contact.profile_pic_url} channel={platform} size="lg" className="[&_[data-slot=avatar]]:size-14" />
             <div className="min-w-0">
@@ -108,7 +108,7 @@ async function Ficha({ params }: { params: PageProps<"/[lang]/contacts/[id]">["p
             />
           </div>
         </section>
-        <section className="rounded-2xl bg-card p-5 shadow-card" aria-labelledby="timeline">
+        <section className="workspace-surface p-4 sm:p-5" aria-labelledby="timeline">
           <h2 id="timeline" className="mb-3 text-base">
             {t.fic_timeline}
           </h2>

@@ -1,15 +1,15 @@
 import Link from "next/link"
 import { Suspense, type ReactNode } from "react"
-import { ArrowRightIcon, CheckIcon, ChevronDownIcon, ExternalLinkIcon } from "lucide-react"
+import { ArrowRightIcon, AtSignIcon, CheckIcon, ChevronDownIcon, ExternalLinkIcon, PlusIcon } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ChannelBadge } from "@/components/mc/channel-icons"
+import { ChannelBadge, FacebookGlyph, InstagramGlyph, WhatsAppGlyph } from "@/components/mc/channel-icons"
 import { AccountDirectory } from "@/components/mc/account-picker"
 import { Banner } from "@/components/mc/feedback"
-import { Page } from "@/components/mc/page-header"
+import { Page, PageHeader } from "@/components/mc/page-header"
 import { StatusBadge } from "@/components/mc/status-badge"
-import { daysLeft } from "@/lib/format"
+import { daysLeft, num } from "@/lib/format"
 import { accountLabel } from "@/lib/account-label"
 import { cn } from "@/lib/utils"
 import type { Messages } from "@/lib/i18n"
@@ -110,121 +110,178 @@ async function Banners({ searchParams }: { searchParams: PageProps<"/[lang]/cone
   return null
 }
 
-function statusOf(a: AccountRow, t: T) {
-  if (a.status === "ok") return <StatusBadge status="live" label={t.statusConnected} />
-  if (a.status === "expired") return <StatusBadge status="error" label={t.statusExpired} />
-  return <StatusBadge status="stopped" label={t.statusMissing} />
+type Platform = AccountRow["platform"]
+type ConnectionParams = Awaited<PageProps<"/[lang]/conectar">["searchParams"]>
+
+const NETWORKS = [
+  { id: "instagram", label: "Instagram", icon: InstagramGlyph },
+  { id: "facebook", label: "Facebook", icon: FacebookGlyph },
+  { id: "whatsapp", label: "WhatsApp", icon: WhatsAppGlyph },
+  { id: "threads", label: "Threads", icon: AtSignIcon },
+] as const
+
+function selectedNetwork(params: ConnectionParams): Platform {
+  const network = NETWORKS.find(({ id }) => id === params.canal)
+  if (network) return network.id
+  const error = typeof params.error === "string" ? params.error : ""
+  if (params.threadsAccount || params.connected === "threads" || error.startsWith("th")) return "threads"
+  if (params.connected === "facebook" || (error.startsWith("fb") && error !== "fbsubscribe")) return "facebook"
+  return "instagram"
 }
 
-function AccountList({ accounts, t, reconnectHref, agents }: { accounts: AccountRow[]; t: T; reconnectHref: string; agents: { id: string; name: string }[] }) {
+function statusOf(account: AccountRow, t: T) {
+  if (account.status === "disconnected") return <StatusBadge status="draft" label={t.notConnected} />
+  if (account.status === "expired") return <StatusBadge status="error" label={t.statusExpired} />
+  if (account.status === "missing_perms") return <StatusBadge status="stopped" label={t.statusMissing} />
+  if (!account.webhooks_subscribed) return <StatusBadge status="stopped" label={t.webhooksOff} />
+  return <StatusBadge status="live" label={t.statusConnected} />
+}
+
+function AccountList({ accounts, t, reconnectHref, agents }: {
+  accounts: AccountRow[]
+  t: T
+  reconnectHref: string
+  agents: { id: string; name: string }[]
+}) {
+  const healthy = (account: AccountRow) => account.status === "ok" && account.webhooks_subscribed
+  const ordered = [...accounts.filter((account) => !healthy(account)), ...accounts.filter(healthy)]
+
   return (
-    <AccountDirectory accounts={accounts.map((a) => ({
-      id: a.id,
-      label: accountLabel(a.username, a.platform),
-      content: (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2.5 sm:gap-3">
-          <Avatar size="sm">
-            {a.profile_pic_url && <AvatarImage src={a.profile_pic_url} alt="" />}
-            <AvatarFallback>{a.username.slice(0, 1).toUpperCase()}</AvatarFallback>
-          </Avatar>
-          <div className="grid min-w-0 flex-1 basis-36 gap-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="min-w-0 truncate text-sm font-semibold">{accountLabel(a.username, a.platform)}</span>
-              {statusOf(a, t)}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {a.status !== "ok"
-                ? `${t.reconnectToReply} · `
-                : a.platform === "facebook"
-                  ? ""
-                  : `${fmt(t.renews, { n: daysLeft(a.token_expires_at) })} · `}
-              {a.webhooks_subscribed ? t.webhooksOn : t.webhooksOff}
-            </p>
-            <AccountAgentSelect accountId={a.id} agentId={a.ai_agent_id} agents={agents} />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <ResubscribeButton accountId={a.id} username={a.username} />
-            <a href={reconnectHref} className={buttonVariants({ size: "sm", variant: a.status === "ok" ? "ghost" : "default" })}>
-              {t.reconnect}
-            </a>
-          </div>
-        </div>
-      ),
-    }))} />
+    <AccountDirectory
+      alwaysSearch={accounts.length > 1}
+      accounts={ordered.map((account) => {
+        const label = accountLabel(account.username, account.platform)
+        const notifications = account.webhooks_subscribed ? t.webhooksOn : t.webhooksOff
+        const access = account.status !== "ok"
+          ? t.reconnectToReply
+          : account.platform === "instagram"
+            ? fmt(t.renews, { n: daysLeft(account.token_expires_at) })
+            : null
+        return {
+          id: account.id,
+          label,
+          content: (
+            <details className="group rounded-lg border border-border open:bg-subtle/40">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 rounded-lg px-2.5 py-2 hover:bg-subtle/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-3 [&::-webkit-details-marker]:hidden">
+                <Avatar size="sm">
+                  {account.profile_pic_url && <AvatarImage src={account.profile_pic_url} alt="" />}
+                  <AvatarFallback>{account.username.slice(0, 1).toUpperCase()}</AvatarFallback>
+                </Avatar>
+                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="min-w-0 text-sm font-semibold wrap-anywhere">{label}</span>
+                  {statusOf(account, t)}
+                </span>
+                <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground group-open:rotate-180 motion-safe:transition-transform" aria-hidden />
+              </summary>
+              <div className="grid gap-2 border-t border-border px-3 py-3 sm:pl-12">
+                <p className="text-xs text-muted-foreground">
+                  {[access, notifications].filter(Boolean).join(" · ")}
+                </p>
+                <AccountAgentSelect accountId={account.id} agentId={account.ai_agent_id} agents={agents} />
+                <div className="flex flex-wrap gap-2">
+                  <a href={reconnectHref} className={cn(buttonVariants({ size: "sm", variant: account.status === "ok" ? "outline" : "default" }), "min-h-11")}>
+                    {t.reconnect}
+                  </a>
+                  <ResubscribeButton accountId={account.id} username={account.username} />
+                </div>
+              </div>
+            </details>
+          ),
+        }
+      })}
+    />
   )
 }
 
-async function Channels() {
-  const user = await requireUser()
-  const [accounts, app, fbapp, { t: all }, agents] = await Promise.all([
-    listAccounts(user.id),
-    igApp().catch(() => null),
-    fbApp().catch(() => null),
-    getT(),
-    getDb().then((db) => listAgents(db, user.id)).then((list) => list.map((x) => ({ id: x.id, name: x.name }))),
-  ])
+async function MetaChannel({ platform, accounts, userId, all }: {
+  platform: "instagram" | "facebook"
+  accounts: AccountRow[]
+  userId: string
+  all: Messages
+}) {
+  const instagram = platform === "instagram"
   const t = all.conectar
   const f = all.facebook
-  const ig = accounts.filter((a) => a.platform === "instagram")
-  const pages = accounts.filter((a) => a.platform === "facebook")
+  const [app, agents] = await Promise.all([
+    (instagram ? igApp() : fbApp()).catch(() => null),
+    accounts.length ? getDb().then((db) => listAgents(db, userId)) : [],
+  ])
+  const name = instagram ? "Instagram" : "Facebook"
+  const guide = instagram ? "guia" : "facebook"
+  const href = instagram ? "/api/instagram/connect" : "/api/facebook/connect"
+  const connect = instagram
+    ? (accounts.length ? t.connectAnother : t.connectInstagram)
+    : (accounts.length ? f.connectMore : f.connect)
+
   return (
-    <section aria-labelledby="canales" className="grid gap-3">
-      <h2 id="canales" className="text-lg">
-        {t.channels}
-      </h2>
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div className="grid content-start gap-3">
-          <div className="grid content-start gap-3 rounded-lg bg-card p-4 shadow-card sm:p-5">
-            <div className="flex flex-wrap items-center gap-3">
-              <ChannelBadge channel="instagram" className="size-9 rounded-md" />
-              <span className="grid flex-1 gap-0.5">
-                <span className="font-semibold">Instagram</span>
-                <span className="text-xs text-muted-foreground">{t.igText}</span>
-              </span>
-              {app ? (
-                  <a href="/api/instagram/connect" className={buttonVariants()}>
-                    {ig.length > 0 ? t.connectAnother : t.connectInstagram}
-                  </a>
-                ) : ig.length === 0 ? (
-                  <span className="text-xs font-medium text-muted-foreground">{t.notConnected}</span>
-                ) : null}
-            </div>
-            {ig.length > 0 && <AccountList accounts={ig} t={t} reconnectHref="/api/instagram/connect" agents={agents} />}
-          </div>
-          <div className="grid content-start gap-3 rounded-lg bg-card p-4 shadow-card sm:p-5">
-            <div className="flex flex-wrap items-center gap-3">
-              <ChannelBadge channel="facebook" className="size-9 rounded-md" />
-              <span className="grid flex-1 gap-0.5">
-                <span className="font-semibold">Facebook</span>
-                <span className="text-xs text-muted-foreground">{f.cardText}</span>
-              </span>
-              {pages.length === 0 &&
-                (fbapp ? (
-                  <a href="/api/facebook/connect" className={buttonVariants()}>
-                    {f.connect}
-                  </a>
-                ) : (
-                  <a href="#facebook" className="text-xs font-medium text-link hover:underline">
-                    {t.notConnected}
-                  </a>
-                ))}
-            </div>
-            {pages.length > 0 && <AccountList accounts={pages} t={t} reconnectHref="/api/facebook/connect" agents={agents} />}
-          </div>
+    <section id={platform === "facebook" ? "facebook-accounts" : "instagram"} aria-labelledby="network-heading" className="grid min-w-0 content-start gap-4 rounded-xl border border-border bg-card p-3.5 sm:p-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <ChannelBadge channel={platform} className="size-9 rounded-lg" />
+        <div className="grid min-w-0 flex-1 basis-40 gap-0.5">
+          <h2 id="network-heading" className="text-base font-semibold">{name}</h2>
+          <p className="text-xs text-muted-foreground">{instagram ? t.igText : f.cardText}</p>
         </div>
-        <div className="grid content-start gap-2 rounded-lg bg-card/70 p-4 shadow-card sm:p-5" aria-disabled>
-          <div className="flex items-center gap-3">
-            <ChannelBadge channel="tiktok" className="size-9 rounded-md" />
-            <span className="grid flex-1 gap-0.5">
-              <span className="font-semibold">TikTok</span>
-              <span className="text-xs text-muted-foreground">{t.tiktokText}</span>
-            </span>
-            <span className="rounded-pill bg-muted px-2 py-0.5 text-[0.6875rem] font-semibold text-muted-foreground">{all.common.comingSoon}</span>
-          </div>
-          <p className="text-xs text-muted-foreground">{t.tiktokSoon}</p>
-        </div>
+        {app ? (
+          <a href={href} className={cn(buttonVariants(), "min-h-11")}>
+            <PlusIcon aria-hidden />{connect}
+          </a>
+        ) : (
+          <Link href={`/conectar?canal=${platform}&setup=${platform}#${guide}`} prefetch={false} className={cn(buttonVariants({ variant: "outline" }), "min-h-11")}>
+            {instagram ? t.instagramSetup : t.facebookSetup}
+          </Link>
+        )}
       </div>
+      {accounts.length ? (
+        <AccountList accounts={accounts} t={t} reconnectHref={href} agents={agents} />
+      ) : (
+        <p className="rounded-lg border border-dashed border-border bg-subtle/40 px-4 py-5 text-sm text-muted-foreground">
+          {t.emptyDirectory}
+        </p>
+      )}
     </section>
+  )
+}
+
+async function Channels({ searchParams }: { searchParams: PageProps<"/[lang]/conectar">["searchParams"] }) {
+  const user = await requireUser()
+  const [accounts, { locale, t: all }, params] = await Promise.all([listAccounts(user.id), getT(), searchParams])
+  const t = all.conectar
+  const active = selectedNetwork(params)
+  return (
+    <div className="grid min-w-0 items-start gap-3 lg:grid-cols-[12rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,1fr)]">
+      <nav aria-label={t.channels} className="grid min-w-0 grid-cols-2 gap-1 rounded-xl border border-border bg-card p-1.5 lg:grid-cols-1">
+        {NETWORKS.map(({ id, label, icon: Icon }) => {
+          const count = accounts.filter((account) => account.platform === id && account.status !== "disconnected").length
+          return (
+            <Link
+              key={id}
+              href={`/conectar?canal=${id}`}
+              prefetch={false}
+              scroll={false}
+              aria-current={active === id ? "page" : undefined}
+              className="flex min-h-14 min-w-0 items-center gap-2.5 rounded-lg px-2 text-foreground hover:bg-muted aria-[current=page]:bg-brand-subtle aria-[current=page]:text-link focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-3 motion-safe:transition-colors"
+            >
+              <Icon className="size-4 shrink-0" aria-hidden />
+              <span className="grid min-w-0 gap-0.5">
+                <span className="text-sm font-semibold">{label}</span>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {count ? fmt(count === 1 ? t.directoryCountOne : t.directoryCountMany, { n: num(count, locale) }) : t.notConnected}
+                </span>
+              </span>
+            </Link>
+          )
+        })}
+      </nav>
+      <div className="min-w-0">
+        {active === "whatsapp" ? (
+          <WhatsAppCard origin={env.publicUrl()} />
+        ) : active === "threads" ? (
+          <ThreadsCard origin={env.publicUrl()} searchParams={searchParams} />
+        ) : (
+          <MetaChannel key={active} platform={active} accounts={accounts.filter((account) => account.platform === active)} userId={user.id} all={all} />
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -442,10 +499,10 @@ async function Guide() {
   const done = steps.filter((s) => s.done).length
 
   return (
-    <section aria-labelledby="guia" className="grid gap-4">
+    <section aria-labelledby="guia-instagram" className="grid gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="grid gap-1">
-          <h2 id="guia" className="text-lg">
+          <h2 id="guia-instagram" className="text-lg">
             {connected ? t.guideDone : t.guideTitle}
           </h2>
           <p className="text-sm text-muted-foreground">
@@ -586,7 +643,7 @@ async function FacebookGuide() {
   ]
   const currentIndex = steps.findIndex((s) => !s.done)
   return (
-    <section id="facebook" aria-labelledby="guia-facebook" className="grid gap-4">
+    <section aria-labelledby="guia-facebook" className="grid gap-4">
       <div className="grid gap-1">
         <h2 id="guia-facebook" className="flex items-center gap-2 text-lg">
           <ChannelBadge channel="facebook" className="size-7" /> {f.guideTitle}
@@ -609,33 +666,57 @@ async function FacebookGuide() {
   )
 }
 
+async function NetworkSetup({ searchParams }: { searchParams: PageProps<"/[lang]/conectar">["searchParams"] }) {
+  const [params, { t: all }] = await Promise.all([searchParams, getT()])
+  const t = all.conectar
+  return (
+    <section aria-labelledby="network-setup" className="grid min-w-0 gap-2">
+      <h2 id="network-setup" className="text-base font-semibold">{t.setupTitle}</h2>
+      <details id="guia" open={params.setup === "instagram"} className="group/guide scroll-mt-6 rounded-xl border border-border bg-card">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-3.5 text-sm font-semibold hover:bg-subtle/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+          {t.instagramSetup}
+          <ChevronDownIcon className="size-4 text-muted-foreground group-open/guide:rotate-180 motion-safe:transition-transform" aria-hidden />
+        </summary>
+        <div className="border-t border-border p-3.5 sm:p-5">
+          <Suspense fallback={<Skeleton className="h-24 bg-muted/60" />}>
+            <Guide />
+          </Suspense>
+        </div>
+      </details>
+      <details id="facebook" open={params.setup === "facebook"} className="group/guide scroll-mt-6 rounded-xl border border-border bg-card">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-3.5 text-sm font-semibold hover:bg-subtle/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+          {t.facebookSetup}
+          <ChevronDownIcon className="size-4 text-muted-foreground group-open/guide:rotate-180 motion-safe:transition-transform" aria-hidden />
+        </summary>
+        <div className="border-t border-border p-3.5 sm:p-5">
+          <Suspense fallback={<Skeleton className="h-24 bg-muted/60" />}>
+            <FacebookGuide />
+          </Suspense>
+        </div>
+      </details>
+      <div className="flex flex-wrap items-center gap-2.5 px-2 py-2.5">
+        <ChannelBadge channel="tiktok" className="size-7 rounded-md" />
+        <span className="text-sm font-semibold">TikTok</span>
+        <StatusBadge status="draft" label={all.common.comingSoon} />
+        <p className="basis-full text-xs text-muted-foreground sm:basis-auto">{t.tiktokText}</p>
+      </div>
+    </section>
+  )
+}
+
 export default async function ConectarPage({ searchParams }: PageProps<"/[lang]/conectar">) {
   const t = (await getT()).t.conectar
   return (
     <Page>
-      <header className="grid gap-1">
-        <h1 className="text-display leading-tight">
-          {rich(t.heading, { g: (c) => <span className="fc-gradient-text">{c}</span> })}
-        </h1>
-        <p className="text-muted-foreground">{t.intro}</p>
-      </header>
+      <PageHeader title={t.title} description={t.directoryIntro} />
       <Suspense fallback={null}>
         <Banners searchParams={searchParams} />
       </Suspense>
-      <Suspense fallback={<Skeleton className="h-32 bg-muted/60" />}>
-        <Channels />
-      </Suspense>
-      <Suspense fallback={<Skeleton className="h-32 bg-muted/60" />}>
-        <WhatsAppCard origin={env.publicUrl()} />
-      </Suspense>
-      <Suspense fallback={<Skeleton className="h-32 bg-muted/60" />}>
-        <ThreadsCard origin={env.publicUrl()} searchParams={searchParams} />
-      </Suspense>
-      <Suspense fallback={<Skeleton className="h-96 bg-muted/60" />}>
-        <Guide />
-      </Suspense>
       <Suspense fallback={<Skeleton className="h-64 bg-muted/60" />}>
-        <FacebookGuide />
+        <Channels searchParams={searchParams} />
+      </Suspense>
+      <Suspense fallback={<Skeleton className="h-24 bg-muted/60" />}>
+        <NetworkSetup searchParams={searchParams} />
       </Suspense>
     </Page>
   )

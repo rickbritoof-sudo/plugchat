@@ -15,6 +15,8 @@ export type InboxFilters = {
   unread: boolean
   sort: InboxSort
   q: string
+  accountId?: string | null
+  offset?: number
 }
 
 export type InboxRow = {
@@ -29,6 +31,7 @@ export type InboxRow = {
   remind_at: Date | null
   inbox_status: InboxStatus
   account: string
+  account_id: string
   last_kind: string | null
   last_direction: "in" | "out" | null
   last_body: unknown
@@ -42,7 +45,7 @@ export async function listConversations(userId: string, f: InboxFilters, limit =
   const order = f.folder === "reminders" ? "c.remind_at asc" : f.sort === "old" ? "c.last_message_at asc" : "c.last_message_at desc"
   return db.query<InboxRow>(
     `select c.id, c.username, c.name, c.profile_pic_url, c.unread_count, c.last_message_at, c.last_inbound_at,
-       c.starred, c.remind_at, c.inbox_status, acc.username account, c.ai_mode, c.ai_handoff_reason,
+       c.starred, c.remind_at, c.inbox_status, acc.username account, acc.id account_id, c.ai_mode, c.ai_handoff_reason,
        m.kind last_kind, m.direction last_direction, m.body last_body, m.sent_by last_sent_by
      from contacts c
      join ig_accounts acc on acc.id = c.ig_account_id
@@ -57,15 +60,16 @@ export async function listConversations(userId: string, f: InboxFilters, limit =
        and ($2 = 'reminders' or c.inbox_status = $3)
        and (not $4 or c.unread_count > 0)
        and ($5 = '' or c.username ilike '%' || $5 || '%' or c.name ilike '%' || $5 || '%')
-     order by ${order}
-     limit $6`,
-    [userId, f.folder, f.status, f.unread, f.q, limit],
+       and ($7::uuid is null or acc.id = $7)
+     order by ${order}, c.id
+     limit $6 offset $8`,
+    [userId, f.folder, f.status, f.unread, f.q, limit, f.accountId ?? null, f.offset ?? 0],
   )
 }
 
 export type InboxCounts = { open: number; closed: number; reminders: number; starred: number; unread: number; handoff: number }
 
-export async function inboxCounts(userId: string, dbArg?: Db): Promise<InboxCounts> {
+export async function inboxCounts(userId: string, dbArg?: Db, accountId?: string | null): Promise<InboxCounts> {
   const db = dbArg ?? (await getDb())
   const [r] = await db.query<InboxCounts>(
     `select
@@ -76,8 +80,8 @@ export async function inboxCounts(userId: string, dbArg?: Db): Promise<InboxCoun
        count(*) filter (where c.inbox_status = 'open' and c.unread_count > 0)::int unread,
        count(*) filter (where c.inbox_status = 'open' and c.ai_mode = 'human' and c.ai_handoff_reason is not null)::int handoff
      from contacts c join ig_accounts acc on acc.id = c.ig_account_id
-     where acc.user_id = $1 and c.last_message_at is not null`,
-    [userId],
+     where acc.user_id = $1 and c.last_message_at is not null and ($2::uuid is null or acc.id = $2)`,
+    [userId, accountId ?? null],
   )
   return r ?? { open: 0, closed: 0, reminders: 0, starred: 0, unread: 0, handoff: 0 }
 }

@@ -9,15 +9,17 @@ export function StatTile({
   label,
   value,
   delta,
+  className,
 }: {
   label: string
   value: number | null
   /** change in % against the previous period */
   delta?: number
+  className?: string
 }) {
   const { locale, t } = useT()
   return (
-    <div className="grid gap-1 rounded-2xl bg-card p-5 shadow-card">
+    <div className={cn("grid min-w-0 content-start gap-1 rounded-xl bg-card p-4", className)}>
       <span className="text-xs text-muted-foreground">{label}</span>
       {value === null ? (
         <>

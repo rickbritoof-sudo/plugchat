@@ -19,11 +19,11 @@ export default async function SettingsPage() {
   return (
     <Page>
       <PageHeader title={s.title} />
-      <ul className="grid gap-2 md:max-w-xl">
+      <ul className="workspace-surface grid divide-y divide-border overflow-hidden md:max-w-2xl">
         {items.map((i) => (
           <li key={i.href + i.title}>
             {i.ready ? (
-              <Link href={i.href} className="flex items-center gap-3 rounded-md bg-card p-4 shadow-card hover:bg-muted">
+              <Link href={i.href} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-subtle/50 focus-visible:-outline-offset-2">
                 <i.icon className="size-5 text-muted-foreground" aria-hidden />
                 <span className="grid flex-1">
                   <span className="font-medium">{i.title}</span>
@@ -32,7 +32,7 @@ export default async function SettingsPage() {
                 <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden />
               </Link>
             ) : (
-              <div className="flex items-center gap-3 rounded-md bg-card p-4 opacity-60 shadow-card" aria-disabled="true">
+              <div className="flex min-h-14 items-center gap-3 px-4 py-3 opacity-75" aria-disabled="true">
                 <i.icon className="size-5 text-muted-foreground" aria-hidden />
                 <span className="grid flex-1">
                   <span className="font-medium">{i.title}</span>
@@ -43,7 +43,7 @@ export default async function SettingsPage() {
           </li>
         ))}
       </ul>
-      <section aria-labelledby="idioma" className="flex flex-wrap items-center gap-3 rounded-md bg-card p-4 shadow-card md:max-w-xl">
+      <section aria-labelledby="idioma" className="workspace-surface flex flex-wrap items-center gap-3 p-4 md:max-w-2xl">
         <LanguagesIcon className="size-5 text-muted-foreground" aria-hidden />
         <span className="grid flex-1">
           <h2 id="idioma" className="font-medium">

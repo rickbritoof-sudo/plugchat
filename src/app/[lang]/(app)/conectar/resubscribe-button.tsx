@@ -14,6 +14,7 @@ export function ResubscribeButton({ accountId, username }: { accountId: string; 
     <Button
       size="sm"
       variant="outline"
+      className="min-h-11"
       loading={pending}
       aria-label={fmt(t.resubscribeLabel, { username })}
       onClick={() =>

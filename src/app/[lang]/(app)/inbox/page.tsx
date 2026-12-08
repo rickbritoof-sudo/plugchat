@@ -17,7 +17,11 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ChannelBadge, InstagramGlyph, TikTokGlyph } from "@/components/mc/channel-icons"
+import { AccountPicker } from "@/components/mc/account-picker"
+import { ChannelBadge } from "@/components/mc/channel-icons"
+import { ContactAvatar } from "@/components/mc/contact-avatar"
+import { ListPagination } from "@/components/mc/list-pagination"
+import { accountChannel, accountLabel } from "@/lib/account-label"
 import { windowLeft } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import type { Messages } from "@/lib/i18n"
@@ -35,7 +39,7 @@ import {
   type InboxRow,
   type TimelineItem,
 } from "@/server/inbox"
-import { listAccounts } from "@/server/queries"
+import { listAccounts, type AccountRow } from "@/server/queries"
 import { requireUser } from "@/server/session"
 import { AiStrip, AutoRefresh, TeachAiMessage, ConversationActions, FilterMenu, InboxComposer, MarkRead, ScrollToEnd } from "./inbox-client"
 import { getDb } from "@/server/db"
@@ -51,16 +55,20 @@ type T = Messages["inbox"]
 /** What every piece of the inbox needs to render text: the language, its texts and the time zone. */
 type Ctx = { locale: Locale; t: T; tz: string; ai: Messages["ai"] }
 
-type Params = { c?: string; f?: string; st?: string; unread?: string; sort?: string; q?: string }
+type Params = { c?: string; a?: string; p?: string; f?: string; st?: string; unread?: string; sort?: string; q?: string }
+const PAGE_SIZE = 50
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
-function parse(p: Params): InboxFilters & { contact: string | null } {
+function parse(p: Params): InboxFilters & { contact: string | null; page: number } {
   return {
-    contact: p.c && /^[0-9a-f-]{36}$/i.test(p.c) ? p.c : null,
+    contact: typeof p.c === "string" && UUID.test(p.c) ? p.c : null,
+    accountId: typeof p.a === "string" && UUID.test(p.a) ? p.a : null,
+    page: typeof p.p === "string" && /^[1-9]\d{0,4}$/.test(p.p) ? Number(p.p) : 1,
     folder: p.f === "reminders" || p.f === "starred" || p.f === "handoff" ? p.f : "all",
     status: p.st === "closed" ? "closed" : "open",
     unread: p.unread === "1",
     sort: p.sort === "old" ? "old" : "new",
-    q: (p.q ?? "").trim().slice(0, 60),
+    q: typeof p.q === "string" ? p.q.trim().slice(0, 60) : "",
   }
 }
 
@@ -68,6 +76,8 @@ function parse(p: Params): InboxFilters & { contact: string | null } {
 function hrefWith(f: ReturnType<typeof parse>, change: Partial<Record<keyof Params, string | null>>) {
   const cur: Record<string, string | null> = {
     c: f.contact,
+    a: f.accountId ?? null,
+    p: f.page > 1 && Object.keys(change).every((key) => key === "c" || key === "p") ? String(f.page) : null,
     f: f.folder === "all" ? null : f.folder,
     st: f.status === "open" ? null : f.status,
     unread: f.unread ? "1" : null,
@@ -115,26 +125,26 @@ function dayLabel(c: Ctx, d: Date, now: Date) {
 
 export default function InboxPage({ searchParams }: PageProps<"/[lang]/inbox">) {
   return (
-    <div className="flex h-[calc(100svh-var(--tk-layout-header))] min-h-[480px] bg-card/60 backdrop-blur-sm">
+    <main className="flex h-[calc(100svh-var(--tk-layout-header))] min-h-[430px] min-w-0 overflow-hidden bg-card md:m-4 md:h-[calc(100svh-2rem)] md:rounded-xl md:border md:border-border">
       <Suspense fallback={<InboxSkeleton />}>
         <Inbox searchParams={searchParams as Promise<Params>} />
       </Suspense>
-    </div>
+    </main>
   )
 }
 
 function InboxSkeleton() {
   return (
     <>
-      <div className="hidden w-56 shrink-0 border-r border-border p-3 lg:block">
+      <div className="hidden w-47 shrink-0 border-r border-border p-3 xl:block">
         <Skeleton className="h-6 w-24 bg-muted" />
       </div>
-      <div className="grid w-full content-start gap-3 border-r border-border p-3 md:w-80">
+      <div className="grid w-full content-start gap-3 border-r border-border p-3 lg:w-80">
         {[0, 1, 2, 3, 4].map((i) => (
           <Skeleton key={i} className="h-14 bg-muted" />
         ))}
       </div>
-      <div className="hidden flex-1 md:block" />
+      <div className="hidden flex-1 lg:block" />
     </>
   )
 }
@@ -142,40 +152,65 @@ function InboxSkeleton() {
 async function Inbox({ searchParams }: { searchParams: Promise<Params> }) {
   const user = await requireUser()
   const f = parse(await searchParams)
-  const [rows, counts, accounts, contact, { locale, t: all }] = await Promise.all([
-    listConversations(user.id, f),
-    inboxCounts(user.id),
-    listAccounts(user.id),
+  const accounts = await listAccounts(user.id)
+  const filters = { ...f, accountId: accounts.find((account) => account.id === f.accountId)?.id ?? null }
+  const accountById = new Map(accounts.map((account) => [account.id, account]))
+  const [result, counts, contact, { locale, t: all }] = await Promise.all([
+    listConversations(user.id, { ...filters, offset: (f.page - 1) * PAGE_SIZE }, PAGE_SIZE + 1),
+    inboxCounts(user.id, undefined, filters.accountId),
     f.contact ? getConversationContact(user.id, f.contact) : Promise.resolve(null),
     getT(),
   ])
   const now = new Date()
   const t = all.inbox
   const c: Ctx = { locale, t, tz: user.timezone, ai: all.ai }
+  const rows = result.slice(0, PAGE_SIZE)
 
   return (
     <>
       <AutoRefresh />
-      <Folders f={f} counts={counts} accounts={accounts.length} t={t} ai={all.ai} soon={all.common.comingSoon} />
+      <Folders f={filters} counts={counts} t={t} ai={all.ai} />
       <section
         aria-label={t.conversations}
-        className={cn("flex w-full min-w-0 flex-col border-r border-border bg-card md:w-80 md:shrink-0", contact && "hidden md:flex")}
+        className={cn("flex w-full min-w-0 flex-col bg-card lg:w-80 lg:shrink-0 lg:border-r lg:border-border", contact && "hidden lg:flex")}
       >
-        <Toolbar f={f} counts={counts} t={t} ai={all.ai} soon={all.common.comingSoon} />
+        <Toolbar f={filters} counts={counts} t={t} ai={all.ai} />
+        {accounts.length > 1 && (
+          <div className="border-b border-border p-2.5">
+            <AccountPicker
+              currentId={filters.accountId ?? "all"}
+              accounts={[
+                { id: "all", label: t.allChannels, href: hrefWith(filters, { a: null, c: null }) },
+                ...accounts.map((account) => ({
+                  id: account.id,
+                  label: accountLabel(account.username, account.platform),
+                  platform: accountChannel(account.platform),
+                  href: hrefWith(filters, { a: account.id, c: null }),
+                })),
+              ]}
+            />
+          </div>
+        )}
         {rows.length ? (
           <ul className="min-h-0 flex-1 overflow-y-auto">
             {rows.map((r) => (
               <li key={r.id}>
-                <ConversationLink row={r} href={hrefWith(f, { c: r.id })} active={r.id === contact?.id} time={listTime(c, r.last_message_at, now)} now={now} c={c} />
+                <ConversationLink row={r} href={hrefWith(filters, { c: r.id })} channel={accountById.get(r.account_id)?.platform} active={r.id === contact?.id} time={listTime(c, r.last_message_at, now)} now={now} c={c} />
               </li>
             ))}
           </ul>
         ) : (
-          <ListEmpty f={f} hasAccount={accounts.length > 0} t={t} />
+          <ListEmpty f={filters} hasAccount={accounts.length > 0} t={t} />
         )}
+        <ListPagination
+          label={t.conversations}
+          page={f.page}
+          previous={f.page > 1 ? hrefWith(filters, { p: f.page > 2 ? String(f.page - 1) : null, c: null }) : undefined}
+          next={result.length > PAGE_SIZE ? hrefWith(filters, { p: String(f.page + 1), c: null }) : undefined}
+        />
       </section>
-      <section aria-label={t.conversation} className={cn("min-w-0 flex-1 flex-col", contact ? "flex" : "hidden md:flex")}>
-        {contact ? <Conversation userId={user.id} c={c} now={now} contact={contact} back={hrefWith(f, { c: null })} /> : <NoConversation t={t} />}
+      <section aria-label={t.conversation} className={cn("min-w-0 flex-1 flex-col", contact ? "flex" : "hidden lg:flex")}>
+        {contact ? <Conversation userId={user.id} c={c} now={now} contact={contact} channel={accountById.get(contact.account_id)?.platform} back={hrefWith(filters, { c: null })} /> : <NoConversation t={t} />}
       </section>
     </>
   )
@@ -183,7 +218,7 @@ async function Inbox({ searchParams }: { searchParams: Promise<Params> }) {
 
 type Counts = Awaited<ReturnType<typeof inboxCounts>>
 
-function Folders({ f, counts, accounts, t, ai, soon }: { f: ReturnType<typeof parse>; counts: Counts; accounts: number; t: T; ai: Messages["ai"]; soon: string }) {
+function Folders({ f, counts, t, ai }: { f: ReturnType<typeof parse>; counts: Counts; t: T; ai: Messages["ai"] }) {
   const items = [
     { key: "all", label: t.allChats, icon: MessagesSquareIcon, n: f.status === "closed" ? counts.closed : counts.open },
     { key: "reminders", label: t.reminders, icon: BellIcon, n: counts.reminders },
@@ -191,7 +226,7 @@ function Folders({ f, counts, accounts, t, ai, soon }: { f: ReturnType<typeof pa
     { key: "handoff", label: ai.inboxFolder, icon: BotIcon, n: counts.handoff },
   ] as const
   return (
-    <nav aria-label={t.folders} className="hidden w-56 shrink-0 flex-col gap-6 overflow-y-auto border-r border-border p-3 lg:flex">
+    <nav aria-label={t.folders} className="hidden w-47 shrink-0 flex-col gap-5 overflow-y-auto border-r border-border bg-subtle/35 p-3 xl:flex">
       <div className="grid gap-1">
         <h1 className="px-2 pb-1 text-lg">{t.title}</h1>
         {items.map((it) => {
@@ -213,19 +248,6 @@ function Folders({ f, counts, accounts, t, ai, soon }: { f: ReturnType<typeof pa
           )
         })}
       </div>
-      <div className="grid gap-1">
-        <p className="px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t.channels}</p>
-        <span className="flex h-9 items-center gap-2.5 px-2 text-sm">
-          <InstagramGlyph className="size-4 text-[#e1306c]" />
-          <span className="flex-1">Instagram</span>
-          <span className={cn("size-2 rounded-full", accounts ? "bg-success" : "bg-muted-foreground/40")} aria-label={accounts ? t.connected : t.notConnected} />
-        </span>
-        <span className="flex h-9 items-center gap-2.5 px-2 text-sm text-muted-foreground">
-          <TikTokGlyph className="size-4" />
-          <span className="flex-1">TikTok</span>
-          <span className="rounded-pill bg-muted px-2 py-0.5 text-[0.6875rem] font-medium">{soon}</span>
-        </span>
-      </div>
       <div className="mt-auto rounded-md bg-subtle p-3 text-xs text-muted-foreground">
         {t.windowNote}
       </div>
@@ -233,11 +255,11 @@ function Folders({ f, counts, accounts, t, ai, soon }: { f: ReturnType<typeof pa
   )
 }
 
-function Toolbar({ f, counts, t, ai, soon }: { f: ReturnType<typeof parse>; counts: Counts; t: T; ai: Messages["ai"]; soon: string }) {
+function Toolbar({ f, counts, t, ai }: { f: ReturnType<typeof parse>; counts: Counts; t: T; ai: Messages["ai"] }) {
   return (
     <div className="grid gap-2 border-b border-border p-3">
       <div className="flex items-center gap-1">
-        <h1 className="sr-only lg:hidden">{t.title}</h1>
+        <h1 className="sr-only xl:hidden">{t.title}</h1>
         <FilterMenu
           className="-ml-2 text-base font-semibold"
           label={f.folder === "reminders" ? t.reminders : f.folder === "starred" ? t.starred : f.folder === "handoff" ? ai.inboxFolder : f.status === "closed" ? t.closedChats : t.openChats}
@@ -253,7 +275,7 @@ function Toolbar({ f, counts, t, ai, soon }: { f: ReturnType<typeof parse>; coun
           href={hrefWith(f, { unread: f.unread ? null : "1", c: null })}
           aria-pressed={f.unread}
           className={cn(
-            "ml-auto flex h-8 items-center gap-1.5 rounded-pill border border-border px-3 text-xs font-medium hover:bg-muted",
+            "ml-auto flex min-h-11 items-center gap-1.5 rounded-pill border border-border px-3 text-xs font-medium hover:bg-muted",
             f.unread && "border-transparent bg-brand-subtle text-on-brand-subtle hover:bg-brand-subtle",
           )}
         >
@@ -269,17 +291,9 @@ function Toolbar({ f, counts, t, ai, soon }: { f: ReturnType<typeof parse>; coun
             { label: t.oldest, href: hrefWith(f, { sort: "old" }), active: f.sort === "old" },
           ]}
         />
-        <FilterMenu
-          label={t.allChannels}
-          className="text-xs"
-          items={[
-            { label: t.allChannels, href: hrefWith(f, {}), active: true },
-            { label: "Instagram", href: hrefWith(f, {}) },
-            { label: "TikTok", disabled: true, hint: soon },
-          ]}
-        />
       </div>
       <form action="/inbox" className="relative">
+        {f.accountId && <input type="hidden" name="a" value={f.accountId} />}
         {f.folder !== "all" && <input type="hidden" name="f" value={f.folder} />}
         {f.status === "closed" && <input type="hidden" name="st" value="closed" />}
         {f.unread && <input type="hidden" name="unread" value="1" />}
@@ -291,14 +305,14 @@ function Toolbar({ f, counts, t, ai, soon }: { f: ReturnType<typeof parse>; coun
           defaultValue={f.q}
           aria-label={t.searchLabel}
           placeholder={t.searchPlaceholder}
-          className="h-9 w-full rounded-sm border border-border bg-background pr-3 pl-8 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30"
+          className="h-11 w-full rounded-lg border border-input bg-background pr-3 pl-8 text-sm placeholder:text-muted-foreground"
         />
       </form>
     </div>
   )
 }
 
-function ConversationLink({ row, href, active, time, now, c }: { row: InboxRow; href: string; active: boolean; time: string; now: Date; c: Ctx }) {
+function ConversationLink({ row, href, channel, active, time, now, c }: { row: InboxRow; href: string; channel?: AccountRow["platform"]; active: boolean; time: string; now: Date; c: Ctx }) {
   const { t } = c
   const name = displayName(row, t)
   const open = windowLeft(row.last_inbound_at, now) !== null
@@ -307,19 +321,11 @@ function ConversationLink({ row, href, active, time, now, c }: { row: InboxRow; 
       href={href}
       aria-current={active ? "true" : undefined}
       className={cn(
-        "flex gap-3 border-b border-border/60 px-3 py-3 transition-colors hover:bg-muted/70",
+        "flex min-h-15 items-start gap-2.5 border-b border-border/80 px-3 py-2 hover:bg-muted/50 motion-safe:transition-colors",
         active && "bg-brand-subtle/70 hover:bg-brand-subtle/70",
       )}
     >
-      <span className="relative shrink-0">
-        <Avatar size="lg">
-          {row.profile_pic_url && <AvatarImage src={row.profile_pic_url} alt="" />}
-          <AvatarFallback>{name.replace("@", "").slice(0, 1).toUpperCase()}</AvatarFallback>
-        </Avatar>
-        <span className="absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-card shadow-card">
-          <InstagramGlyph className="size-3 text-[#e1306c]" />
-        </span>
-      </span>
+      <ContactAvatar name={name} src={row.profile_pic_url} channel={channel} />
       <span className="grid min-w-0 flex-1 gap-0.5">
         <span className="flex items-baseline justify-between gap-2">
           <span className={cn("truncate text-sm", row.unread_count ? "font-bold" : "font-medium")}>{name}</span>
@@ -396,12 +402,14 @@ async function Conversation({
   c,
   now,
   contact,
+  channel,
   back,
 }: {
   userId: string
   c: Ctx
   now: Date
   contact: NonNullable<Awaited<ReturnType<typeof getConversationContact>>>
+  channel?: AccountRow["platform"]
   back: string
 }) {
   const [items, aiOn] = await Promise.all([
@@ -431,31 +439,21 @@ async function Conversation({
       <MarkRead id={contact.id} needed={contact.unread_count > 0 || !contact.username} />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center gap-3 border-b border-border bg-card px-3 py-2.5 sm:px-4">
-          <Link href={back} className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), "md:hidden")} aria-label={t.backToList}>
+          <Link href={back} className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "size-11 lg:hidden")} aria-label={t.backToList}>
             <ArrowLeftIcon />
           </Link>
-          <Avatar size="lg">
-            {contact.profile_pic_url && <AvatarImage src={contact.profile_pic_url} alt="" />}
-            <AvatarFallback>{name.replace("@", "").slice(0, 1).toUpperCase()}</AvatarFallback>
-          </Avatar>
+          <ContactAvatar name={name} src={contact.profile_pic_url} channel={channel} />
           <div className="grid min-w-0 flex-1">
             <h2 className="truncate text-base font-semibold">{name}</h2>
             <p className="truncate text-xs text-muted-foreground">
+              {channel ? `${accountChannel(channel)} · ` : ""}
               {contact.username && contact.name ? `@${contact.username} · ` : ""}
               {hoursLeft === null ? t.windowClosed : tf(t.windowOpen, { h: hoursLeft })}
             </p>
           </div>
           <ConversationActions id={contact.id} starred={contact.starred} status={contact.inbox_status} remindAt={remind} />
         </header>
-        <div className="flex items-center gap-2 border-b border-border bg-card px-4">
-          <span className="flex h-10 items-center gap-1.5 border-b-2 border-primary text-sm font-medium">
-            <InstagramGlyph className="size-4 text-[#e1306c]" /> Instagram
-          </span>
-          <span className="flex h-10 items-center gap-1.5 px-2 text-sm text-muted-foreground">
-            <TikTokGlyph className="size-4" /> TikTok <span className="rounded-pill bg-muted px-1.5 text-[0.625rem]">{t.soon}</span>
-          </span>
-        </div>
-        <ScrollToEnd count={items.length} className="min-h-0 flex-1 overflow-y-auto bg-subtle/70 px-3 py-4 sm:px-6">
+        <ScrollToEnd count={items.length} className="min-h-0 flex-1 overflow-y-auto bg-subtle/35 px-3 py-4 sm:px-6">
           {groups.length ? (
             <div className="mx-auto grid max-w-3xl gap-3">
               {groups.map((g) => (

@@ -1,7 +1,7 @@
+import Link from "next/link"
 import { Suspense } from "react"
 import { redirect } from "next/navigation"
 import { connection } from "next/server"
-import { Aurora } from "@/components/mc/aurora"
 import { Logo } from "@/components/mc/logo"
 import { getT, pageTitle } from "@/server/i18n"
 import { needsSetup } from "@/server/setup"
@@ -20,9 +20,8 @@ async function Form({ searchParams }: { searchParams: PageProps<"/[lang]/login">
 export default async function LoginPage({ searchParams }: PageProps<"/[lang]/login">) {
   const { t } = await getT()
   return (
-    <main className="relative isolate grid min-h-svh place-items-center px-4">
-      <Aurora strong />
-      <div className="grid w-full max-w-sm gap-6 rounded-xl bg-card p-6 shadow-pop sm:p-8">
+    <main className="grid min-h-svh place-items-center p-4">
+      <div className="workspace-surface grid w-full max-w-sm gap-6 p-6 shadow-card sm:p-8">
         <Logo />
         <div className="grid gap-1">
           <h1 className="text-xl">{t.auth.loginTitle}</h1>
@@ -31,6 +30,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/[lang]/log
         <Suspense fallback={<div className="h-56" />}>
           <Form searchParams={searchParams} />
         </Suspense>
+        <Link href="/produto" className="inline-flex min-h-11 items-center border-t border-border pt-2 text-sm font-medium text-link hover:underline">
+          {t.product.aboutLink}
+        </Link>
       </div>
     </main>
   )

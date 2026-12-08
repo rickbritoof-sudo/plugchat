@@ -101,7 +101,7 @@ export function SideNav({ username, picture, email, unread, logout, current }: T
   const close = () => setOpen(false)
 
   const links = (onNavigate?: () => void) => (
-    <div className="grid gap-5">
+    <div className="grid gap-3.5">
       {NAV_GROUPS.map((g) => (
         <div key={g.label}>
           <p className="px-3 pb-1.5 text-[0.6875rem] font-semibold tracking-wide text-muted-foreground uppercase">{t.common[g.label]}</p>
@@ -115,12 +115,12 @@ export function SideNav({ username, picture, email, unread, logout, current }: T
                     onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-                      active && "bg-card text-foreground shadow-card hover:bg-card",
+                      "flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground md:min-h-9 motion-safe:transition-colors",
+                      active && "bg-brand-subtle text-on-brand-subtle hover:bg-brand-subtle hover:text-on-brand-subtle",
                     )}
                   >
-                    <item.icon className={cn("size-4", active && "text-primary")} aria-hidden />
-                    <span className="flex-1">{t.common[item.label]}</span>
+                    <item.icon className="size-4 shrink-0" aria-hidden />
+                    <span className="min-w-0 flex-1">{t.common[item.label]}</span>
                     {item.href === "/inbox" && <Badge n={unread} />}
                   </Link>
                 </li>
@@ -138,8 +138,8 @@ export function SideNav({ username, picture, email, unread, logout, current }: T
       onClick={onNavigate}
       aria-current={isActive("/settings", here) ? "page" : undefined}
       className={cn(
-        "flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-        isActive("/settings", here) && "bg-card text-foreground shadow-card hover:bg-card",
+        "flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground md:min-h-9 motion-safe:transition-colors",
+        isActive("/settings", here) && "bg-brand-subtle text-on-brand-subtle hover:bg-brand-subtle hover:text-on-brand-subtle",
       )}
     >
       <SettingsIcon className="size-4" aria-hidden />
@@ -180,29 +180,29 @@ export function SideNav({ username, picture, email, unread, logout, current }: T
   return (
     <>
       {/* Desktop: fixed side bar */}
-      <aside className="sticky top-0 hidden h-svh w-[var(--tk-layout-sidebar)] shrink-0 flex-col md:flex">
-        <div className="flex h-[var(--tk-layout-header)] items-center px-5">
+      <aside className="sticky top-0 hidden h-svh w-[var(--tk-layout-sidebar)] shrink-0 flex-col border-r border-border bg-card/45 md:flex">
+        <div className="flex h-[var(--tk-layout-header)] shrink-0 items-center border-b border-border/70 px-5">
           <Link href="/" aria-label={t.common.goHome} className="rounded-sm">
             <Logo size="sm" />
           </Link>
         </div>
-        <nav aria-label={t.common.navMain} className="flex-1 overflow-y-auto px-3 py-3">
+        <nav aria-label={t.common.navMain} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 [scrollbar-width:thin]">
           {links()}
         </nav>
-        <div className="grid gap-1 p-3">
+        <div className="grid gap-1 border-t border-border px-3 py-2">
           {settings()}
           {account}
         </div>
       </aside>
 
       {/* Mobile: top bar with a drawer */}
-      <header className="sticky top-0 z-40 border-b border-border/80 bg-card/80 backdrop-blur-md md:hidden">
+      <header className="sticky top-0 z-40 border-b border-border bg-card md:hidden">
         <div className="flex h-[var(--tk-layout-header)] items-center gap-4 px-4">
           <Link href="/" aria-label={t.common.goHome} className="shrink-0 rounded-sm">
             <Logo size="sm" />
           </Link>
           <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className="ml-auto">
-            <summary className="relative grid size-10 cursor-pointer list-none place-items-center rounded-sm hover:bg-muted [&::-webkit-details-marker]:hidden">
+            <summary className="relative grid size-11 cursor-pointer list-none place-items-center rounded-sm hover:bg-muted [&::-webkit-details-marker]:hidden">
               <MenuIcon className="size-5" aria-hidden />
               {unread > 0 && <span className="absolute top-1.5 right-1.5 size-2.5 rounded-pill bg-primary" aria-hidden />}
               <span className="sr-only">{t.common.menu}</span>

@@ -49,8 +49,8 @@ export function AgentCards({ agents, current }: { agents: AgentView[]; current: 
                 scroll={false}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "grid gap-2 rounded-md border p-3 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                  active ? "border-primary bg-card shadow-card" : "border-border bg-card/60 hover:border-primary/50 hover:bg-card",
+                  "grid gap-1.5 rounded-lg border px-2.5 py-2 motion-safe:transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                  active ? "border-transparent bg-brand-subtle" : "border-transparent hover:bg-subtle",
                 )}
               >
                 <span className="flex items-center gap-2">

@@ -64,7 +64,7 @@ async function Content() {
             {campaigns.map((c) => (
               <li
                 key={c.id}
-                className="grid gap-2 rounded-md bg-card p-4 shadow-card"
+                className="workspace-surface grid gap-2 p-4"
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="min-w-0 flex-1 truncate font-medium">

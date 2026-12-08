@@ -137,6 +137,9 @@ export function AccountPicker({ accounts, currentId }: { accounts: AccountLink[]
   )
 }
 
-export function AccountDirectory({ accounts }: { accounts: (Entry & { content: ReactNode })[] }) {
-  return <AccountResults accounts={accounts} renderAccount={(account) => account.content} />
+export function AccountDirectory({ accounts, alwaysSearch }: {
+  accounts: (Entry & { content: ReactNode })[]
+  alwaysSearch?: boolean
+}) {
+  return <AccountResults accounts={accounts} alwaysSearch={alwaysSearch} renderAccount={(account) => account.content} />
 }

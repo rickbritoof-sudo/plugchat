@@ -31,7 +31,7 @@ async function Sessions() {
         {rows.map((r) => {
           const current = r.id === user.sessionId
           return (
-            <li key={r.id} className="flex flex-wrap items-center gap-3 rounded-md bg-card p-4 shadow-card">
+            <li key={r.id} className="workspace-surface flex flex-wrap items-center gap-3 p-4">
               <div className="grid min-w-0 flex-1 gap-1">
                 <span className="font-medium">
                   {deviceLabel(r.user_agent, locale)}

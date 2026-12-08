@@ -35,7 +35,7 @@ async function Funnel({ searchParams }: { searchParams: Promise<Params> }) {
     stageId: d.stage_id,
     contactId: d.contact_id,
     photo: d.profile_pic_url,
-    channel: d.platform === "facebook" || d.platform === "whatsapp" ? d.platform : "instagram",
+    channel: d.platform === "facebook" || d.platform === "whatsapp" || d.platform === "threads" ? d.platform : "instagram",
     name: d.name || (d.username ? `@${d.username}` : `ID ${d.igsid}`),
     origin: d.source_channel && isSourceChannel(d.source_channel) ? t.contacts[`origin_${d.source_channel}`] : null,
     keyword: d.source_keyword,
@@ -46,11 +46,13 @@ async function Funnel({ searchParams }: { searchParams: Promise<Params> }) {
     updatedAt: d.updated_at.toISOString(),
   }))
   return (
-    <div className="grid gap-4">
-      <AccountPicker currentId={account.id} accounts={accounts.map((a) => ({
-        id: a.id, label: accountLabel(a.username, a.platform), platform: accountChannel(a.platform), href: `/funil?a=${a.id}`,
-      }))} />
-      <p className="text-sm text-muted-foreground">{fmt(t.crm.total, { n: cards.length })}</p>
+    <div className="grid min-w-0 gap-4">
+      <div className="workspace-toolbar justify-between">
+        <AccountPicker currentId={account.id} accounts={accounts.map((a) => ({
+          id: a.id, label: accountLabel(a.username, a.platform), platform: accountChannel(a.platform), href: `/funil?a=${a.id}`,
+        }))} />
+        <p className="text-sm text-muted-foreground tabular-nums">{fmt(t.crm.total, { n: cards.length })}</p>
+      </div>
       <Board stages={pipeline.stages} cards={cards} />
       <StageEditor pipelineId={pipeline.id} stages={pipeline.stages} counts={Object.fromEntries(pipeline.stages.map((s) => [s.id, cards.filter((c) => c.stageId === s.id).length]))} />
     </div>

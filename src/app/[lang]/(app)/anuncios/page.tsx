@@ -57,7 +57,7 @@ async function Ads({ searchParams }: { searchParams: Promise<Params> }) {
       <div className="grid gap-4">
         {banner}
         {detail && (
-          <section className="grid max-w-xl gap-1 rounded-md bg-card p-5 text-sm shadow-card">
+          <section className="grid max-w-xl gap-1 workspace-surface p-4 text-sm sm:p-5">
             <h2 className="font-semibold">{fmt(t.detailTitle, { at: new Date(detail.at).toLocaleString(intlLocale(locale), { timeZone: REPORT_TZ, dateStyle: "short", timeStyle: "short" }) })}</h2>
             {detail.step === "granted" && <p>{t.detailNoAdsRead}</p>}
             {detail.step === "granted" && detail.tokenType === "SYSTEM_USER" && <p className="font-medium">{t.detailSystemUser}</p>}
@@ -69,7 +69,7 @@ async function Ads({ searchParams }: { searchParams: Promise<Params> }) {
         {!app && !q.error && <Banner tone="warning" title={t.err_config} />}
         {app?.needsConfig && q.error !== "adsconfig" && <Banner tone="warning" title={t.err_adsconfig} />}
         {app?.sameAsLogin && <Banner tone="warning" title={t.err_sameaslogin} />}
-        <section className="grid max-w-xl gap-3 rounded-md bg-card p-5 shadow-card">
+        <section className="grid max-w-xl gap-3 workspace-surface p-4 sm:p-5">
           <h2 className="font-semibold">{t.setupTitle}</h2>
           <ol className="grid list-decimal gap-3 pl-5 text-sm">
             <li className="grid gap-2">
@@ -82,7 +82,7 @@ async function Ads({ searchParams }: { searchParams: Promise<Params> }) {
           </ol>
         </section>
         {app && (
-          <form action={saveConfigAction} className="grid max-w-xl gap-2 rounded-md bg-card p-5 shadow-card">
+          <form action={saveConfigAction} className="grid max-w-xl gap-2 workspace-surface p-4 sm:p-5">
             <label className="grid gap-1.5 text-sm font-medium">
               {t.configLabel}
               <input name="configId" defaultValue={configId} inputMode="numeric" className="h-9 rounded-lg border border-input bg-card px-3 text-sm font-normal" />
@@ -93,7 +93,7 @@ async function Ads({ searchParams }: { searchParams: Promise<Params> }) {
             </Button>
           </form>
         )}
-        <section className="grid max-w-xl gap-3 rounded-md bg-card p-5 shadow-card">
+        <section className="grid max-w-xl gap-3 workspace-surface p-4 sm:p-5">
           <h2 className="font-semibold">{t.connectTitle}</h2>
           <p className="text-sm text-muted-foreground">{t.connectText}</p>
           <a href="/api/meta-ads/connect" className={cn(buttonVariants(), "w-fit")}>
@@ -164,7 +164,7 @@ async function Ads({ searchParams }: { searchParams: Promise<Params> }) {
 
       {q.linked && <Banner tone={q.linked === "1" ? "success" : "warning"} title={q.linked === "1" ? t.linkedOk : t.linkedFail} />}
       {current && (
-        <form action={linkAction} className="flex flex-wrap items-end gap-2 rounded-md bg-card p-4 shadow-card">
+        <form action={linkAction} className="flex flex-wrap items-end gap-2 workspace-surface p-4">
           <input type="hidden" name="adAccountId" value={current.id} />
           <label className="grid gap-1 text-sm font-medium">
             {t.linkTo} · {current.name || current.id}
@@ -215,14 +215,14 @@ async function Ads({ searchParams }: { searchParams: Promise<Params> }) {
               [t.conversations, int(report.totals.conversations)],
               [t.costPerConversation, report.totals.costPerConversation != null ? money(report.totals.costPerConversation, report.currency) : "—"],
             ].map(([label, value]) => (
-              <div key={label} className="grid gap-1 rounded-md bg-card p-4 shadow-card">
+              <div key={label} className="grid gap-1 workspace-surface p-4">
                 <span className="text-xs text-muted-foreground">{label}</span>
                 <span className="text-xl tabular-nums">{value}</span>
               </div>
             ))}
           </div>
           {report.rows.length ? (
-            <div className="overflow-x-auto rounded-md bg-card shadow-card">
+            <div className="workspace-surface overflow-hidden">
               <table className="w-full text-sm">
                 <thead className="text-left text-xs text-muted-foreground">
                   <tr>
@@ -282,7 +282,7 @@ async function Ads({ searchParams }: { searchParams: Promise<Params> }) {
         </>
       )}
       {current && actions.some((x) => x.status === "pending") && (
-        <section className="grid max-w-xl gap-3 rounded-md bg-card p-5 text-sm shadow-card">
+        <section className="grid max-w-xl gap-3 workspace-surface p-4 text-sm sm:p-5">
           <h2 className="font-semibold">{t.pendingTitle}</h2>
           {actions
             .filter((x) => x.status === "pending")
@@ -319,7 +319,7 @@ async function Ads({ searchParams }: { searchParams: Promise<Params> }) {
         </section>
       )}
       {current && policy && (
-        <form key={`${current.id}:${policy.updatedAt ?? "default"}`} action={savePolicyAction} className="grid max-w-xl gap-3 rounded-md bg-card p-5 shadow-card">
+        <form key={`${current.id}:${policy.updatedAt ?? "default"}`} action={savePolicyAction} className="grid max-w-xl gap-3 workspace-surface p-4 sm:p-5">
           <input type="hidden" name="adAccountId" value={current.id} />
           <h2 className="font-semibold">{t.policyTitle}</h2>
           <fieldset className="grid gap-2 text-sm">
@@ -363,7 +363,7 @@ async function Ads({ searchParams }: { searchParams: Promise<Params> }) {
         </form>
       )}
       {current && (
-        <section className="grid max-w-xl gap-2 rounded-md bg-card p-5 text-sm shadow-card">
+        <section className="grid max-w-xl gap-2 workspace-surface p-4 text-sm sm:p-5">
           <h2 className="font-semibold">{t.actionsTitle}</h2>
           {actions.length ? (
             <ul className="grid gap-1">

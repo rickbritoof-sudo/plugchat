@@ -44,19 +44,19 @@ export async function ThreadsCard({ origin, searchParams }: { origin: string; se
   const t = all.threads
   const gapText: Record<ThreadsGap, string> = { publish_permission: t.gapPublish, token_expired: t.gapToken }
   return (
-    <section aria-labelledby="threads" className="grid content-start gap-3 rounded-lg bg-card p-4 shadow-card sm:p-5">
+    <section aria-labelledby="threads" className="grid min-w-0 content-start gap-4 rounded-xl border border-border bg-card p-3.5 sm:p-5">
       <div className="flex flex-wrap items-center gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-md bg-black text-white">
           <AtSignIcon className="size-5" aria-hidden />
         </span>
-        <span className="grid flex-1 gap-0.5">
+        <span className="grid min-w-0 flex-1 basis-40 gap-0.5">
           <h2 id="threads" className="text-base font-semibold">
             {t.title}
           </h2>
           <span className="text-xs text-muted-foreground">{t.text}</span>
         </span>
         {app && (
-          <a href="/api/threads/connect" className={cn(buttonVariants({ size: "sm" }), "w-fit")}>
+          <a href="/api/threads/connect" className={cn(buttonVariants(), "min-h-11")}>
             {accounts.length ? t.connectMore : t.connect}
           </a>
         )}
@@ -66,7 +66,7 @@ export async function ThreadsCard({ origin, searchParams }: { origin: string; se
       ) : (
         <>
           {accounts.length > 1 && <AccountPicker currentId={account.id} accounts={accounts.map((a) => ({
-            id: a.id, label: accountLabel(a.username, "threads"), href: `/conectar?threadsAccount=${a.id}#threads`,
+            id: a.id, label: accountLabel(a.username, "threads"), href: `/conectar?canal=threads&threadsAccount=${a.id}#threads`,
           }))} />}
           <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-3">
             <Avatar size="lg">
@@ -107,7 +107,7 @@ export async function ThreadsCard({ origin, searchParams }: { origin: string; se
         </>
       )}
       <details open={!app} className="grid gap-3 text-sm">
-        <summary className="cursor-pointer text-muted-foreground">{t.appHelp}</summary>
+        <summary className="flex min-h-11 cursor-pointer items-center rounded-md px-2 text-muted-foreground hover:bg-subtle">{t.appHelp}</summary>
         {app?.source === "env" ? <p className="text-muted-foreground">{t.errEnv}</p> : <ThreadsAppForm savedId={app?.appId} />}
         <p className="text-muted-foreground">{t.redirectHelp}</p>
         <CopyField label="redirect_uri" value={`${origin}/api/threads/callback`} />

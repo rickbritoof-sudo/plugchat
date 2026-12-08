@@ -394,7 +394,12 @@ async function inbox(db: Db, userId: string, q: URLSearchParams): Promise<Coordi
     q: (q.get("q") ?? "").trim().slice(0, 60),
   }
   const [counts, rows] = await Promise.all([inboxCounts(userId, db), listConversations(userId, f, intParam(q.get("limit"), 50, 1, 100), db)])
-  return ok({ counts, conversations: rows })
+  const conversations = rows.map(({ account_id: accountId, ...row }) => {
+    // Account IDs are used by the panel filters. Keep the Coordinator response shape stable.
+    void accountId
+    return row
+  })
+  return ok({ counts, conversations })
 }
 
 async function contactDetail(db: Db, userId: string, id: string): Promise<CoordinatorResponse> {
