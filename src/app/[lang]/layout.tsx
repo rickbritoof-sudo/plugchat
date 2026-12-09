@@ -35,6 +35,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: { template: "%s · Plugchat", default: "Plugchat" },
     description: t.common.appDescription,
+    // Domain ownership for TikTok for Developers; the same code is also served as a file.
+    verification: { other: { "tiktok-developers-site-verification": "CENp8JuxTahABVYS0asyk8OKs3lM6Zi0" } },
   };
 }
 

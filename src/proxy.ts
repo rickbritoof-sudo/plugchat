@@ -37,6 +37,9 @@ function withLocale(req: NextRequest) {
 
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl
+  // Domain-verification files sit at the root and must answer exactly as written: no language
+  // prefix, no session. TikTok for Developers reads /tiktok<code>.txt.
+  if (/^\/tiktok[\w-]*\.txt$/i.test(pathname)) return NextResponse.next()
   if (PUBLIC.some((r) => r.test(pathname))) return withLocale(req)
   if (pathname === "/design" && process.env.NODE_ENV !== "production") return withLocale(req)
   const cookie = req.cookies.get("sid")?.value
