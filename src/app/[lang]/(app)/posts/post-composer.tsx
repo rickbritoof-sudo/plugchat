@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react"
 import { toast } from "sonner"
-import { CalendarClockIcon, CopyIcon, HeartIcon, MessageCircleIcon, PlusIcon, SendIcon, Share2Icon, ThumbsUpIcon, UploadIcon, XIcon } from "lucide-react"
+import { CalendarClockIcon, CopyIcon, HeartIcon, MessageCircleIcon, PlusIcon, RotateCcwIcon, SendIcon, Share2Icon, ThumbsUpIcon, UploadIcon, XIcon } from "lucide-react"
 import { ChannelBadge } from "@/components/mc/channel-icons"
 import { Button } from "@/components/ui/button"
 import {
@@ -247,6 +247,18 @@ export function PostComposer({
     if (runnable.length) void sendFiles(runnable)
   }
 
+  /**
+   * The file is still on the row, so a failure costs one click. A reservation left behind by the
+   * failed attempt is dropped first; it would otherwise linger until cleanup.
+   */
+  function retryUpload(item: ComposerUpload) {
+    if (pending || uploading || type === "text") return
+    const next: ComposerUpload = { ...item, status: "uploading", error: undefined, progress: 0, uploadId: undefined, url: undefined }
+    setUploads((all) => all.map((upload) => upload.id === item.id ? next : upload))
+    if (item.uploadId) void discardPostUploadAction(accountId, item.uploadId).catch(() => undefined)
+    void sendFiles([next])
+  }
+
   function removeUpload(item: ComposerUpload) {
     if (item.status === "uploading") return
     setUploads((all) => all.filter((upload) => upload.id !== item.id))
@@ -428,6 +440,18 @@ export function PostComposer({
                         </span>
                         {item.status === "uploading" && (
                           <progress aria-label={p.composeUpload} className="h-1.5 w-20 accent-primary" max={100} value={item.progress ?? 0} />
+                        )}
+                        {item.status === "error" && item.preview && (
+                          <button
+                            type="button"
+                            className="inline-flex size-8 items-center justify-center rounded-full hover:bg-muted disabled:opacity-40"
+                            aria-label={fmt(p.composeUploadRetry, { name: item.name })}
+                            title={p.composeUploadRetry}
+                            disabled={pending || uploading}
+                            onClick={() => retryUpload(item)}
+                          >
+                            <RotateCcwIcon className="size-4" aria-hidden />
+                          </button>
                         )}
                         <button
                           type="button"
