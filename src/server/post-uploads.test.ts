@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto"
 import { del, head, issueSignedToken } from "@vercel/blob"
 import { openDb, type Db } from "./db"
 import { activityRead } from "./coordinator-crm"
-import { beginPostUpload, cleanupAbandonedPostUploads, editUploadedDraft, finishPostCarousel, finishPostUpload, signPostUpload } from "./post-uploads"
+import { beginPostUpload, claimPostUpload, cleanupAbandonedPostUploads, editUploadedDraft, finishPostCarousel, finishPostUpload, signPostUpload } from "./post-uploads"
 import { approvePost } from "./posts-write"
 import { getPost } from "./social-posts"
 import { MEDIA_PUBLISH_TTL, signPostMedia } from "./post-media"
@@ -113,6 +113,36 @@ it("scopes a verified upload, saves exactly one draft and audits it in its own a
   expect(await editUploadedDraft(db, actor, account, first.postId, "image", fields)).toMatchObject({ ok: false })
 })
 
+it("claims a stored upload for the composer without creating a post", async () => {
+  const { ids, urls } = await uploadFixtures([{ name: "cover.jpg", type: "image", data: jpeg }])
+  expect(await claimPostUpload(db, actor, other, ids[0])).toEqual({ ok: true, url: urls[0], type: "image" })
+  expect(await db.query("select id from social_posts")).toEqual([])
+  expect(await claimPostUpload(db, actor, other, ids[0])).toMatchObject({ ok: false, code: "used" })
+  const [row] = await db.query<{ finalized_at: Date | null; post_id: string | null }>(
+    "select finalized_at, post_id from post_uploads where id = $1", [ids[0]],
+  )
+  expect(row.finalized_at).not.toBeNull()
+  expect(row.post_id).toBeNull()
+})
+
+it("removes a claimed file no post points to and keeps the one a post uses", async () => {
+  const { ids, urls } = await uploadFixtures([
+    { name: "used.jpg", type: "image", data: jpeg },
+    { name: "unused.jpg", type: "image", data: jpeg },
+  ])
+  expect(await claimPostUpload(db, actor, other, ids[0])).toMatchObject({ ok: true })
+  expect(await claimPostUpload(db, actor, other, ids[1])).toMatchObject({ ok: true })
+  await db.query(
+    `insert into social_posts (user_id, ig_account_id, type, media_urls, caption, hashtags, status, created_by)
+     values ($1, $2, 'image', $3::jsonb, 'x', '', 'draft', 'panel')`,
+    [actor.userId, other, JSON.stringify([urls[0]])],
+  )
+  await db.query("update post_uploads set created_at = now() - interval '8 days'")
+  await cleanupAbandonedPostUploads(db)
+  expect(del).toHaveBeenCalledWith([new URL(urls[1]).pathname.slice(1)])
+  expect(await db.query("select id from post_uploads")).toEqual([{ id: ids[0] }])
+})
+
 it("rejects incompatible or unreadable media and releases abandoned uploads", async () => {
   expect(await beginPostUpload(db, actor, other, "photo.png", "image", png.byteLength)).toMatchObject({ ok: false, code: "format" })
   expect(await beginPostUpload(db, actor, other, "clip.mp4", "reel", 301_000_000)).toMatchObject({ ok: false, code: "size" })
@@ -188,7 +218,17 @@ it("keeps a mixed carousel atomic, ordered, scoped to one account and safe to re
     type: "carousel", media_urls: [urls[2], urls[0]], status: "draft", approved_at: null,
   })
   const draft = (await getPost(db, actor.userId, other, result.postId))!
-  await expect(signPostMedia(db, actor.userId, { ...draft, ig_account_id: account }, MEDIA_PUBLISH_TTL)).rejects.toThrow("private post media is unavailable")
+  // the same owner may reuse the file in another of their accounts (a destination or a duplicate)
+  await expect(signPostMedia(db, actor.userId, { ...draft, ig_account_id: account }, MEDIA_PUBLISH_TTL)).resolves.toEqual(
+    [urls[2], urls[0]].map((url) => `${url}?vercel-blob-signature=mock`),
+  )
+  const [stranger] = await db.query<{ id: string }>("insert into users (email, password_hash) values ('stranger@example.com', 'x') returning id")
+  const stolenPath = "post-media/11111111-1111-4111-8111-111111111111.jpg"
+  await db.query(
+    "insert into post_uploads (id, user_id, account_id, pathname, post_type, finalized_at) values ('22222222-2222-4222-8222-222222222222', $1, $2, $3, 'image', now())",
+    [stranger.id, other, stolenPath],
+  )
+  await expect(signPostMedia(db, actor.userId, { ...draft, media_urls: [blobUrl(stolenPath)] }, MEDIA_PUBLISH_TTL)).rejects.toThrow("private post media is unavailable")
   await expect(signPostMedia(db, actor.userId, draft, MEDIA_PUBLISH_TTL)).resolves.toEqual(
     [urls[2], urls[0]].map((url) => `${url}?vercel-blob-signature=mock`),
   )

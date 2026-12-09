@@ -413,7 +413,7 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
                     timezone={timeZone}
                     suggested={suggested}
                     duplicate
-                    initial={{ type: post.type, mediaUrls: post.mediaUrls, caption: post.caption, hashtags: post.hashtags, firstComment: post.firstComment ?? "" }}
+                    initial={{ postId: post.id, type: post.type, mediaUrls: post.mediaUrls, caption: post.caption, hashtags: post.hashtags, firstComment: post.firstComment ?? "" }}
                   />
                   {post.status !== "published" && <DeleteButton accountId={account.id} postId={post.id} />}
                 </div>

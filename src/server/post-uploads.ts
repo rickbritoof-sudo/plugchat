@@ -170,6 +170,29 @@ export async function finishPostUpload(db: Db, actor: Actor, accountId: string, 
   return finalizeUploads(db, actor, accountId, [id.toLowerCase()], false)
 }
 
+/**
+ * Hands the composer the media link of one stored upload after the same checks the draft flow
+ * makes. The file is marked used so cleanup keeps it while it may belong to a post; a claimed
+ * file that no post ever points to is still cleaned up later.
+ */
+export async function claimPostUpload(db: Db, actor: Actor, accountId: string, id: string) {
+  const platform = await account(db, actor, accountId)
+  if (!platform || !UUID.test(id)) return bad("notFound")
+  const [upload] = await reservations(db, actor, accountId, [id.toLowerCase()])
+  if (!upload) return bad("notFound")
+  if (upload.finalized_at) return bad("used")
+  if (expired(upload)) return bad("notFound")
+  const file = await verifyUpload(upload, platform, false)
+  if (!file.ok) return file
+  const [claimed] = await db.query<{ id: string }>(
+    "update post_uploads set finalized_at = now() where id = $1 and user_id = $2 and finalized_at is null returning id",
+    [upload.id, actor.userId],
+  )
+  if (!claimed) return bad("used")
+  await audit(db, actor, { action: "post.upload_claim", targetType: "post_upload", targetId: upload.id, after: { accountId } })
+  return { ok: true as const, url: file.url, type: upload.post_type }
+}
+
 export async function finishPostCarousel(db: Db, actor: Actor, accountId: string, ids: string[]) {
   if (!Array.isArray(ids) || ids.length < CAROUSEL_MIN || ids.length > CAROUSEL_MAX) return bad("carouselCount")
   if (!ids.every((id) => typeof id === "string" && UUID.test(id))) return bad("notFound")
@@ -214,7 +237,20 @@ export async function cleanupAbandonedPostUploads(db: Db) {
     `select id, pathname from post_uploads where finalized_at is null
      and created_at < now() - interval '2 days' order by created_at limit 20`,
   )
-  if (!expired.length) return
-  await del(expired.map((row) => row.pathname))
-  await db.query("delete from post_uploads where id = any($1::uuid[]) and finalized_at is null", [expired.map((row) => row.id)])
+  // The composer claims a file as soon as it uploads; if the post was never written, the file
+  // is kept for a week in case the owner comes back, then removed when no post points to it.
+  const claimed = await db.query<{ id: string; pathname: string }>(
+    `select u.id, u.pathname from post_uploads u
+      where u.finalized_at is not null and u.post_id is null
+        and u.created_at < now() - interval '7 days'
+        and not exists (
+          select 1 from social_posts p, jsonb_array_elements_text(p.media_urls) m
+          where m.value like '%/' || u.pathname
+        )
+      order by u.created_at limit 20`,
+  )
+  const abandoned = [...expired, ...claimed]
+  if (!abandoned.length) return
+  await del(abandoned.map((row) => row.pathname))
+  await db.query("delete from post_uploads where id = any($1::uuid[])", [abandoned.map((row) => row.id)])
 }

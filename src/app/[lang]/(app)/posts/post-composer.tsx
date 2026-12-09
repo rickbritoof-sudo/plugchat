@@ -1,8 +1,8 @@
 "use client"
 
-import { useMemo, useState, useTransition } from "react"
+import { useEffect, useMemo, useRef, useState, useTransition } from "react"
 import { toast } from "sonner"
-import { CalendarClockIcon, CopyIcon, HeartIcon, MessageCircleIcon, PlusIcon, SendIcon, Share2Icon, ThumbsUpIcon } from "lucide-react"
+import { CalendarClockIcon, CopyIcon, HeartIcon, MessageCircleIcon, PlusIcon, SendIcon, Share2Icon, ThumbsUpIcon, UploadIcon, XIcon } from "lucide-react"
 import { ChannelBadge } from "@/components/mc/channel-icons"
 import { Button } from "@/components/ui/button"
 import {
@@ -17,14 +17,28 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { useT } from "@/components/i18n"
 import { fmt } from "@/lib/i18n/locale"
+import { isVideoMedia, privatePostMediaPath, supportsUploadCarousel, uploadSpec, uploadTypes, type UploadError, type UploadType } from "@/lib/post-upload"
 import { cn } from "@/lib/utils"
 import { zoneDayKey, zoneInputValue, zonedToUtc } from "@/lib/timezone"
-import { composePostAction } from "./actions"
+import { beginPostUploadAction, claimPostUploadAction, composePostAction } from "./actions"
 
 export type ComposerChannel = { id: string; platform: string; username: string; label: string }
 
 /** What a post already carries, when the owner duplicates it into a new date or network. */
-export type ComposerDraft = { type: string; mediaUrls: string[]; caption: string; hashtags: string; firstComment: string }
+export type ComposerDraft = { postId?: string; type: string; mediaUrls: string[]; caption: string; hashtags: string; firstComment: string }
+
+/** One file the owner picked from their computer, on its way to becoming media of the post. */
+type ComposerUpload = {
+  id: number
+  file: File
+  name: string
+  type: UploadType
+  status: "uploading" | "done" | "error"
+  progress?: number
+  url?: string
+  preview?: string
+  error?: UploadError
+}
 
 /** What each network accepts as text, so the preview can warn before the post leaves. */
 const LIMITS: Record<string, number> = { instagram: 2200, facebook: 63206, threads: 500 }
@@ -98,6 +112,13 @@ export function PostComposer({
   const [at, setAt] = useState("")
   const [tab, setTab] = useState(account.id)
   const [error, setError] = useState("")
+  const fileInput = useRef<HTMLInputElement>(null)
+  const uploadAbort = useRef<AbortController | null>(null)
+  const nextUploadId = useRef(0)
+  const [uploads, setUploads] = useState<ComposerUpload[]>([])
+  const [uploadNotice, setUploadNotice] = useState("")
+  const uploading = uploads.some((item) => item.status === "uploading")
+  useEffect(() => () => uploadAbort.current?.abort(), [])
   // the wall clock the owner typed, shown back in their language (not the browser's zone)
   const typed = at ? new Date(`${at.slice(0, 16)}:00Z`) : null
   const previewWhen = typed && !Number.isNaN(typed.getTime())
@@ -111,8 +132,25 @@ export function PostComposer({
   const text = [caption.trim(), hashtags.trim()].filter(Boolean).join("\n\n")
   const first = mediaUrls.split(/\s+/).filter(Boolean)[0]
   const types = TYPES[channelOf(platform)] ?? TYPES.instagram
+  const firstUpload = first ? uploads.find((item) => item.url === first) : undefined
+  const firstPath = first ? privatePostMediaPath(first) : null
+  const sourceIndex = first && initial ? initial.mediaUrls.indexOf(first) : -1
+  // A file just picked shows from the owner's own disk; a duplicate of a private upload goes
+  // through the signed preview route, because the Blob URL is not public.
+  const firstPreview = firstUpload?.preview
+    ?? (firstPath && initial?.postId
+      ? `/api/post-media?accountId=${accountId}&postId=${initial.postId}&item=${sourceIndex >= 0 ? sourceIndex : 0}&file=${encodeURIComponent(firstPath.slice("post-media/".length))}`
+      : first)
+  const firstIsVideo = Boolean(first && (isVideoMedia(first) || type === "video" || type === "reel"))
 
   const reset = () => {
+    uploadAbort.current?.abort()
+    uploadAbort.current = null
+    setUploads((all) => {
+      for (const item of all) if (item.preview) URL.revokeObjectURL(item.preview)
+      return []
+    })
+    setUploadNotice("")
     setType(seedType)
     setMediaUrls((initial?.mediaUrls ?? []).join("\n"))
     setCaption(initial?.caption ?? "")
@@ -123,6 +161,88 @@ export function PostComposer({
     setAt("")
     setTab(account.id)
     setError("")
+  }
+
+  /** Uploads the chosen files right away and adds each stored link to the media field. */
+  async function sendFiles(items: ComposerUpload[]) {
+    const controller = new AbortController()
+    uploadAbort.current = controller
+    try {
+      const [{ inspectUpload }, { uploadPresigned }] = await Promise.all([import("@/lib/post-upload-inspect"), import("@vercel/blob/client")])
+      for (const item of items) {
+        if (controller.signal.aborted) break
+        const update = (patch: Partial<ComposerUpload>) =>
+          setUploads((all) => all.map((upload) => upload.id === item.id ? { ...upload, ...patch } : upload))
+        try {
+          const spec = uploadSpec(platform, item.type, item.name)
+          if (!spec) { update({ status: "error", error: "format" }); continue }
+          const problem = await inspectUpload(item.file, spec, platform, item.type)
+          if (problem) { update({ status: "error", error: problem }); continue }
+          const started = await beginPostUploadAction(accountId, item.name, item.type, item.file.size)
+          if (!started.ok) { update({ status: "error", error: started.code }); continue }
+          update({ progress: 0 })
+          await uploadPresigned(started.pathname, item.file, {
+            access: "private", handleUploadUrl: "/api/post-uploads", clientPayload: `${accountId}:${started.id}`,
+            contentType: started.contentType, multipart: item.file.size > 8_000_000, abortSignal: controller.signal,
+            onUploadProgress: ({ percentage }) => update({ progress: Math.floor(percentage) }),
+          })
+          const claimed = await claimPostUploadAction(accountId, started.id)
+          if (!claimed.ok) { update({ status: "error", error: claimed.code as UploadError }); continue }
+          if (controller.signal.aborted) continue
+          update({ status: "done", url: claimed.url })
+          setMediaUrls((current) => [current.trim(), claimed.url].filter(Boolean).join("\n"))
+        } catch {
+          if (!controller.signal.aborted) update({ status: "error", error: "failed" })
+        }
+      }
+    } catch {
+      if (!controller.signal.aborted) setUploadNotice(p.uploadError_failed)
+    } finally {
+      uploadAbort.current = null
+    }
+  }
+
+  function choose(files: FileList | null) {
+    if (!files?.length || pending || uploading || type === "text") return
+    const list = Array.from(files)
+    const max = supportsUploadCarousel(platform) ? 10 : 1
+    const kept = uploads.filter((item) => item.status !== "error")
+    if (kept.length + list.length > max) {
+      setUploadNotice(fmt(p.composeUploadLimit, { n: max }))
+      return
+    }
+    const carousel = supportsUploadCarousel(platform) && (type === "carousel" || kept.length + list.length > 1)
+    const kinds = uploadTypes(list[0].name, platform)
+    let nextType = type
+    if (carousel) nextType = "carousel"
+    else if (!kinds.includes(type as UploadType)) nextType = kinds.includes("reel") ? "reel" : kinds[0] ?? type
+    const items = list.map((file): ComposerUpload => {
+      const allowed = uploadTypes(file.name, platform)
+      const itemType: UploadType = carousel
+        ? (allowed.includes("image") ? "image" : "video")
+        : allowed.includes(nextType as UploadType) ? nextType as UploadType : allowed.includes("reel") ? "reel" : allowed[0] ?? "image"
+      return {
+        id: nextUploadId.current++,
+        file,
+        name: file.name,
+        type: itemType,
+        status: allowed.length ? "uploading" : "error",
+        error: allowed.length ? undefined : "format",
+        preview: allowed.length ? URL.createObjectURL(file) : undefined,
+      }
+    })
+    setUploadNotice("")
+    setType(nextType)
+    setUploads((all) => [...all, ...items])
+    const runnable = items.filter((item) => item.status === "uploading")
+    if (runnable.length) void sendFiles(runnable)
+  }
+
+  function removeUpload(item: ComposerUpload) {
+    if (item.status === "uploading") return
+    setUploads((all) => all.filter((upload) => upload.id !== item.id))
+    if (item.preview) URL.revokeObjectURL(item.preview)
+    if (item.url) setMediaUrls((current) => current.split(/\s+/).filter(Boolean).filter((url) => url !== item.url).join("\n"))
   }
 
   // The quick picks are wall clocks in the account's zone, not in the browser's.
@@ -147,7 +267,7 @@ export function PostComposer({
   }
 
   const submit = (schedule: boolean) => {
-    if (pending) return
+    if (pending || uploading) return
     if (schedule && !at) {
       setError(p.composeScheduleRequired)
       return
@@ -160,7 +280,7 @@ export function PostComposer({
     start(async () => {
       const result = await composePostAction(
         accountId,
-        { type, mediaUrls, caption, hashtags, firstComment },
+        { type, mediaUrls: type === "text" ? "" : mediaUrls, caption, hashtags, firstComment },
         dest,
         schedule ? at : undefined,
       )
@@ -226,7 +346,7 @@ export function PostComposer({
                   className="h-11 min-h-11 rounded-md border bg-background px-2"
                   value={type}
                   onChange={(event) => setType(event.target.value)}
-                  disabled={pending}
+                  disabled={pending || uploading}
                 >
                   {types.map((x) => (
                     <option key={x} value={x}>
@@ -236,9 +356,21 @@ export function PostComposer({
                 </select>
               </label>
 
-              <label className="grid gap-1 text-sm">
-                {p.fieldMedia}
+              <div
+                className="grid gap-1 text-sm"
+                onDragOver={(event) => {
+                  if (type !== "text" && event.dataTransfer.types.includes("Files")) event.preventDefault()
+                }}
+                onDrop={(event) => {
+                  if (type !== "text" && event.dataTransfer.files.length) {
+                    event.preventDefault()
+                    choose(event.dataTransfer.files)
+                  }
+                }}
+              >
+                <span>{p.fieldMedia}</span>
                 <Textarea
+                  aria-label={p.fieldMedia}
                   value={mediaUrls}
                   onChange={(event) => setMediaUrls(event.target.value)}
                   rows={2}
@@ -246,8 +378,61 @@ export function PostComposer({
                   required={type !== "text"}
                   disabled={type === "text" || pending}
                 />
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="min-h-9"
+                    disabled={type === "text" || pending || uploading}
+                    onClick={() => fileInput.current?.click()}
+                  >
+                    <UploadIcon aria-hidden /> {p.composeUpload}
+                  </Button>
+                  <span className="text-xs text-muted-foreground">{p.composeUploadHint}</span>
+                  <input
+                    ref={fileInput}
+                    type="file"
+                    hidden
+                    multiple={supportsUploadCarousel(platform)}
+                    accept={platform === "facebook" ? ".jpg,.jpeg,.png,.gif,.mp4,.mov" : platform === "threads" ? ".jpg,.jpeg,.png,.mp4,.mov" : ".jpg,.jpeg,.mp4,.mov"}
+                    onChange={(event) => {
+                      choose(event.target.files)
+                      event.target.value = ""
+                    }}
+                  />
+                </div>
+                {uploadNotice && <p role="alert" className="text-xs text-destructive">{uploadNotice}</p>}
+                {uploads.length > 0 && (
+                  <ul className="grid gap-1.5" aria-label={p.composeUpload}>
+                    {uploads.map((item) => (
+                      <li key={item.id} className="flex min-w-0 flex-wrap items-center gap-2 rounded-md border bg-muted/30 px-2 py-1.5 text-xs">
+                        <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                        <span className={item.status === "error" ? "text-destructive" : "text-muted-foreground"}>
+                          {item.status === "error"
+                            ? t.posts[`uploadError_${item.error ?? "failed"}`]
+                            : item.status === "done"
+                              ? p.composeUploaded
+                              : fmt(p.composeUploading, { n: item.progress ?? 0 })}
+                        </span>
+                        {item.status === "uploading" && (
+                          <progress aria-label={p.composeUpload} className="h-1.5 w-20 accent-primary" max={100} value={item.progress ?? 0} />
+                        )}
+                        <button
+                          type="button"
+                          className="inline-flex size-8 items-center justify-center rounded-full hover:bg-muted disabled:opacity-40"
+                          aria-label={fmt(p.composeUploadRemove, { name: item.name })}
+                          disabled={pending || item.status === "uploading"}
+                          onClick={() => removeUpload(item)}
+                        >
+                          <XIcon className="size-4" aria-hidden />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 <span className="text-xs text-muted-foreground">{p.fieldMediaHint}</span>
-              </label>
+              </div>
 
               <label className="grid gap-1 text-sm">
                 <span className="flex items-baseline justify-between gap-2">
@@ -367,11 +552,11 @@ export function PostComposer({
               )}
 
               <div className="flex flex-wrap gap-2">
-                <Button type="button" variant={scheduled ? "outline" : "default"} className="min-h-11" disabled={pending} onClick={() => submit(false)}>
+                <Button type="button" variant={scheduled ? "outline" : "default"} className="min-h-11" disabled={pending || uploading} onClick={() => submit(false)}>
                   {p.saveDraft}
                 </Button>
                 {scheduled && (
-                  <Button type="submit" className="min-h-11" loading={pending}>
+                  <Button type="submit" className="min-h-11" disabled={pending || uploading} loading={pending}>
                     {p.composeScheduleCta}
                   </Button>
                 )}
@@ -423,8 +608,19 @@ export function PostComposer({
                 {type !== "text" && (
                   <div className={cn("grid place-items-center overflow-hidden bg-subtle/60 text-xs text-muted-foreground", channel === "facebook" ? "aspect-video" : "aspect-[4/5]")}>
                     {first ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={first} alt="" className="size-full object-cover" referrerPolicy="no-referrer" />
+                      firstIsVideo ? (
+                        <video
+                          src={`${firstPreview ?? ""}#t=0.1`}
+                          muted
+                          playsInline
+                          preload="metadata"
+                          aria-label={p.previewTitle}
+                          className="size-full object-cover"
+                        />
+                      ) : (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={firstPreview ?? ""} alt="" className="size-full object-cover" referrerPolicy="no-referrer" />
+                      )
                     ) : (
                       p.noMedia
                     )}
