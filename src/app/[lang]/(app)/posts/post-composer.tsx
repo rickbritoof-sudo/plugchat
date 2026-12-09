@@ -17,7 +17,7 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { useT } from "@/components/i18n"
 import { fmt } from "@/lib/i18n/locale"
-import { isVideoMedia, privatePostMediaPath, supportsUploadCarousel, uploadSpec, uploadTypes, type UploadError, type UploadType } from "@/lib/post-upload"
+import { expiringMediaHost, isVideoMedia, mediaHost, privatePostMediaPath, supportsUploadCarousel, uploadSpec, uploadTypes, type UploadError, type UploadType } from "@/lib/post-upload"
 import { cn } from "@/lib/utils"
 import { zoneDayKey, zoneInputValue, zonedToUtc } from "@/lib/timezone"
 import { beginPostUploadAction, claimPostUploadAction, composePostAction, discardPostUploadAction } from "./actions"
@@ -312,6 +312,13 @@ export function PostComposer({
     }
     if (schedule && !zonedToUtc(at, timezone)) {
       setError(p.composeScheduleInvalid)
+      return
+    }
+    // A link from one of these hosts dies after a while; a post saved against it would keep a
+    // dead thumbnail forever. Uploading the file is the way in.
+    const expiring = type === "text" ? null : mediaUrls.split(/\s+/).filter(Boolean).find((url) => expiringMediaHost(url))
+    if (expiring) {
+      setError(fmt(p.composeMediaExpires, { host: mediaHost(expiring) }))
       return
     }
     setError("")

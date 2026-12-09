@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { useT } from "@/components/i18n"
-import { isVideoMedia, uploadTypes } from "@/lib/post-upload"
+import { isManagedMedia, isVideoMedia, mediaHost, uploadTypes } from "@/lib/post-upload"
 import { fmt } from "@/lib/i18n/locale"
 import { editUploadedDraftAction } from "./actions"
 
@@ -25,7 +25,7 @@ export function CarouselPreview({ mediaUrls }: { mediaUrls: string[] }) {
       {broken.includes(url) ? (
         <div className="grid size-full place-items-center gap-1 bg-muted p-2 text-center text-xs text-muted-foreground">
           <ImageOffIcon className="size-5" aria-hidden />
-          {t.posts.mediaUnavailable}
+          {isManagedMedia(url) ? t.posts.mediaUnavailable : fmt(t.posts.mediaSourceGone, { host: mediaHost(url) })}
         </div>
       ) : isVideoMedia(url) ? (
         <video key={url} src={`${url}#t=0.1`} aria-label={label} muted controls playsInline preload="metadata" onError={markBroken} className="size-full object-contain" />

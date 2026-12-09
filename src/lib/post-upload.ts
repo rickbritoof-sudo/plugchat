@@ -47,3 +47,32 @@ export function privatePostMediaPath(url: string) {
 export function uploadTypes(name: string, platform: string): UploadType[] {
   return (["image", "video", "reel"] as const).filter((type) => uploadSpec(platform, type, name))
 }
+
+/** Media served by our own signing route, or a private upload we keep. The rest is a link. */
+export function isManagedMedia(url: string) {
+  return url.startsWith("/api/post-media?") || privatePostMediaPath(url) !== null
+}
+
+/**
+ * Hosts whose file links stop answering after a while, so a post saved against one ends up
+ * with a dead thumbnail. The panel refuses them at save; the Coordinator keeps its own flow.
+ */
+const EXPIRING_HOSTS = ["muse.ai"]
+
+export function expiringMediaHost(url: string) {
+  try {
+    const host = new URL(url).hostname.toLowerCase()
+    return EXPIRING_HOSTS.find((name) => host === name || host.endsWith(`.${name}`)) ?? null
+  } catch {
+    return null
+  }
+}
+
+/** The host to name in a message, without the leading "www.". */
+export function mediaHost(url: string) {
+  try {
+    return new URL(url).hostname.replace(/^www\./i, "")
+  } catch {
+    return url
+  }
+}

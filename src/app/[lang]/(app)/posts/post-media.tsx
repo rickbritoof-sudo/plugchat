@@ -3,6 +3,8 @@
 import { useState } from "react"
 import { ImageOffIcon } from "lucide-react"
 import { useT } from "@/components/i18n"
+import { fmt } from "@/lib/i18n/locale"
+import { isManagedMedia, mediaHost } from "@/lib/post-upload"
 
 /** One media item of a post preview. A URL that no longer answers shows a clear
  *  "media unavailable" state instead of the browser's broken-image icon, and a
@@ -14,7 +16,7 @@ export function PostMedia({ url, video, label }: { url: string; video: boolean; 
     return (
       <div className="grid size-full place-items-center gap-1 bg-muted p-2 text-center text-xs text-muted-foreground">
         <ImageOffIcon className="size-5" aria-hidden />
-        {t.posts.mediaUnavailable}
+        {isManagedMedia(url) ? t.posts.mediaUnavailable : fmt(t.posts.mediaSourceGone, { host: mediaHost(url) })}
       </div>
     )
   }
