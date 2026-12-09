@@ -1,10 +1,33 @@
 import Link from "next/link"
-import { ChevronRightIcon, FileTextIcon, LanguagesIcon, MailIcon, Share2Icon, ShieldCheckIcon, TagIcon } from "lucide-react"
+import { Suspense } from "react"
+import { ChevronRightIcon, ClockIcon, FileTextIcon, LanguagesIcon, MailIcon, Share2Icon, ShieldCheckIcon, TagIcon } from "lucide-react"
 import { Page, PageHeader } from "@/components/mc/page-header"
+import { Skeleton } from "@/components/ui/skeleton"
 import { getT, pageTitle } from "@/server/i18n"
+import { requireUser } from "@/server/session"
 import { LanguageSelect } from "./language-select"
+import { TimezoneForm } from "../conectar/timezone-form"
 
 export const generateMetadata = pageTitle((t) => t.settings.title)
+
+async function TimezoneSection() {
+  const [{ t }, user] = await Promise.all([getT(), requireUser()])
+  const s = t.settings
+  return (
+    <section aria-labelledby="fuso" className="workspace-surface flex flex-wrap items-center gap-3 p-4 md:max-w-2xl">
+      <ClockIcon className="size-5 text-muted-foreground" aria-hidden />
+      <span className="grid min-w-0 flex-1">
+        <h2 id="fuso" className="font-medium">
+          {s.timezone}
+        </h2>
+        <span className="text-xs text-muted-foreground">{s.timezoneText}</span>
+      </span>
+      <div className="w-full sm:w-72">
+        <TimezoneForm current={user.timezone} />
+      </div>
+    </section>
+  )
+}
 
 export default async function SettingsPage() {
   const { t } = await getT()
@@ -53,6 +76,9 @@ export default async function SettingsPage() {
         </span>
         <LanguageSelect />
       </section>
+      <Suspense fallback={<Skeleton className="h-28 w-full rounded-xl md:max-w-2xl" />}>
+        <TimezoneSection />
+      </Suspense>
     </Page>
   )
 }

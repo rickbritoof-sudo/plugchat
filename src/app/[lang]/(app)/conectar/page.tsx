@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { Suspense, type ReactNode } from "react"
-import { ArrowRightIcon, AtSignIcon, CheckIcon, ChevronDownIcon, ExternalLinkIcon, PlusIcon } from "lucide-react"
+import { ArrowRightIcon, AtSignIcon, CheckIcon, ChevronDownIcon, ExternalLinkIcon } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -22,6 +22,8 @@ import { env } from "@/server/env"
 import { homeSummary, listAccounts, type AccountRow } from "@/server/queries"
 import { requireUser } from "@/server/session"
 import { CopyChip, CopyField, FbAppForm, IgAppForm } from "./conectar-client"
+import { ConnectButton } from "./connect-dialog"
+import { ConnectSuccess } from "./connect-success"
 import { ResubscribeButton } from "./resubscribe-button"
 import { WhatsAppCard } from "./whatsapp-card"
 import { ThreadsCard } from "./threads-card"
@@ -67,19 +69,16 @@ async function Banners({ searchParams }: { searchParams: PageProps<"/[lang]/cone
     )
   }
   if (sp.connected) {
-    const fb = sp.connected === "facebook"
+    const user = await requireUser()
+    const accounts = await listAccounts(user.id)
+    const platform = sp.connected === "facebook" ? "facebook" : "instagram"
     return (
-      <Banner
-        tone="success"
-        title={fb ? all.facebook.connectedTitle : t.connectedTitle}
-        action={
-          <Link href="/automations/plantillas?bienvenida=1" className={buttonVariants({ size: "sm" })}>
-            {t.createFirst}
-          </Link>
-        }
-      >
-        {fb ? all.facebook.connectedText : t.connectedText}
-      </Banner>
+      <ConnectSuccess
+        platform={platform}
+        accounts={accounts.filter((account) => account.platform === platform)}
+        timezone={user.timezone}
+        all={all}
+      />
     )
   }
   const err = typeof sp.error === "string" ? errors(t, all.facebook, all.threads)[sp.error] : undefined
@@ -222,9 +221,12 @@ async function MetaChannel({ platform, accounts, userId, all }: {
           <p className="text-xs text-muted-foreground">{instagram ? t.igText : f.cardText}</p>
         </div>
         {app ? (
-          <a href={href} className={cn(buttonVariants(), "min-h-11")}>
-            <PlusIcon aria-hidden />{connect}
-          </a>
+          <ConnectButton
+            platform={platform}
+            href={href}
+            label={connect}
+            guideHref={`/conectar?canal=${platform}&setup=${platform}#${guide}`}
+          />
         ) : (
           <Link href={`/conectar?canal=${platform}&setup=${platform}#${guide}`} prefetch={false} className={cn(buttonVariants({ variant: "outline" }), "min-h-11")}>
             {instagram ? t.instagramSetup : t.facebookSetup}

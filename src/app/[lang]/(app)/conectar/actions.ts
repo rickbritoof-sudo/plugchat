@@ -9,6 +9,7 @@ import type { Actor } from "@/server/coordinator-agents"
 import { approveAutoReply, disableAutoReply } from "@/server/threads-auto"
 import { approveTrigger, createTrigger, deleteTrigger, disableTrigger } from "@/server/threads-triggers"
 import { connectWhatsAppNumber, disconnectWhatsAppNumber } from "@/server/whatsapp/numbers"
+import { validTimezone } from "@/server/setup"
 
 export type IgAppState = { ok?: boolean; error?: string; field?: "appId" | "appSecret" | "configId" }
 
@@ -57,6 +58,18 @@ export async function saveFbAppAction(_prev: FbAppState, form: FormData): Promis
   if (configId && !/^\d{5,25}$/.test(configId)) return { error: t.errConfigId, field: "configId" }
   await saveFbApp(appId, appSecret, configId)
   refresh()
+  return { ok: true }
+}
+
+export type TimezoneState = { ok?: boolean; error?: string }
+
+/** Saves the time zone used by schedules and automations, right after a connection. */
+export async function saveTimezoneAction(_prev: TimezoneState, form: FormData): Promise<TimezoneState> {
+  const user = await requireUser()
+  const t = (await getActionT()).t.conectar
+  const tz = validTimezone(String(form.get("timezone") ?? "").trim())
+  if (!tz) return { error: t.errTimezone }
+  await (await getDb()).query(`update users set timezone = $2 where id = $1`, [user.id, tz])
   return { ok: true }
 }
 

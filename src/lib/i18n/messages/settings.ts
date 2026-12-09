@@ -18,6 +18,8 @@ export const settings = defineMessages({
     languageAuto: "Automático, según el navegador",
     languageSaved: "Listo, el panel cambió de idioma",
     languageError: "No se pudo cambiar el idioma. Prueba de nuevo.",
+    timezone: "Zona horaria",
+    timezoneText: "La usan los horarios de publicación y las automatizaciones.",
 
     securityTitle: "Seguridad",
     securityDescription: "Los lugares donde el panel está abierto ahora. Si ves uno que no reconoces, ciérralo y cambia la contraseña.",
@@ -70,6 +72,8 @@ export const settings = defineMessages({
     languageAuto: "Automatic, from your browser",
     languageSaved: "Done, the dashboard language changed",
     languageError: "The language could not be changed. Try again.",
+    timezone: "Time zone",
+    timezoneText: "Used by posting times and automations.",
 
     securityTitle: "Security",
     securityDescription: "The places where the dashboard is open right now. If you see one you do not recognize, close it and change your password.",
@@ -122,6 +126,8 @@ export const settings = defineMessages({
     languageAuto: "Automático, conforme o navegador",
     languageSaved: "Pronto, o painel mudou de idioma",
     languageError: "Não foi possível mudar o idioma. Tente de novo.",
+    timezone: "Fuso horário",
+    timezoneText: "É usado pelos horários de publicação e pelas automações.",
 
     securityTitle: "Segurança",
     securityDescription: "Os lugares onde o painel está aberto agora. Se vir algum que você não reconhece, encerre-o e troque a senha.",
