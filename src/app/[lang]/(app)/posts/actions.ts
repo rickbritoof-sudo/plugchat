@@ -8,7 +8,7 @@ import type { Actor } from "@/server/coordinator-agents"
 import { approvePost, createDraft, createDraftGroup, deletePost } from "@/server/posts-write"
 import { cancelSchedule, scheduleFromPanel } from "@/server/posts-schedule"
 import { secrets } from "@/server/config"
-import { zonedToUtc } from "@/lib/timezone"
+import { zoneParts, zonedToUtc } from "@/lib/timezone"
 import { runPostQueue } from "@/server/worker"
 import { setSwitch, SWITCH_MODULES, type SwitchModule } from "@/server/switches"
 import { beginPostUpload, checkStoredPostUpload, editUploadedDraft, finishPostCarousel, finishPostUpload, type DraftText } from "@/server/post-uploads"
@@ -27,6 +27,17 @@ async function owner(accountId: string) {
 const done = (r: { ok: true } | { ok: false; message: string; code?: string }): Result => {
   refresh()
   return r.ok ? { ok: true } : { ok: false, error: r.message, code: r.code }
+}
+
+/** What the panel typed: a wall clock (no offset) means the owner's zone; an ISO instant is kept. */
+function toInstant(raw: string, timeZone: string): string | null {
+  const text = String(raw ?? "").trim().slice(0, 40)
+  if (!text) return null
+  if (/(Z|[+-]\d{2}:?\d{2})$/i.test(text)) {
+    const at = new Date(text)
+    return Number.isNaN(at.getTime()) ? null : at.toISOString()
+  }
+  return zonedToUtc(text, timeZone)?.toISOString() ?? null
 }
 const NOT_FOUND: Result = { ok: false, error: "not found" }
 
@@ -71,9 +82,9 @@ export async function composePostAction(
   const wanted = String(scheduleAt ?? "").trim().slice(0, 40)
   let when: Date | null = null
   if (wanted) {
-    // the panel sends the wall clock the owner typed; the account's zone gives it meaning
-    when = /(Z|[+-]\d{2}:?\d{2})$/i.test(wanted) ? new Date(wanted) : zonedToUtc(wanted, user.timezone)
-    if (!when || Number.isNaN(when.getTime())) return { ok: false, error: "invalid date and time" }
+    const iso = toInstant(wanted, user.timezone)
+    if (!iso) return { ok: false, error: "invalid date and time" }
+    when = new Date(iso)
     if (when.getTime() - Date.now() < 60_000) return { ok: false, error: "the time must be at least one minute ahead" }
   }
   const others = (Array.isArray(destinationIds) ? destinationIds : []).map((x) => String(x).slice(0, 40)).slice(0, 5)
@@ -142,17 +153,41 @@ export async function publishPostAction(accountId: string, postId: string): Prom
   return done(r)
 }
 
-/** The owner schedules a post they approved. Brasília time (what the page's date field means). */
+/** The owner schedules a post they approved. The date field means a wall clock in the owner's zone. */
 export async function schedulePostAction(accountId: string, postId: string, at: string): Promise<Result> {
-  const { db, actor, accountId: id } = await owner(accountId)
+  const { db, actor, user, accountId: id } = await owner(accountId)
   if (!id) return NOT_FOUND
-  return done(await scheduleFromPanel(db, actor, id, String(postId).slice(0, 40), "schedule", String(at).slice(0, 40)))
+  const iso = toInstant(at, user.timezone)
+  if (!iso) return { ok: false, error: "invalid date and time" }
+  return done(await scheduleFromPanel(db, actor, id, String(postId).slice(0, 40), "schedule", iso))
 }
 
 export async function reschedulePostAction(accountId: string, postId: string, at: string): Promise<Result> {
-  const { db, actor, accountId: id } = await owner(accountId)
+  const { db, actor, user, accountId: id } = await owner(accountId)
   if (!id) return NOT_FOUND
-  return done(await scheduleFromPanel(db, actor, id, String(postId).slice(0, 40), "reschedule", String(at).slice(0, 40)))
+  const iso = toInstant(at, user.timezone)
+  if (!iso) return { ok: false, error: "invalid date and time" }
+  return done(await scheduleFromPanel(db, actor, id, String(postId).slice(0, 40), "reschedule", iso))
+}
+
+/**
+ * The owner dragged a scheduled post to another day: keep the hour they chose and change
+ * only the date, in the account's zone. Nothing is published.
+ */
+export async function moveScheduledPostAction(accountId: string, postId: string, dayKey: string): Promise<Result> {
+  const { db, actor, user, accountId: id } = await owner(accountId)
+  if (!id) return NOT_FOUND
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(String(dayKey)) ? String(dayKey) : ""
+  if (!day) return { ok: false, error: "invalid date" }
+  const [row] = await db.query<{ scheduled_at: Date | null }>(
+    `select scheduled_at from social_posts where id::text = $1 and user_id = $2 and ig_account_id = $3 and status = 'scheduled'`,
+    [String(postId).slice(0, 40), user.id, id],
+  )
+  if (!row?.scheduled_at) return { ok: false, error: "only a scheduled post can be moved" }
+  const wall = zoneParts(row.scheduled_at, user.timezone)
+  const at = zonedToUtc(`${day}T${String(wall.hour).padStart(2, "0")}:${String(wall.minute).padStart(2, "0")}`, user.timezone)
+  if (!at) return { ok: false, error: "invalid date and time" }
+  return done(await scheduleFromPanel(db, actor, id, String(postId).slice(0, 40), "reschedule", at.toISOString()))
 }
 
 export async function cancelScheduleAction(accountId: string, postId: string): Promise<Result> {

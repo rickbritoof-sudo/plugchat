@@ -27,6 +27,7 @@ import { PostMedia } from "./post-media"
 import { PostComposer } from "./post-composer"
 import { PostCalendar } from "./calendar"
 import { monthStartUtc, zoneMonthKey } from "@/lib/timezone"
+import { bestHours } from "@/server/posts-best-hours"
 
 export const generateMetadata = pageTitle((t) => t.posts.title)
 
@@ -130,6 +131,8 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
       [user.id, account.id, monthStartUtc(month, timeZone)!, monthStartUtc(nextMonth(month), timeZone)!],
     )
     : []
+  // the owner's own history, not a generic benchmark, decides the suggested hours
+  const suggested = view === "panel" || view === "calendar" ? await bestHours(db, user.id, account.id, timeZone) : []
   const siblingsOf = new Map(await Promise.all(posts.filter((p0) => p0.group_id).map(async (p0) => [p0.id, await listSiblings(db, user.id, p0)] as const)))
   const link = (s: PostStatus | null) => `/posts?a=${account.id}&v=panel${s ? `&s=${s}` : ""}`
   // the feed reads the account's own Meta media list; Threads has only the panel
@@ -297,6 +300,7 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
               account={{ id: account.id, platform: account.platform, username: account.username, label: accountLabel(account.username, account.platform) }}
               destinations={destinations}
               timezone={timeZone}
+              suggested={suggested}
               secondary
             />
           </div>
@@ -306,7 +310,6 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
             timezone={timeZone}
             locale={locale}
             accountId={account.id}
-            link={(m) => `/posts?a=${account.id}&v=calendar&m=${m}`}
             labels={{
               title: t.posts.tabCalendar,
               hint: t.posts.calendarHint,
@@ -316,6 +319,11 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
               today: t.posts.calendarToday,
               count: t.posts.calendarCount,
               more: t.posts.calendarMore,
+              dragHint: t.posts.calendarDragHint,
+              moveConfirm: t.posts.calendarMoveConfirm,
+              move: t.posts.calendarMove,
+              moved: t.posts.calendarMoved,
+              cancel: t.posts.cancel,
             }}
           />
         </>
@@ -332,6 +340,7 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
           account={{ id: account.id, platform: account.platform, username: account.username, label: accountLabel(account.username, account.platform) }}
           destinations={destinations}
           timezone={timeZone}
+          suggested={suggested}
           secondary={canUpload}
         />
       </div>
@@ -391,14 +400,23 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
                   <ScheduleForm accountId={account.id} postId={post.id} timezone={timeZone} scheduledFor={inputValue(post.scheduledAt, timeZone)} />
                 )}
                 {uploadedDrafts.has(post.id) && <UploadedDraftEditor accountId={account.id} post={post} platform={account.platform} />}
-                {post.status !== "published" && (
-                  <div className="flex flex-wrap gap-2">
-                    {post.status === "draft" && <ApproveButton accountId={account.id} postId={post.id} reviewVersion={post.reviewVersion} />}
-                    {!noPermission && (post.status === "approved" || post.status === "failed" || post.status === "scheduled") && post.approvedAt && <PublishButton accountId={account.id} postId={post.id} />}
-                    {post.status === "scheduled" && <CancelScheduleButton accountId={account.id} postId={post.id} />}
-                    <DeleteButton accountId={account.id} postId={post.id} />
-                  </div>
-                )}
+                <div className="flex flex-wrap gap-2">
+                  {post.status !== "published" && post.status === "draft" && <ApproveButton accountId={account.id} postId={post.id} reviewVersion={post.reviewVersion} />}
+                  {post.status !== "published" && !noPermission && (post.status === "approved" || post.status === "failed" || post.status === "scheduled") && post.approvedAt && <PublishButton accountId={account.id} postId={post.id} />}
+                  {post.status !== "published" && post.status === "scheduled" && <CancelScheduleButton accountId={account.id} postId={post.id} />}
+                  <PostComposer
+                    key={`dup-${post.id}`}
+                    accountId={account.id}
+                    platform={account.platform}
+                    account={{ id: account.id, platform: account.platform, username: account.username, label: accountLabel(account.username, account.platform) }}
+                    destinations={destinations}
+                    timezone={timeZone}
+                    suggested={suggested}
+                    duplicate
+                    initial={{ type: post.type, mediaUrls: post.mediaUrls, caption: post.caption, hashtags: post.hashtags, firstComment: post.firstComment ?? "" }}
+                  />
+                  {post.status !== "published" && <DeleteButton accountId={account.id} postId={post.id} />}
+                </div>
               </li>
             ))}
           </ul>

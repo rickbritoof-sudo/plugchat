@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react"
 import { toast } from "sonner"
-import { CalendarClockIcon, HeartIcon, MessageCircleIcon, PlusIcon, SendIcon, Share2Icon, ThumbsUpIcon } from "lucide-react"
+import { CalendarClockIcon, CopyIcon, HeartIcon, MessageCircleIcon, PlusIcon, SendIcon, Share2Icon, ThumbsUpIcon } from "lucide-react"
 import { ChannelBadge } from "@/components/mc/channel-icons"
 import { Button } from "@/components/ui/button"
 import {
@@ -22,6 +22,9 @@ import { zoneDayKey, zoneInputValue, zonedToUtc } from "@/lib/timezone"
 import { composePostAction } from "./actions"
 
 export type ComposerChannel = { id: string; platform: string; username: string; label: string }
+
+/** What a post already carries, when the owner duplicates it into a new date or network. */
+export type ComposerDraft = { type: string; mediaUrls: string[]; caption: string; hashtags: string; firstComment: string }
 
 /** What each network accepts as text, so the preview can warn before the post leaves. */
 const LIMITS: Record<string, number> = { instagram: 2200, facebook: 63206, threads: 500 }
@@ -56,24 +59,40 @@ export function PostComposer({
   account,
   destinations = [],
   timezone,
+  suggested = [],
   secondary = false,
+  duplicate = false,
+  initial,
 }: {
   accountId: string
   platform: string
   account: ComposerChannel
   destinations?: ComposerChannel[]
   timezone: string
+  /** Hours ("18:00") from this account's own published history. */
+  suggested?: string[]
   secondary?: boolean
+  /** "Duplicate" opens the same editor filled with an existing post. */
+  duplicate?: boolean
+  initial?: ComposerDraft
 }) {
   const { t, locale } = useT()
   const p = t.posts
+  const seedType = initial && ((TYPES[channelOf(platform)] ?? TYPES.instagram) as readonly string[]).includes(initial.type) ? initial.type : "image"
+  const seed = {
+    type: seedType,
+    mediaUrls: (initial?.mediaUrls ?? []).join("\n"),
+    caption: initial?.caption ?? "",
+    hashtags: initial?.hashtags ?? "",
+    firstComment: initial?.firstComment ?? "",
+  }
   const [open, setOpen] = useState(false)
   const [pending, start] = useTransition()
-  const [type, setType] = useState("image")
-  const [mediaUrls, setMediaUrls] = useState("")
-  const [caption, setCaption] = useState("")
-  const [hashtags, setHashtags] = useState("")
-  const [firstComment, setFirstComment] = useState("")
+  const [type, setType] = useState(seed.type)
+  const [mediaUrls, setMediaUrls] = useState(seed.mediaUrls)
+  const [caption, setCaption] = useState(seed.caption)
+  const [hashtags, setHashtags] = useState(seed.hashtags)
+  const [firstComment, setFirstComment] = useState(seed.firstComment)
   const [dest, setDest] = useState<string[]>([])
   const [scheduled, setScheduled] = useState(false)
   const [at, setAt] = useState("")
@@ -94,11 +113,11 @@ export function PostComposer({
   const types = TYPES[channelOf(platform)] ?? TYPES.instagram
 
   const reset = () => {
-    setType("image")
-    setMediaUrls("")
-    setCaption("")
-    setHashtags("")
-    setFirstComment("")
+    setType(seedType)
+    setMediaUrls((initial?.mediaUrls ?? []).join("\n"))
+    setCaption(initial?.caption ?? "")
+    setHashtags(initial?.hashtags ?? "")
+    setFirstComment(initial?.firstComment ?? "")
     setDest([])
     setScheduled(false)
     setAt("")
@@ -118,6 +137,14 @@ export function PostComposer({
       { value: `${tomorrow}T09:00`, label: p.composeQuickTomorrow9 },
     ]
   }, [p.composeQuickToday18, p.composeQuickTomorrow9, p.composeQuickTomorrow18, timezone])
+
+  // A suggested hour lands on the chosen day; when it already passed, tomorrow.
+  const suggestionValue = (hhmm: string) => {
+    const now = new Date()
+    const day = at ? at.slice(0, 10) : zoneDayKey(now, timezone)
+    const value = `${day}T${hhmm}`
+    return value > zoneInputValue(now, timezone) ? value : `${zoneDayKey(new Date(now.getTime() + 86_400_000), timezone)}T${hhmm}`
+  }
 
   const submit = (schedule: boolean) => {
     if (pending) return
@@ -163,14 +190,14 @@ export function PostComposer({
     <>
       <Button
         className="min-h-11 w-fit"
-        variant={secondary ? "outline" : "default"}
+        variant={duplicate ? "ghost" : secondary ? "outline" : "default"}
         onClick={() => {
           if (!at) setAt(quick[0].value)
           setOpen(true)
         }}
       >
-        <PlusIcon aria-hidden />
-        {p.composeOpen}
+        {duplicate ? <CopyIcon aria-hidden /> : <PlusIcon aria-hidden />}
+        {duplicate ? p.duplicate : p.composeOpen}
       </Button>
       <Dialog
         open={open}
@@ -181,7 +208,7 @@ export function PostComposer({
       >
         <DialogContent className="max-h-[92svh] overflow-y-auto sm:max-w-4xl">
           <DialogHeader>
-            <DialogTitle>{p.composeTitle}</DialogTitle>
+            <DialogTitle>{duplicate ? p.duplicateTitle : p.composeTitle}</DialogTitle>
             <DialogDescription>{p.composeHint}</DialogDescription>
           </DialogHeader>
 
@@ -302,6 +329,30 @@ export function PostComposer({
                       ))}
                     </div>
                     <p className="text-xs text-muted-foreground">{fmt(p.composeScheduleHint, { zone: timezone })}</p>
+                    {suggested.length > 0 && (
+                      <div className="grid gap-1">
+                        <span className="text-xs font-medium text-muted-foreground">{p.composeBestTimes}</span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {suggested.map((hhmm) => {
+                            const value = suggestionValue(hhmm)
+                            return (
+                              <button
+                                key={hhmm}
+                                type="button"
+                                onClick={() => setAt(value)}
+                                className={cn(
+                                  "rounded-full border px-2.5 py-1 text-xs font-medium tabular-nums hover:bg-muted",
+                                  at === value && "border-primary bg-primary/10",
+                                )}
+                              >
+                                {hhmm}
+                              </button>
+                            )
+                          })}
+                        </div>
+                        <span className="text-xs text-muted-foreground">{p.composeBestTimesHint}</span>
+                      </div>
+                    )}
                     <p className="text-xs text-muted-foreground">{p.composeApproveNote}</p>
                   </div>
                 ) : (
