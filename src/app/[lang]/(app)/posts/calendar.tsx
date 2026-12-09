@@ -42,7 +42,10 @@ export function PostCalendar({
   const firstWeekday = new Date(Date.UTC(year, monthNumber - 1, 1)).getUTCDay()
   const daysInMonth = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()
   const cells = Math.ceil((firstWeekday + daysInMonth) / 7) * 7
-  const title = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(year, monthNumber - 1, 1)))
+  // only the first letter: "dezembro de 2026" reads "Dezembro de 2026" (CSS::first-letter
+  // is skipped because the calendar icon comes first)
+  const rawTitle = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(year, monthNumber - 1, 1)))
+  const title = rawTitle.charAt(0).toUpperCase() + rawTitle.slice(1)
   const weekdays = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 7 + i))))
   const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", timeZone: timezone })
   const todayKey = zoneDayKey(new Date(), timezone)
@@ -58,7 +61,7 @@ export function PostCalendar({
   return (
     <section className="grid gap-3" aria-labelledby="calendario">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="calendario" className="flex items-center gap-2 text-base font-semibold first-letter:uppercase">
+        <h2 id="calendario" className="flex items-center gap-2 text-base font-semibold">
           <CalendarDaysIcon className="size-4 text-muted-foreground" aria-hidden />
           {title}
         </h2>
