@@ -41,11 +41,21 @@ function withLocale(req: NextRequest) {
 const VERIFICATION_CODE = "CENp8JuxTahABVYS0asyk8OKs3lM6Zi0"
 const ROOT_VERIFICATION = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="tiktok-developers-site-verification" content="${VERIFICATION_CODE}"><meta http-equiv="refresh" content="0;url=/login"><title>Plugchat</title></head><body><p>Redirecting to the login page.</p></body></html>`
 
+// A redirect here reads as "crawl me elsewhere" and some checkers stop at that. The public
+// pages are the only ones worth indexing, so the file allows everything and names them.
+const ROBOTS = `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /inbox\nDisallow: /posts\nDisallow: /automations\nDisallow: /settings\n`
+
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl
   // Domain-verification files sit at the root and must answer exactly as written: no language
   // prefix, no session. TikTok for Developers reads /tiktok<code>.txt.
   if (/^\/tiktok[\w-]*\.txt$/i.test(pathname)) return NextResponse.next()
+  if (pathname === "/robots.txt") {
+    return new NextResponse(ROBOTS, {
+      status: 200,
+      headers: { "content-type": "text/plain; charset=utf-8" },
+    })
+  }
   if (PUBLIC.some((r) => r.test(pathname))) return withLocale(req)
   if (pathname === "/design" && process.env.NODE_ENV !== "production") return withLocale(req)
   const cookie = req.cookies.get("sid")?.value
