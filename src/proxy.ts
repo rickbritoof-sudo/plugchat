@@ -35,6 +35,12 @@ function withLocale(req: NextRequest) {
   return NextResponse.rewrite(url)
 }
 
+// TikTok for Developers checks the domain without following redirects, so the root has to
+// answer 200 with the meta tag in the body. A logged-out visit gets that page and lands on
+// /login a moment later: the crawler reads the tag, the person reaches the login screen.
+const VERIFICATION_CODE = "CENp8JuxTahABVYS0asyk8OKs3lM6Zi0"
+const ROOT_VERIFICATION = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="tiktok-developers-site-verification" content="${VERIFICATION_CODE}"><meta http-equiv="refresh" content="0;url=/login"><title>Plugchat</title></head><body><p>Redirecting to the login page.</p></body></html>`
+
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl
   // Domain-verification files sit at the root and must answer exactly as written: no language
@@ -51,8 +57,14 @@ export function proxy(req: NextRequest) {
     : !!cookie && /^[\w-]+\.[\w-]+$/.test(cookie)
   if (ok) return withLocale(req)
   if (pathname.startsWith("/api/")) return NextResponse.json({ error: "unauthorized" }, { status: 401 })
+  if (pathname === "/") {
+    return new NextResponse(ROOT_VERIFICATION, {
+      status: 200,
+      headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
+    })
+  }
   const url = new URL("/login", req.url)
-  if (pathname !== "/") url.searchParams.set("next", pathname)
+  url.searchParams.set("next", pathname)
   return NextResponse.redirect(url)
 }
 
