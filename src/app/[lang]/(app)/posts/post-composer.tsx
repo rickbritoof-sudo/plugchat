@@ -20,7 +20,7 @@ import { fmt } from "@/lib/i18n/locale"
 import { isVideoMedia, privatePostMediaPath, supportsUploadCarousel, uploadSpec, uploadTypes, type UploadError, type UploadType } from "@/lib/post-upload"
 import { cn } from "@/lib/utils"
 import { zoneDayKey, zoneInputValue, zonedToUtc } from "@/lib/timezone"
-import { beginPostUploadAction, claimPostUploadAction, composePostAction } from "./actions"
+import { beginPostUploadAction, claimPostUploadAction, composePostAction, discardPostUploadAction } from "./actions"
 
 export type ComposerChannel = { id: string; platform: string; username: string; label: string }
 
@@ -35,6 +35,8 @@ type ComposerUpload = {
   type: UploadType
   status: "uploading" | "done" | "error"
   progress?: number
+  /** The reservation this file owns, so taking it back out of the composer can delete it. */
+  uploadId?: string
   url?: string
   preview?: string
   error?: UploadError
@@ -180,16 +182,23 @@ export function PostComposer({
           if (problem) { update({ status: "error", error: problem }); continue }
           const started = await beginPostUploadAction(accountId, item.name, item.type, item.file.size)
           if (!started.ok) { update({ status: "error", error: started.code }); continue }
-          update({ progress: 0 })
-          await uploadPresigned(started.pathname, item.file, {
-            access: "private", handleUploadUrl: "/api/post-uploads", clientPayload: `${accountId}:${started.id}`,
-            contentType: started.contentType, multipart: item.file.size > 8_000_000, abortSignal: controller.signal,
-            onUploadProgress: ({ percentage }) => update({ progress: Math.floor(percentage) }),
-          })
+          update({ progress: 0, uploadId: started.id })
+          // The bytes may land even when the response is lost on the way back, so a failed PUT
+          // is not an error yet: the claim below checks what storage actually holds.
+          let uploadFailed = false
+          try {
+            await uploadPresigned(started.pathname, item.file, {
+              access: "private", handleUploadUrl: "/api/post-uploads", clientPayload: `${accountId}:${started.id}`,
+              contentType: started.contentType, multipart: item.file.size > 8_000_000, abortSignal: controller.signal,
+              onUploadProgress: ({ percentage }) => update({ progress: Math.floor(percentage) }),
+            })
+          } catch {
+            uploadFailed = true
+          }
+          if (controller.signal.aborted) break
           const claimed = await claimPostUploadAction(accountId, started.id)
-          if (!claimed.ok) { update({ status: "error", error: claimed.code as UploadError }); continue }
-          if (controller.signal.aborted) continue
-          update({ status: "done", url: claimed.url })
+          if (!claimed.ok) { update({ status: "error", error: uploadFailed ? "failed" : claimed.code as UploadError }); continue }
+          update({ status: "done", progress: 100, url: claimed.url })
           setMediaUrls((current) => [current.trim(), claimed.url].filter(Boolean).join("\n"))
         } catch {
           if (!controller.signal.aborted) update({ status: "error", error: "failed" })
@@ -243,6 +252,8 @@ export function PostComposer({
     setUploads((all) => all.filter((upload) => upload.id !== item.id))
     if (item.preview) URL.revokeObjectURL(item.preview)
     if (item.url) setMediaUrls((current) => current.split(/\s+/).filter(Boolean).filter((url) => url !== item.url).join("\n"))
+    // Take the stored file with it, unless a saved post already points at it.
+    if (item.uploadId) void discardPostUploadAction(accountId, item.uploadId).catch(() => undefined)
   }
 
   // The quick picks are wall clocks in the account's zone, not in the browser's.

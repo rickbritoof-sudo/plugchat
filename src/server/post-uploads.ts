@@ -193,6 +193,38 @@ export async function claimPostUpload(db: Db, actor: Actor, accountId: string, i
   return { ok: true as const, url: file.url, type: upload.post_type }
 }
 
+/**
+ * Removes a file the owner took back out of the composer. The row goes first, so a claim racing
+ * with this call finds nothing to attach; the blob goes after, and one that is already gone is
+ * not an error. A file any post points to stays: publishing still needs it.
+ */
+export async function discardPostUpload(db: Db, actor: Actor, accountId: string, id: string) {
+  const platform = await account(db, actor, accountId)
+  if (!platform || !UUID.test(id)) return bad("notFound")
+  const [upload] = await reservations(db, actor, accountId, [id.toLowerCase()])
+  if (!upload) return bad("notFound")
+  if (upload.post_id) return bad("used")
+  const [used] = await db.query<{ n: number }>(
+    `select count(*)::int n from social_posts p, jsonb_array_elements_text(p.media_urls) m
+      where p.user_id = $1 and m.value like '%/' || $2`,
+    [actor.userId, upload.pathname],
+  )
+  if (used.n > 0) return bad("used")
+  const [removed] = await db.query<{ id: string }>(
+    "delete from post_uploads where id = $1 and user_id = $2 and post_id is null returning id",
+    [upload.id, actor.userId],
+  )
+  if (!removed) return bad("used")
+  // A blob that storage already dropped is not a failure: the row was the thing to remove.
+  try {
+    await del([upload.pathname])
+  } catch {
+    /* already gone */
+  }
+  await audit(db, actor, { action: "post.upload_discard", targetType: "post_upload", targetId: upload.id, after: { accountId } })
+  return { ok: true as const }
+}
+
 export async function finishPostCarousel(db: Db, actor: Actor, accountId: string, ids: string[]) {
   if (!Array.isArray(ids) || ids.length < CAROUSEL_MIN || ids.length > CAROUSEL_MAX) return bad("carouselCount")
   if (!ids.every((id) => typeof id === "string" && UUID.test(id))) return bad("notFound")

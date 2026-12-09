@@ -11,7 +11,7 @@ import { secrets } from "@/server/config"
 import { zoneParts, zonedToUtc } from "@/lib/timezone"
 import { runPostQueue } from "@/server/worker"
 import { setSwitch, SWITCH_MODULES, type SwitchModule } from "@/server/switches"
-import { beginPostUpload, checkStoredPostUpload, claimPostUpload, editUploadedDraft, finishPostCarousel, finishPostUpload, type DraftText } from "@/server/post-uploads"
+import { beginPostUpload, checkStoredPostUpload, claimPostUpload, discardPostUpload, editUploadedDraft, finishPostCarousel, finishPostUpload, type DraftText } from "@/server/post-uploads"
 
 export type Result = { ok: true } | { ok: false; error: string; code?: string }
 
@@ -209,6 +209,11 @@ export async function finishPostUploadAction(accountId: string, uploadId: string
 export async function claimPostUploadAction(accountId: string, uploadId: string) {
   const { db, actor } = await owner(accountId)
   return claimPostUpload(db, actor, accountId, uploadId)
+}
+
+export async function discardPostUploadAction(accountId: string, uploadId: string) {
+  const { db, actor } = await owner(accountId)
+  return discardPostUpload(db, actor, accountId, uploadId)
 }
 
 export async function checkStoredPostUploadAction(accountId: string, uploadId: string) {

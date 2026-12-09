@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto"
 import { del, head, issueSignedToken } from "@vercel/blob"
 import { openDb, type Db } from "./db"
 import { activityRead } from "./coordinator-crm"
-import { beginPostUpload, claimPostUpload, cleanupAbandonedPostUploads, editUploadedDraft, finishPostCarousel, finishPostUpload, signPostUpload } from "./post-uploads"
+import { beginPostUpload, claimPostUpload, cleanupAbandonedPostUploads, discardPostUpload, editUploadedDraft, finishPostCarousel, finishPostUpload, signPostUpload } from "./post-uploads"
 import { approvePost } from "./posts-write"
 import { getPost } from "./social-posts"
 import { MEDIA_PUBLISH_TTL, signPostMedia } from "./post-media"
@@ -141,6 +141,27 @@ it("removes a claimed file no post points to and keeps the one a post uses", asy
   await cleanupAbandonedPostUploads(db)
   expect(del).toHaveBeenCalledWith([new URL(urls[1]).pathname.slice(1)])
   expect(await db.query("select id from post_uploads")).toEqual([{ id: ids[0] }])
+})
+
+it("deletes the stored file when the owner takes it back out of the composer", async () => {
+  const { ids, urls } = await uploadFixtures([
+    { name: "backed.jpg", type: "image", data: jpeg },
+    { name: "kept.jpg", type: "image", data: jpeg },
+  ])
+  expect(await claimPostUpload(db, actor, other, ids[0])).toMatchObject({ ok: true })
+  expect(await claimPostUpload(db, actor, other, ids[1])).toMatchObject({ ok: true })
+  await db.query(
+    `insert into social_posts (user_id, ig_account_id, type, media_urls, caption, hashtags, status, created_by)
+     values ($1, $2, 'image', $3::jsonb, 'x', '', 'draft', 'panel')`,
+    [actor.userId, other, JSON.stringify([urls[0]])],
+  )
+  // the saved post still needs its file, so only the unused one may leave
+  expect(await discardPostUpload(db, actor, other, ids[0])).toMatchObject({ ok: false, code: "used" })
+  expect(del).not.toHaveBeenCalled()
+  expect(await discardPostUpload(db, actor, other, ids[1])).toEqual({ ok: true })
+  expect(del).toHaveBeenCalledWith([new URL(urls[1]).pathname.slice(1)])
+  expect(await db.query("select id from post_uploads")).toEqual([{ id: ids[0] }])
+  expect(await discardPostUpload(db, actor, other, ids[1])).toMatchObject({ ok: false, code: "notFound" })
 })
 
 it("rejects incompatible or unreadable media and releases abandoned uploads", async () => {
