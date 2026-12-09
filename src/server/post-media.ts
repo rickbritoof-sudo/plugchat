@@ -17,6 +17,26 @@ export async function signPrivateMedia(url: string, ttl: number) {
 }
 
 /**
+ * The first private upload in the list that this owner does not actually have, or null when
+ * every one of them is theirs. Called before a post is written, so a link copied from another
+ * account is refused at that moment instead of failing much later, inside publishing. A row is
+ * enough: the upload-finalizing flow writes the draft before it marks its own rows finalized,
+ * and asking storage for a signature still requires a finalized one.
+ */
+export async function unownedPrivateMedia(db: Db, userId: string, urls: string[]): Promise<number | null> {
+  const paths = urls.map(privatePostMediaPath)
+  const wanted = [...new Set(paths.filter((path): path is string => Boolean(path)))]
+  if (!wanted.length) return null
+  const uploads = await db.query<{ pathname: string }>(
+    "select pathname from post_uploads where user_id = $1 and pathname = any($2::text[])",
+    [userId, wanted],
+  )
+  const owned = new Set(uploads.map(({ pathname }) => pathname))
+  const index = paths.findIndex((path) => path && !owned.has(path))
+  return index < 0 ? null : index
+}
+
+/**
  * Existing link-based posts bypass Blob. Sign only private uploads that belong to this owner:
  * a duplicate, a second destination or a post written right after the upload reuses the same
  * file, so the check is on the owner, not on one post.

@@ -117,6 +117,8 @@ export function PostComposer({
   const fileInput = useRef<HTMLInputElement>(null)
   const uploadAbort = useRef<AbortController | null>(null)
   const nextUploadId = useRef(0)
+  /** id -> stored url, so the field can be rebuilt in pick order while two files upload at once. */
+  const uploaded = useRef(new Map<number, string>())
   const [uploads, setUploads] = useState<ComposerUpload[]>([])
   const [uploadNotice, setUploadNotice] = useState("")
   const uploading = uploads.some((item) => item.status === "uploading")
@@ -148,6 +150,7 @@ export function PostComposer({
   const reset = () => {
     uploadAbort.current?.abort()
     uploadAbort.current = null
+    uploaded.current.clear()
     setUploads((all) => {
       for (const item of all) if (item.preview) URL.revokeObjectURL(item.preview)
       return []
@@ -171,11 +174,13 @@ export function PostComposer({
     uploadAbort.current = controller
     try {
       const [{ inspectUpload }, { uploadPresigned }] = await Promise.all([import("@/lib/post-upload-inspect"), import("@vercel/blob/client")])
-      for (const item of items) {
-        if (controller.signal.aborted) break
-        const update = (patch: Partial<ComposerUpload>) =>
-          setUploads((all) => all.map((upload) => upload.id === item.id ? { ...upload, ...patch } : upload))
-        try {
+      const queue = [...items]
+      // Two at a time: enough to stop one big video from holding a carousel hostage, few enough
+      // that a phone on mobile data does not open six uploads and starve every one of them.
+      const worker = async () => {
+        for (let item = queue.shift(); item && !controller.signal.aborted; item = queue.shift()) {
+          const update = (patch: Partial<ComposerUpload>) =>
+            setUploads((all) => all.map((upload) => upload.id === item.id ? { ...upload, ...patch } : upload))
           const spec = uploadSpec(platform, item.type, item.name)
           if (!spec) { update({ status: "error", error: "format" }); continue }
           const problem = await inspectUpload(item.file, spec, platform, item.type)
@@ -195,19 +200,27 @@ export function PostComposer({
           } catch {
             uploadFailed = true
           }
-          if (controller.signal.aborted) break
+          if (controller.signal.aborted) return
           const claimed = await claimPostUploadAction(accountId, started.id)
           if (!claimed.ok) { update({ status: "error", error: uploadFailed ? "failed" : claimed.code as UploadError }); continue }
           update({ status: "done", progress: 100, url: claimed.url })
-          setMediaUrls((current) => [current.trim(), claimed.url].filter(Boolean).join("\n"))
-        } catch {
-          if (!controller.signal.aborted) update({ status: "error", error: "failed" })
+          // Files keep the order they were picked in, whichever finishes first.
+          uploaded.current.set(item.id, claimed.url)
+          setMediaUrls((current) => {
+            const mine = new Set(uploaded.current.values())
+            const pasted = current.split(/\s+/).filter((line) => Boolean(line) && !mine.has(line))
+            const files = [...uploaded.current.entries()].sort((a, b) => a[0] - b[0]).map(([, value]) => value)
+            return [...pasted, ...files].filter(Boolean).join("\n")
+          })
         }
       }
+      await Promise.all(Array.from({ length: Math.min(2, queue.length) }, () => worker().catch(() => {
+        // one file's own failure never stops its neighbour in the queue
+      })))
     } catch {
       if (!controller.signal.aborted) setUploadNotice(p.uploadError_failed)
     } finally {
-      uploadAbort.current = null
+      if (uploadAbort.current === controller) uploadAbort.current = null
     }
   }
 
@@ -254,6 +267,7 @@ export function PostComposer({
   function retryUpload(item: ComposerUpload) {
     if (pending || uploading || type === "text") return
     const next: ComposerUpload = { ...item, status: "uploading", error: undefined, progress: 0, uploadId: undefined, url: undefined }
+    uploaded.current.delete(item.id)
     setUploads((all) => all.map((upload) => upload.id === item.id ? next : upload))
     if (item.uploadId) void discardPostUploadAction(accountId, item.uploadId).catch(() => undefined)
     void sendFiles([next])
@@ -263,6 +277,7 @@ export function PostComposer({
     if (item.status === "uploading") return
     setUploads((all) => all.filter((upload) => upload.id !== item.id))
     if (item.preview) URL.revokeObjectURL(item.preview)
+    uploaded.current.delete(item.id)
     if (item.url) setMediaUrls((current) => current.split(/\s+/).filter(Boolean).filter((url) => url !== item.url).join("\n"))
     // Take the stored file with it, unless a saved post already points at it.
     if (item.uploadId) void discardPostUploadAction(accountId, item.uploadId).catch(() => undefined)

@@ -12,6 +12,7 @@ import { THREADS_LIMITS } from "./threads"
 import { THREADS_IMAGE_EXT } from "./threads-publish"
 import { getPost, POST_TYPES, postView, type PostRow } from "./social-posts"
 import { CAROUSEL_MAX, CAROUSEL_MIN } from "@/lib/post-upload"
+import { unownedPrivateMedia } from "./post-media"
 
 export const CAPTION_MAX = 2200 // Instagram's limit
 export const HASHTAGS_MAX = 30 // Instagram's limit per post
@@ -119,6 +120,8 @@ export async function createDraft(db: Db, actor: Actor, accountId: string, raw: 
   const v = validatePost(raw, o.now, acc.platform)
   if (!v.ok) return v
   const i = v.value
+  const foreign = await unownedPrivateMedia(db, actor.userId, i.mediaUrls)
+  if (foreign !== null) return bad(`media ${foreign + 1} is a private file of another account`)
   const [row] = await db.query<{ id: string }>(
     `insert into social_posts (user_id, ig_account_id, type, media_urls, caption, hashtags, first_comment, scheduled_at, created_by, group_id)
      values ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10) returning id`,

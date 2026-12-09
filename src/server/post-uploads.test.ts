@@ -5,7 +5,7 @@ import { del, head, issueSignedToken } from "@vercel/blob"
 import { openDb, type Db } from "./db"
 import { activityRead } from "./coordinator-crm"
 import { beginPostUpload, claimPostUpload, cleanupAbandonedPostUploads, discardPostUpload, editUploadedDraft, finishPostCarousel, finishPostUpload, signPostUpload } from "./post-uploads"
-import { approvePost } from "./posts-write"
+import { approvePost, createDraft } from "./posts-write"
 import { getPost } from "./social-posts"
 import { MEDIA_PUBLISH_TTL, signPostMedia } from "./post-media"
 import { publishNow } from "./posts-publish"
@@ -162,6 +162,22 @@ it("deletes the stored file when the owner takes it back out of the composer", a
   expect(del).toHaveBeenCalledWith([new URL(urls[1]).pathname.slice(1)])
   expect(await db.query("select id from post_uploads")).toEqual([{ id: ids[0] }])
   expect(await discardPostUpload(db, actor, other, ids[1])).toMatchObject({ ok: false, code: "notFound" })
+})
+
+it("refuses a private file link copied from another account when the post is written", async () => {
+  const { ids, urls } = await uploadFixtures([{ name: "mine.jpg", type: "image", data: jpeg }])
+  expect(await claimPostUpload(db, actor, other, ids[0])).toMatchObject({ ok: true })
+  const draft = { type: "image", mediaUrls: [urls[0]], caption: "x", hashtags: "", firstComment: "" }
+  expect(await createDraft(db, actor, other, draft, { createdBy: "panel" })).toMatchObject({ ok: true })
+
+  const [stranger] = await db.query<{ id: string }>("insert into users (email, password_hash) values ('other@example.com', 'x') returning id")
+  const stolenPath = "post-media/33333333-3333-4333-8333-333333333333.jpg"
+  await db.query(
+    "insert into post_uploads (id, user_id, account_id, pathname, post_type, finalized_at) values ('44444444-4444-4444-8444-444444444444', $1, $2, $3, 'image', now())",
+    [stranger.id, other, stolenPath],
+  )
+  const stolen = await createDraft(db, actor, other, { ...draft, mediaUrls: [blobUrl(stolenPath)] }, { createdBy: "panel" })
+  expect(stolen).toMatchObject({ ok: false, message: "media 1 is a private file of another account" })
 })
 
 it("rejects incompatible or unreadable media and releases abandoned uploads", async () => {
