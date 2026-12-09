@@ -1,15 +1,14 @@
 "use client"
 
-import { AccountDirectory } from "@/components/mc/account-picker"
-
 import { useState, useTransition } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
-import { Textarea } from "@/components/ui/textarea"
 import { useT } from "@/components/i18n"
-import { approvePostAction, cancelScheduleAction, createDraftAction, deletePostAction, publishPostAction, reschedulePostAction, schedulePostAction, setSwitchAction, type Result } from "./actions"
+import { fmt } from "@/lib/i18n/locale"
+import { zoneInputValue } from "@/lib/timezone"
+import { approvePostAction, cancelScheduleAction, deletePostAction, publishPostAction, reschedulePostAction, schedulePostAction, setSwitchAction, type Result } from "./actions"
 
 const MODULES = ["automation", "posts", "ads", "publishing", "like_comments"] as const
 
@@ -79,7 +78,7 @@ export function PublishButton({ accountId, postId }: { accountId: string; postId
   )
 }
 
-export function ScheduleForm({ accountId, postId, scheduledFor }: { accountId: string; postId: string; scheduledFor?: string }) {
+export function ScheduleForm({ accountId, postId, scheduledFor, timezone }: { accountId: string; postId: string; scheduledFor?: string; timezone: string }) {
   const { t } = useT()
   const [pending, start] = useTransition()
   const [open, setOpen] = useState(false)
@@ -90,11 +89,8 @@ export function ScheduleForm({ accountId, postId, scheduledFor }: { accountId: s
     return (
       <Button className="min-h-11 w-fit" variant="outline" onClick={() => {
         const nextMinute = Math.ceil((Date.now() + 60_000) / 60_000) * 60_000
-        const earliest = new Intl.DateTimeFormat("sv-SE", {
-          timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short",
-        }).format(new Date(nextMinute)).replace(" ", "T")
         setAt(scheduledFor ?? "")
-        setMin(earliest)
+        setMin(zoneInputValue(new Date(nextMinute), timezone))
         setError("")
         setOpen(true)
       }}>{scheduledFor ? t.posts.editSchedule : t.posts.schedule}</Button>
@@ -120,7 +116,7 @@ export function ScheduleForm({ accountId, postId, scheduledFor }: { accountId: s
       }}
     >
       <label className="grid gap-1 text-sm">
-        {t.posts.scheduleAt}
+        {fmt(t.posts.scheduleAtZone, { zone: timezone })}
         <Input type="datetime-local" value={at} min={min} onChange={(e) => setAt(e.target.value)} required disabled={pending} className="min-h-11 min-w-0 w-full" />
       </label>
       <p className="text-xs text-muted-foreground">{t.posts.scheduleLead}</p>
@@ -153,88 +149,3 @@ export function DeleteButton({ accountId, postId }: { accountId: string; postId:
   )
 }
 
-export function NewDraftForm({ accountId, platform, destinations = [], secondary = false }: {
-  accountId: string; platform: string; destinations?: { id: string; label: string }[]; secondary?: boolean
-}) {
-  const { t } = useT()
-  const { pending, run } = useAction()
-  const [open, setOpen] = useState(false)
-  const [dest, setDest] = useState<string[]>([])
-  const [f, setF] = useState({ type: "image", mediaUrls: "", caption: "", hashtags: "", firstComment: "" })
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }))
-  if (!open) return <Button className="min-h-11 w-fit" variant={secondary ? "outline" : "default"} onClick={() => setOpen(true)}>{t.posts.newDraft}</Button>
-  return (
-    <form
-      className="grid gap-3 rounded-lg border p-4"
-      onSubmit={(e) => {
-        e.preventDefault()
-        run(async () => {
-          const r = await createDraftAction(accountId, f, dest)
-          if (r.ok) {
-            setOpen(false)
-            setDest([])
-            setF({ type: "image", mediaUrls: "", caption: "", hashtags: "", firstComment: "" })
-            toast.success(t.posts.draftSaved)
-          }
-          return r
-        })
-      }}
-    >
-      <label className="grid gap-1 text-sm">
-        {t.posts.fieldType}
-        <select className="h-9 rounded-md border bg-background px-2" value={f.type} onChange={set("type")}>
-          {((platform === "facebook" ? ["text", "image", "video", "reel"] : platform === "threads" ? ["text", "image", "video"] : ["image", "video", "reel", "carousel"]) as ("text" | "image" | "video" | "reel" | "carousel")[]).map((x) => (
-            <option key={x} value={x}>
-              {t.posts[`type_${x}`]}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="grid gap-1 text-sm">
-        {t.posts.fieldMedia}
-        <Textarea value={f.mediaUrls} onChange={set("mediaUrls")} rows={3} placeholder="https://…/foto.jpg" required={f.type !== "text"} disabled={f.type === "text"} />
-        <span className="text-xs text-muted-foreground">{t.posts.fieldMediaHint}</span>
-      </label>
-      <label className="grid gap-1 text-sm">
-        {t.posts.fieldCaption}
-        <Textarea value={f.caption} onChange={set("caption")} rows={4} maxLength={platform === "threads" ? 500 : 2200} />
-      </label>
-      <label className="grid gap-1 text-sm">
-        {t.posts.fieldHashtags}
-        <Input value={f.hashtags} onChange={set("hashtags")} placeholder="#odontologia #sares" />
-      </label>
-      <label className="grid gap-1 text-sm">
-        {t.posts.fieldFirstComment}
-        <Input value={f.firstComment} onChange={set("firstComment")} />
-      </label>
-      <fieldset className="grid gap-1 text-sm">
-        <legend className="font-medium">{t.posts.destinations}</legend>
-        {destinations.length === 0 ? (
-          <span className="text-xs text-muted-foreground">{t.posts.noDestinations}</span>
-        ) : (
-          <AccountDirectory accounts={destinations.map((d) => ({
-            ...d,
-            content: (
-              <label className="flex min-h-11 items-center gap-2">
-                <input type="checkbox" checked={dest.includes(d.id)} onChange={(event) => {
-                  const checked = event.currentTarget.checked
-                  setDest((selected) => checked ? [...selected, d.id] : selected.filter((id) => id !== d.id))
-                }} />
-                {d.label}
-              </label>
-            ),
-          }))} />
-        )}
-        <span className="text-xs text-muted-foreground">{t.posts.destinationsHint}</span>
-      </fieldset>
-      <div className="flex gap-2">
-        <Button type="submit" disabled={pending}>
-          {t.posts.saveDraft}
-        </Button>
-        <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-          {t.posts.cancel}
-        </Button>
-      </div>
-    </form>
-  )
-}

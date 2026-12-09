@@ -19,6 +19,14 @@ export function TikTokGlyph({ className }: { className?: string }) {
   )
 }
 
+export function ThreadsGlyph({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <path d="M16.6 7.4c-1.1-1.3-2.7-2-4.6-2-3.4 0-5.6 2.5-5.6 6.6s2.2 6.5 5.6 6.5c2.9 0 4.8-1.6 4.8-3.7 0-1.9-1.4-3.2-3.9-3.2-2.2 0-3.6 1-3.6 2.4 0 1.2 1 2 2.4 2 1.8 0 2.9-1.1 2.9-3.1 0-2.4-.9-4-2.6-4.9" />
+    </svg>
+  )
+}
+
 export function FacebookGlyph({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
@@ -37,8 +45,8 @@ export function WhatsAppGlyph({ className }: { className?: string }) {
 }
 
 /** Small square with the channel icon and its color, for the channel cards. */
-export function ChannelBadge({ channel, className }: { channel: "instagram" | "facebook" | "tiktok" | "whatsapp"; className?: string }) {
-  const Icon = channel === "instagram" ? InstagramGlyph : channel === "facebook" ? FacebookGlyph : channel === "whatsapp" ? WhatsAppGlyph : TikTokGlyph
+export function ChannelBadge({ channel, className }: { channel: "instagram" | "facebook" | "tiktok" | "whatsapp" | "threads"; className?: string }) {
+  const Icon = channel === "instagram" ? InstagramGlyph : channel === "facebook" ? FacebookGlyph : channel === "whatsapp" ? WhatsAppGlyph : channel === "threads" ? ThreadsGlyph : TikTokGlyph
   return (
     <span
       className={
@@ -49,7 +57,9 @@ export function ChannelBadge({ channel, className }: { channel: "instagram" | "f
             ? "bg-[#1877f2]"
             : channel === "whatsapp"
               ? "bg-[#25d366]"
-              : "bg-[#111]") +
+              : channel === "threads"
+                ? "bg-[#101010]"
+                : "bg-[#111]") +
         (className ? ` ${className}` : "")
       }
     >

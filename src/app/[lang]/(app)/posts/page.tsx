@@ -15,25 +15,33 @@ import { getDb } from "@/server/db"
 import { getT, pageTitle } from "@/server/i18n"
 import { requireUser } from "@/server/session"
 import { decodeCursor, getPost, listPosts, listSiblings, POST_STATUSES, postView, previewCaption, type PostStatus, type PostView } from "@/server/social-posts"
-import { COORDINATOR_TZ } from "@/server/coordinator"
 import { loadFeed } from "@/server/post-feed"
 import { canPublishToPage } from "@/server/facebook-publish"
 import { canPublishToThreads } from "@/server/threads-publish"
 import { getSwitches, SWITCH_DEFAULT, SWITCH_MODULES } from "@/server/switches"
-import { ApproveButton, CancelScheduleButton, DeleteButton, ScheduleForm, PublishButton, NewDraftForm, Switches } from "./posts-client"
+import { ApproveButton, CancelScheduleButton, DeleteButton, ScheduleForm, PublishButton, Switches } from "./posts-client"
 import { postUploadsEnabled } from "@/server/post-uploads"
 import { CarouselPreview, UploadedDraftEditor } from "./upload-draft"
 import { UploadBatch } from "./upload-batch"
 import { PostMedia } from "./post-media"
+import { PostComposer } from "./post-composer"
+import { PostCalendar } from "./calendar"
+import { monthStartUtc, zoneMonthKey } from "@/lib/timezone"
 
 export const generateMetadata = pageTitle((t) => t.posts.title)
 
-type Params = { a?: string; s?: string; v?: string; after?: string; cursor?: string; d?: string }
+type Params = { a?: string; s?: string; v?: string; after?: string; cursor?: string; d?: string; m?: string }
 
 const BADGE: Record<PostStatus, Status> = { draft: "draft", approved: "new", scheduled: "stopped", published: "live", failed: "error", publishing: "stopped" }
 
-const when = (iso: string, locale: string) => new Date(iso).toLocaleString(locale, { timeZone: COORDINATOR_TZ, dateStyle: "short", timeStyle: "short" })
-const scheduleInput = new Intl.DateTimeFormat("sv-SE", { timeZone: COORDINATOR_TZ, dateStyle: "short", timeStyle: "short" })
+const when = (iso: string, locale: string, timeZone: string) => new Date(iso).toLocaleString(locale, { timeZone, dateStyle: "short", timeStyle: "short" })
+const inputValue = (iso: string, timeZone: string) => new Intl.DateTimeFormat("sv-SE", { timeZone, dateStyle: "short", timeStyle: "short" }).format(new Date(iso)).replace(" ", "T")
+
+const nextMonth = (month: string) => {
+  const [y, m] = month.split("-").map(Number)
+  const d = new Date(Date.UTC(y, m, 1))
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`
+}
 
 /** The feed look of one post. It only reads the draft; it never publishes. */
 function Preview({ post, username, t }: { post: PostView; username: string; t: Awaited<ReturnType<typeof getT>>["t"] }) {
@@ -77,7 +85,9 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
   )
   if (!accounts.length) return <EmptyState icon={ImageIcon} title={t.posts.title} description={t.posts.noAccounts} />
   const account = accounts.find((a) => a.id === p.a) ?? accounts[0]
-  const view = p.v === "panel" ? "panel" : "feed"
+  const view = p.v === "panel" ? "panel" : p.v === "calendar" ? "calendar" : "feed"
+  const timeZone = user.timezone
+  const month = /^\d{4}-\d{2}$/.test(p.m ?? "") ? (p.m as string) : zoneMonthKey(new Date(), timeZone)
   const status = (POST_STATUSES as readonly string[]).includes(p.s ?? "") ? (p.s as PostStatus) : null
   const orderBySchedule = status === "scheduled"
   const cursor = orderBySchedule && typeof p.cursor === "string" && p.cursor.length < 300 ? decodeCursor(p.cursor) : null
@@ -91,7 +101,7 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
   // a Page without the publishing permission is shown as such: nothing can be published or scheduled from it
   const noPermission = (account.platform === "facebook" && !canPublishToPage(account.scopes)) || (account.platform === "threads" && !canPublishToThreads(account.scopes))
   const threadsNoPermission = account.platform === "threads" && !canPublishToThreads(account.scopes)
-  const [switches, enabledDestinations] = view === "panel" ? await Promise.all([
+  const [switches, enabledDestinations] = view === "panel" || view === "calendar" ? await Promise.all([
     getSwitches(db, account.id),
     db.query<{ id: string }>(
       `select a.id from ig_accounts a join account_switches s on s.ig_account_id = a.id
@@ -108,7 +118,18 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
   const destinations = accounts.filter((a) => destinationIds.has(a.id)).map((a) => ({
     id: a.id,
     label: `${accountLabel(a.username, a.platform)} · ${accountChannel(a.platform)}`,
+    platform: a.platform === "facebook" ? "facebook" : a.platform === "threads" ? "threads" : "instagram",
+    username: a.username,
   }))
+  const calendarPosts = view === "calendar"
+    ? await db.query<{ id: string; type: string; caption: string; hashtags: string; scheduled_at: Date }>(
+      `select id, type, caption, hashtags, scheduled_at from social_posts
+       where user_id = $1 and ig_account_id = $2 and status = 'scheduled'
+         and scheduled_at >= $3 and scheduled_at < $4
+       order by scheduled_at, id limit 200`,
+      [user.id, account.id, monthStartUtc(month, timeZone)!, monthStartUtc(nextMonth(month), timeZone)!],
+    )
+    : []
   const siblingsOf = new Map(await Promise.all(posts.filter((p0) => p0.group_id).map(async (p0) => [p0.id, await listSiblings(db, user.id, p0)] as const)))
   const link = (s: PostStatus | null) => `/posts?a=${account.id}&v=panel${s ? `&s=${s}` : ""}`
   // the feed reads the account's own Meta media list; Threads has only the panel
@@ -127,17 +148,17 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
           id: a.id,
           label: accountLabel(a.username, a.platform),
           platform: accountChannel(a.platform),
-          href: `/posts?a=${a.id}${view === "panel" ? "&v=panel" : ""}`,
+          href: `/posts?a=${a.id}${view === "feed" ? "" : `&v=${view}`}`,
         }))} />
         <nav className="inline-flex w-fit rounded-full bg-muted p-1" aria-label={t.posts.title}>
-          {(["feed", "panel"] as const).map((v) => (
+          {(["feed", "panel", "calendar"] as const).map((v) => (
             <Link
               key={v}
-              href={`/posts?a=${account.id}${v === "panel" ? "&v=panel" : ""}`}
+              href={`/posts?a=${account.id}${v === "feed" ? "" : `&v=${v}`}`}
               aria-current={view === v ? "page" : undefined}
               className={cn("inline-flex min-h-11 items-center rounded-full px-4 text-sm font-medium", view === v ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}
             >
-              {v === "feed" ? t.posts.tabFeed : t.posts.tabPanel}
+              {v === "feed" ? t.posts.tabFeed : v === "panel" ? t.posts.tabPanel : t.posts.tabCalendar}
             </Link>
           ))}
         </nav>
@@ -266,12 +287,53 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
           )}
         </>
       )}
+      {view === "calendar" && (
+        <>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <PostComposer
+              key={account.id}
+              accountId={account.id}
+              platform={account.platform}
+              account={{ id: account.id, platform: account.platform, username: account.username, label: accountLabel(account.username, account.platform) }}
+              destinations={destinations}
+              timezone={timeZone}
+              secondary
+            />
+          </div>
+          <PostCalendar
+            posts={calendarPosts.map((row) => ({ id: row.id, type: row.type, caption: row.caption, hashtags: row.hashtags, scheduledAt: row.scheduled_at }))}
+            month={month}
+            timezone={timeZone}
+            locale={locale}
+            accountId={account.id}
+            link={(m) => `/posts?a=${account.id}&v=calendar&m=${m}`}
+            labels={{
+              title: t.posts.tabCalendar,
+              hint: t.posts.calendarHint,
+              empty: t.posts.calendarEmpty,
+              prev: t.posts.calendarPrev,
+              next: t.posts.calendarNext,
+              today: t.posts.calendarToday,
+              count: t.posts.calendarCount,
+              more: t.posts.calendarMore,
+            }}
+          />
+        </>
+      )}
       {view === "panel" && (
         <>
       <Switches accountId={account.id} state={swState} isPage={account.platform === "facebook"} />
       <div className="grid gap-3">
         {canUpload && <UploadBatch key={account.id} accountId={account.id} platform={account.platform} username={account.username} />}
-        <NewDraftForm key={account.id} accountId={account.id} platform={account.platform} destinations={destinations} secondary={canUpload} />
+        <PostComposer
+          key={account.id}
+          accountId={account.id}
+          platform={account.platform}
+          account={{ id: account.id, platform: account.platform, username: account.username, label: accountLabel(account.username, account.platform) }}
+          destinations={destinations}
+          timezone={timeZone}
+          secondary={canUpload}
+        />
       </div>
       <nav className="flex flex-wrap gap-1" aria-label={t.posts.filterAll}>
         <Link href={link(null)} aria-current={!status ? "page" : undefined} className={pill(!status)}>
@@ -299,8 +361,8 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
                 </div>
                 <Preview post={post} username={account.username} t={t} />
                 <div className="grid gap-0.5 text-xs text-muted-foreground">
-                  {post.scheduledAt && post.status === "scheduled" && <p>{fmt(t.posts.scheduledFor, { date: when(post.scheduledAt, locale) })}</p>}
-                  {post.publishedAt && <p>{fmt(t.posts.publishedAt, { date: when(post.publishedAt, locale) })}</p>}
+                  {post.scheduledAt && post.status === "scheduled" && <p>{fmt(t.posts.scheduledFor, { date: when(post.scheduledAt, locale, timeZone) })}</p>}
+                  {post.publishedAt && <p>{fmt(t.posts.publishedAt, { date: when(post.publishedAt, locale, timeZone) })}</p>}
                   {post.approvedBy && <p>{fmt(t.posts.approvedBy, { who: post.approvedBy === "panel" ? t.common.navPanel : post.approvedBy })}</p>}
                   {post.status === "failed" && post.error && <p className="text-destructive">{fmt(t.posts.failedWhy, { error: post.error })}</p>}
                   {post.status === "draft" && <p>{t.posts.approveHint}</p>}
@@ -324,9 +386,9 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
                     </a>
                   )}
                 </div>
-                {!noPermission && (post.status === "approved" || post.status === "failed") && post.approvedAt && <ScheduleForm accountId={account.id} postId={post.id} />}
+                {!noPermission && (post.status === "approved" || post.status === "failed") && post.approvedAt && <ScheduleForm accountId={account.id} postId={post.id} timezone={timeZone} />}
                 {!noPermission && post.status === "scheduled" && post.scheduledAt && post.approvedAt && (
-                  <ScheduleForm accountId={account.id} postId={post.id} scheduledFor={scheduleInput.format(new Date(post.scheduledAt)).replace(" ", "T")} />
+                  <ScheduleForm accountId={account.id} postId={post.id} timezone={timeZone} scheduledFor={inputValue(post.scheduledAt, timeZone)} />
                 )}
                 {uploadedDrafts.has(post.id) && <UploadedDraftEditor accountId={account.id} post={post} platform={account.platform} />}
                 {post.status !== "published" && (

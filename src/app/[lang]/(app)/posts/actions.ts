@@ -8,6 +8,7 @@ import type { Actor } from "@/server/coordinator-agents"
 import { approvePost, createDraft, createDraftGroup, deletePost } from "@/server/posts-write"
 import { cancelSchedule, scheduleFromPanel } from "@/server/posts-schedule"
 import { secrets } from "@/server/config"
+import { zonedToUtc } from "@/lib/timezone"
 import { runPostQueue } from "@/server/worker"
 import { setSwitch, SWITCH_MODULES, type SwitchModule } from "@/server/switches"
 import { beginPostUpload, checkStoredPostUpload, editUploadedDraft, finishPostCarousel, finishPostUpload, type DraftText } from "@/server/post-uploads"
@@ -20,7 +21,7 @@ async function owner(accountId: string) {
   const db = await getDb()
   const [acc] = await db.query<{ id: string }>(`select id from ig_accounts where id::text = $1 and user_id = $2`, [String(accountId).slice(0, 40), user.id])
   const actor: Actor = { userId: user.id, keyId: null, keyName: "panel" }
-  return { db, actor, accountId: acc?.id ?? null }
+  return { db, actor, user, accountId: acc?.id ?? null }
 }
 
 const done = (r: { ok: true } | { ok: false; message: string; code?: string }): Result => {
@@ -44,6 +45,71 @@ export async function createDraftAction(accountId: string, input: { type: string
   }
   const r = await createDraft(db, actor, id, body, { createdBy: "panel" })
   return done(r)
+}
+
+/**
+ * The composer in one shot: creates the draft (one per destination), and, when the owner
+ * chose a time, approves and schedules each of them. Approving here is the owner's own
+ * click on "Schedule": it still never publishes by itself.
+ */
+export async function composePostAction(
+  accountId: string,
+  input: { type: string; mediaUrls: string; caption: string; hashtags: string; firstComment: string },
+  destinationIds: string[] = [],
+  scheduleAt?: string,
+): Promise<Result> {
+  const { db, actor, user, accountId: id } = await owner(accountId)
+  if (!id) return NOT_FOUND
+  const mediaUrls = String(input.mediaUrls ?? "").split(/\s+/).filter(Boolean).slice(0, 20)
+  const body = {
+    type: input.type,
+    mediaUrls,
+    caption: String(input.caption ?? "").slice(0, 5000),
+    hashtags: String(input.hashtags ?? "").slice(0, 2000),
+    firstComment: String(input.firstComment ?? "").slice(0, 5000),
+  }
+  const wanted = String(scheduleAt ?? "").trim().slice(0, 40)
+  let when: Date | null = null
+  if (wanted) {
+    // the panel sends the wall clock the owner typed; the account's zone gives it meaning
+    when = /(Z|[+-]\d{2}:?\d{2})$/i.test(wanted) ? new Date(wanted) : zonedToUtc(wanted, user.timezone)
+    if (!when || Number.isNaN(when.getTime())) return { ok: false, error: "invalid date and time" }
+    if (when.getTime() - Date.now() < 60_000) return { ok: false, error: "the time must be at least one minute ahead" }
+  }
+  const others = (Array.isArray(destinationIds) ? destinationIds : []).map((x) => String(x).slice(0, 40)).slice(0, 5)
+  let created: { id: string; accountId: string }[]
+  if (others.length) {
+    const g = await createDraftGroup(db, actor, id, others, body, { createdBy: "panel" })
+    if (!g.ok) {
+      const why = "destinations" in g ? g.destinations.filter((d) => !d.ok).map((d) => `${d.platform ?? d.accountId}: ${d.error}`).join(" · ") : ""
+      return done({ ok: false, message: why || g.message })
+    }
+    created = g.posts.map((p) => ({ id: p.id, accountId: p.accountId }))
+  } else {
+    const r = await createDraft(db, actor, id, body, { createdBy: "panel" })
+    if (!r.ok) return done(r)
+    created = [{ id: r.post.id, accountId: id }]
+  }
+  if (!when) return done({ ok: true })
+  const at = when.toISOString()
+  const failures: string[] = []
+  for (const post of created) {
+    const approved = await approvePost(db, actor, post.accountId, post.id)
+    if (!approved.ok) {
+      failures.push(approved.message)
+      continue
+    }
+    const scheduled = await scheduleFromPanel(db, actor, post.accountId, post.id, "schedule", at)
+    if (!scheduled.ok) failures.push(scheduled.message)
+  }
+  refresh()
+  if (!failures.length) return { ok: true }
+  const scheduled = created.length - failures.length
+  return {
+    ok: false,
+    code: "partial",
+    error: `${scheduled} of ${created.length} scheduled; the rest stay in the panel: ${failures.join(" · ")}`,
+  }
 }
 
 /** The owner clicking Approve is the owner's yes. It does not publish. */
