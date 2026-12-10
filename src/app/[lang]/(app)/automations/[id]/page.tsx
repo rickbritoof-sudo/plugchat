@@ -5,6 +5,7 @@ import { ArrowLeftIcon, PencilIcon, WorkflowIcon } from "lucide-react"
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Page, PageHeader } from "@/components/mc/page-header"
+import { OpsSection } from "@/components/mc/ops"
 import { Funnel } from "@/components/mc/stats"
 import { StatusBadge } from "@/components/mc/status-badge"
 import { scopeText } from "@/lib/format"
@@ -59,10 +60,7 @@ async function Detail({ params, searchParams }: { params: PageProps<"/[lang]/aut
           </div>
         }
       />
-      <section aria-labelledby="embudo" className="grid gap-3">
-        <h2 id="embudo" className="text-lg">
-          {t.last7}
-        </h2>
+      <OpsSection id="embudo" title={t.last7}>
         <Funnel
           steps={[
             { label: t.fCommented, value: f.triggered ?? 0 },
@@ -72,15 +70,10 @@ async function Detail({ params, searchParams }: { params: PageProps<"/[lang]/aut
             { label: t.fLink, value: f.link_sent ?? 0 },
           ]}
         />
-      </section>
+      </OpsSection>
       {graph && (
-        <section aria-labelledby="fluxo" className="grid gap-3">
-          <div>
-            <h2 id="fluxo" className="text-lg">
-              {t.flowTitle}
-            </h2>
-            <p className="text-sm text-muted-foreground">{t.flowHint}</p>
-          </div>
+        <OpsSection id="fluxo" title={t.flowTitle}>
+          <p className="-mt-1 text-sm text-muted-foreground">{t.flowHint}</p>
           <FlowCanvas
             view={layoutGraph(graph)}
             stats={stats}
@@ -115,16 +108,13 @@ async function Detail({ params, searchParams }: { params: PageProps<"/[lang]/aut
               },
             }}
           />
-        </section>
+        </OpsSection>
       )}
       {graph && steps && <FlowStepsPanel id={a.id} graph={graph} steps={steps} people={stuck ?? []} labels={t} nodeNames={NODE_LABEL} />}
-      <section aria-labelledby="mensajes" className="grid gap-3">
-        <h2 id="mensajes" className="text-lg">
-          {t.messages}
-        </h2>
+      <OpsSection id="mensajes" title={t.messages}>
         <ol className="grid gap-3 md:grid-cols-3">
           {messages.map((m) => (
-            <li key={m.id} className="grid content-start gap-2 rounded-md bg-card p-4 shadow-card">
+            <li key={m.id} className="grid content-start gap-2 workspace-surface p-4">
               <span className="text-xs font-medium text-muted-foreground">{NODE_LABEL[m.id] ?? m.id}</span>
               <p className="whitespace-pre-wrap">{m.text}</p>
               {m.buttons?.length ? (
@@ -140,7 +130,7 @@ async function Detail({ params, searchParams }: { params: PageProps<"/[lang]/aut
             </li>
           ))}
         </ol>
-      </section>
+      </OpsSection>
     </>
   )
 }

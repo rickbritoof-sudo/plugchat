@@ -56,7 +56,7 @@ export function TemplateCard({ t, detailed = false }: { t: Template; detailed?: 
     </>
   )
   const cls = cn(
-    "group flex min-h-52 flex-col gap-4 rounded-lg bg-card p-5 shadow-card transition-shadow",
+    "group flex min-h-52 flex-col gap-4 workspace-surface p-5 transition-shadow",
     t.popular && "fc-glow",
     (t.ready || t.href) && "hover:shadow-pop",
     !t.ready && "bg-card/70",

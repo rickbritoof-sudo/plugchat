@@ -1,5 +1,6 @@
 import { Suspense } from "react"
 import { Skeleton } from "@/components/ui/skeleton"
+import { OpsPanel } from "@/components/mc/ops"
 import { Page, PageHeader } from "@/components/mc/page-header"
 import { getDb } from "@/server/db"
 import { getT, pageTitle } from "@/server/i18n"
@@ -16,18 +17,12 @@ async function Content() {
   const [tags, fields] = await Promise.all([listUserTags(db, user.id), listUserFields(db, user.id)])
   return (
     <>
-      <section aria-labelledby="tags" className="grid gap-3 md:max-w-3xl">
-        <h2 id="tags" className="text-lg">
-          {t.contacts.tagsTitle}
-        </h2>
+      <OpsPanel id="tags" className="md:max-w-3xl" title={t.contacts.tagsTitle}>
         <TagsManager tags={tags} />
-      </section>
-      <section aria-labelledby="fields" className="grid gap-3 md:max-w-3xl">
-        <h2 id="fields" className="text-lg">
-          {t.contacts.fieldsTitle}
-        </h2>
+      </OpsPanel>
+      <OpsPanel id="fields" className="md:max-w-3xl" title={t.contacts.fieldsTitle}>
         <FieldsManager fields={fields.map((f) => ({ key: f.key, label: f.label, filled: f.filled, type: f.type, options: f.options ?? null }))} />
-      </section>
+      </OpsPanel>
     </>
   )
 }

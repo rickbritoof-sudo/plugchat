@@ -30,7 +30,7 @@ export function PasswordForm() {
     </label>
   )
   return (
-    <form ref={ref} onSubmit={keepValues(action)} className="grid gap-4 rounded-md bg-card p-4 shadow-card sm:p-5" noValidate>
+    <form ref={ref} onSubmit={keepValues(action)} className="grid gap-4 workspace-surface p-4 sm:p-5" noValidate>
       {field("current", t.settings.currentPassword, "current-password")}
       <div className="grid gap-4 sm:grid-cols-2">
         {field("password", t.settings.newPassword, "new-password", t.settings.newPasswordHint)}

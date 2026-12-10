@@ -32,7 +32,7 @@ export function Skills({ skills, library }: { skills: SkillView[]; library: Libr
   const { t } = useT()
   const a = t.ai
   return (
-    <div className="grid gap-3 rounded-md bg-card p-4 shadow-card sm:p-5">
+    <div className="grid gap-3 workspace-surface p-4 sm:p-5">
       <p className="text-sm text-muted-foreground">{a.skillsText}</p>
       <NewSkill />
       {skills.length === 0 ? (

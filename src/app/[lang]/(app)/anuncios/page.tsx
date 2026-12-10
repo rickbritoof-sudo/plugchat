@@ -4,6 +4,7 @@ import { AccountPicker } from "@/components/mc/account-picker"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Banner } from "@/components/mc/feedback"
+import { OpsPanel, OpsRow, OpsStat, OpsStats } from "@/components/mc/ops"
 import { Page, PageHeader } from "@/components/mc/page-header"
 import { cn } from "@/lib/utils"
 import { fmt, intlLocale } from "@/lib/i18n/locale"
@@ -57,20 +58,20 @@ async function Ads({ searchParams }: { searchParams: Promise<Params> }) {
       <div className="grid gap-4">
         {banner}
         {detail && (
-          <section className="grid max-w-xl gap-1 workspace-surface p-4 text-sm sm:p-5">
-            <h2 className="font-semibold">{fmt(t.detailTitle, { at: new Date(detail.at).toLocaleString(intlLocale(locale), { timeZone: REPORT_TZ, dateStyle: "short", timeStyle: "short" }) })}</h2>
-            {detail.step === "granted" && <p>{t.detailNoAdsRead}</p>}
-            {detail.step === "granted" && detail.tokenType === "SYSTEM_USER" && <p className="font-medium">{t.detailSystemUser}</p>}
-            <p>{fmt(t.detailGranted, { list: detail.granted.length ? detail.granted.join(", ") : t.detailNone })}</p>
-            {detail.tokenType && <p>{fmt(t.detailType, { type: detail.tokenType })}</p>}
-            {detail.message && <p className="text-muted-foreground">{fmt(t.detailMessage, { message: detail.code ? `(#${detail.code}) ${detail.message}` : detail.message })}</p>}
-          </section>
+          <OpsPanel className="max-w-xl" title={fmt(t.detailTitle, { at: new Date(detail.at).toLocaleString(intlLocale(locale), { timeZone: REPORT_TZ, dateStyle: "short", timeStyle: "short" }) })}>
+            <div className="grid gap-1 text-sm">
+              {detail.step === "granted" && <p>{t.detailNoAdsRead}</p>}
+              {detail.step === "granted" && detail.tokenType === "SYSTEM_USER" && <p className="font-medium">{t.detailSystemUser}</p>}
+              <p>{fmt(t.detailGranted, { list: detail.granted.length ? detail.granted.join(", ") : t.detailNone })}</p>
+              {detail.tokenType && <p>{fmt(t.detailType, { type: detail.tokenType })}</p>}
+              {detail.message && <p className="text-muted-foreground">{fmt(t.detailMessage, { message: detail.code ? `(#${detail.code}) ${detail.message}` : detail.message })}</p>}
+            </div>
+          </OpsPanel>
         )}
         {!app && !q.error && <Banner tone="warning" title={t.err_config} />}
         {app?.needsConfig && q.error !== "adsconfig" && <Banner tone="warning" title={t.err_adsconfig} />}
         {app?.sameAsLogin && <Banner tone="warning" title={t.err_sameaslogin} />}
-        <section className="grid max-w-xl gap-3 workspace-surface p-4 sm:p-5">
-          <h2 className="font-semibold">{t.setupTitle}</h2>
+        <OpsPanel className="max-w-xl" title={t.setupTitle}>
           <ol className="grid list-decimal gap-3 pl-5 text-sm">
             <li className="grid gap-2">
               {t.setupStep1}
@@ -80,27 +81,27 @@ async function Ads({ searchParams }: { searchParams: Promise<Params> }) {
             <li>{t.setupStep3}</li>
             <li>{t.setupStep4}</li>
           </ol>
-        </section>
+        </OpsPanel>
         {app && (
-          <form action={saveConfigAction} className="grid max-w-xl gap-2 workspace-surface p-4 sm:p-5">
-            <label className="grid gap-1.5 text-sm font-medium">
-              {t.configLabel}
+          <OpsPanel className="max-w-xl" title={t.configLabel}>
+            <form action={saveConfigAction} className="grid gap-2">
               <input name="configId" defaultValue={configId} inputMode="numeric" className="h-9 rounded-lg border border-input bg-card px-3 text-sm font-normal" />
-            </label>
-            <p className="text-xs text-muted-foreground">{t.configHint}</p>
-            <Button size="sm" type="submit" className="w-fit">
-              {t.configSave}
-            </Button>
-          </form>
+              <p className="text-xs text-muted-foreground">{t.configHint}</p>
+              <Button size="sm" type="submit" className="w-fit">
+                {t.configSave}
+              </Button>
+            </form>
+          </OpsPanel>
         )}
-        <section className="grid max-w-xl gap-3 workspace-surface p-4 sm:p-5">
-          <h2 className="font-semibold">{t.connectTitle}</h2>
-          <p className="text-sm text-muted-foreground">{t.connectText}</p>
-          <a href="/api/meta-ads/connect" className={cn(buttonVariants(), "w-fit")}>
-            {t.connect}
-          </a>
-          <p className="text-xs text-muted-foreground">{t.readOnly}</p>
-        </section>
+        <OpsPanel className="max-w-xl" title={t.connectTitle}>
+          <div className="grid gap-3">
+            <p className="text-sm text-muted-foreground">{t.connectText}</p>
+            <a href="/api/meta-ads/connect" className={cn(buttonVariants(), "w-fit")}>
+              {t.connect}
+            </a>
+            <p className="text-xs text-muted-foreground">{t.readOnly}</p>
+          </div>
+        </OpsPanel>
       </div>
     )
   }
@@ -164,24 +165,26 @@ async function Ads({ searchParams }: { searchParams: Promise<Params> }) {
 
       {q.linked && <Banner tone={q.linked === "1" ? "success" : "warning"} title={q.linked === "1" ? t.linkedOk : t.linkedFail} />}
       {current && (
-        <form action={linkAction} className="flex flex-wrap items-end gap-2 workspace-surface p-4">
-          <input type="hidden" name="adAccountId" value={current.id} />
-          <label className="grid gap-1 text-sm font-medium">
-            {t.linkTo} · {current.name || current.id}
-            <select key={`${current.id}:${current.igAccountId ?? ""}`} name="igAccountId" defaultValue={current.igAccountId ?? ""} className="h-9 rounded-lg border border-input bg-card px-3 text-sm font-normal">
-              <option value="">{t.notLinked}</option>
-              {igAccounts.map((a) => (
-                <option key={a.id} value={a.id}>
-                  @{a.username}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Button size="sm" type="submit">
-            {t.link}
-          </Button>
-          <p className="basis-full text-xs text-muted-foreground">{t.linkHint}</p>
-        </form>
+        <OpsPanel title={t.linkTo} meta={current.name || current.id}>
+          <form action={linkAction} className="flex flex-wrap items-end gap-2">
+            <input type="hidden" name="adAccountId" value={current.id} />
+            <label className="grid gap-1 text-sm font-medium">
+              {t.linkTo} · {current.name || current.id}
+              <select key={`${current.id}:${current.igAccountId ?? ""}`} name="igAccountId" defaultValue={current.igAccountId ?? ""} className="h-9 rounded-lg border border-input bg-card px-3 text-sm font-normal">
+                <option value="">{t.notLinked}</option>
+                {igAccounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    @{a.username}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button size="sm" type="submit">
+              {t.link}
+            </Button>
+            <p className="basis-full text-xs text-muted-foreground">{t.linkHint}</p>
+          </form>
+        </OpsPanel>
       )}
 
       {current && (
@@ -207,7 +210,7 @@ async function Ads({ searchParams }: { searchParams: Promise<Params> }) {
       {failure && <Banner tone="warning" title={failure} />}
       {report && current && "rows" in report && (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          <OpsStats className="grid-cols-2">
             {[
               [t.spend, money(report.totals.spend, report.currency)],
               [t.leads, int(report.totals.leads)],
@@ -215,16 +218,13 @@ async function Ads({ searchParams }: { searchParams: Promise<Params> }) {
               [t.conversations, int(report.totals.conversations)],
               [t.costPerConversation, report.totals.costPerConversation != null ? money(report.totals.costPerConversation, report.currency) : "—"],
             ].map(([label, value]) => (
-              <div key={label} className="grid gap-1 workspace-surface p-4">
-                <span className="text-xs text-muted-foreground">{label}</span>
-                <span className="text-xl tabular-nums">{value}</span>
-              </div>
+              <OpsStat key={label} label={label} value={value} />
             ))}
-          </div>
+          </OpsStats>
           {report.rows.length ? (
             <div className="workspace-surface overflow-hidden">
               <table className="w-full text-sm">
-                <thead className="text-left text-xs text-muted-foreground">
+                <thead className="text-left text-[0.6875rem] tracking-wide text-muted-foreground uppercase">
                   <tr>
                     {[
                       level === "campaign" ? t.campaign : level === "adset" ? t.adset : t.ad,
@@ -282,105 +282,106 @@ async function Ads({ searchParams }: { searchParams: Promise<Params> }) {
         </>
       )}
       {current && actions.some((x) => x.status === "pending") && (
-        <section className="grid max-w-xl gap-3 workspace-surface p-4 text-sm sm:p-5">
-          <h2 className="font-semibold">{t.pendingTitle}</h2>
-          {actions
-            .filter((x) => x.status === "pending")
-            .map((x) => {
-              const p = (x.payload ?? {}) as { change?: { status?: string; dailyBudget?: number }; dailyTotalBefore?: number; dailyTotalAfter?: number; dailyCap?: number }
-              return (
-                <form key={x.id} action={decideAdAction} className="grid gap-2 border-t border-border pt-3 first-of-type:border-0 first-of-type:pt-0">
-                  <input type="hidden" name="actionId" value={x.id} />
-                  <p className="font-medium">
-                    {fmt(t.pendingWhat, { kind: x.kind, type: x.targetType ?? "", id: x.targetId ?? "" })}
-                    {p.change?.dailyBudget != null ? ` → ${money(p.change.dailyBudget, current.currency)}` : p.change?.status ? ` → ${p.change.status}` : ""}
-                  </p>
-                  {p.dailyTotalAfter != null && (
-                    <p className="text-muted-foreground">
-                      {fmt(t.pendingTotals, {
-                        before: money(p.dailyTotalBefore ?? 0, current.currency),
-                        after: money(p.dailyTotalAfter, current.currency),
-                        cap: money(p.dailyCap ?? 0, current.currency),
-                      })}
+        <OpsPanel className="max-w-xl" tone="amber" title={t.pendingTitle}>
+          <div className="grid">
+            {actions
+              .filter((x) => x.status === "pending")
+              .map((x) => {
+                const p = (x.payload ?? {}) as { change?: { status?: string; dailyBudget?: number }; dailyTotalBefore?: number; dailyTotalAfter?: number; dailyCap?: number }
+                return (
+                  <form key={x.id} action={decideAdAction} className="grid gap-2 border-t border-border py-3 text-sm first:border-0 first:pt-0 last:pb-0">
+                    <input type="hidden" name="actionId" value={x.id} />
+                    <p className="font-medium">
+                      {fmt(t.pendingWhat, { kind: x.kind, type: x.targetType ?? "", id: x.targetId ?? "" })}
+                      {p.change?.dailyBudget != null ? ` → ${money(p.change.dailyBudget, current.currency)}` : p.change?.status ? ` → ${p.change.status}` : ""}
                     </p>
-                  )}
-                  {x.reason && <p className="text-muted-foreground">{x.reason}</p>}
-                  <div className="flex gap-2">
-                    <Button size="sm" type="submit" name="decision" value="approve">
-                      {t.approve}
-                    </Button>
-                    <Button size="sm" variant="ghost" type="submit" name="decision" value="reject">
-                      {t.reject}
-                    </Button>
-                  </div>
-                </form>
-              )
-            })}
-        </section>
+                    {p.dailyTotalAfter != null && (
+                      <p className="text-muted-foreground">
+                        {fmt(t.pendingTotals, {
+                          before: money(p.dailyTotalBefore ?? 0, current.currency),
+                          after: money(p.dailyTotalAfter, current.currency),
+                          cap: money(p.dailyCap ?? 0, current.currency),
+                        })}
+                      </p>
+                    )}
+                    {x.reason && <p className="text-muted-foreground">{x.reason}</p>}
+                    <div className="flex gap-2">
+                      <Button size="sm" type="submit" name="decision" value="approve">
+                        {t.approve}
+                      </Button>
+                      <Button size="sm" variant="ghost" type="submit" name="decision" value="reject">
+                        {t.reject}
+                      </Button>
+                    </div>
+                  </form>
+                )
+              })}
+          </div>
+        </OpsPanel>
       )}
       {current && policy && (
-        <form key={`${current.id}:${policy.updatedAt ?? "default"}`} action={savePolicyAction} className="grid max-w-xl gap-3 workspace-surface p-4 sm:p-5">
-          <input type="hidden" name="adAccountId" value={current.id} />
-          <h2 className="font-semibold">{t.policyTitle}</h2>
-          <fieldset className="grid gap-2 text-sm">
-            {AUTONOMY.map((a) => (
-              <label key={a} className="flex items-start gap-2">
-                <input type="radio" name="autonomy" value={a} defaultChecked={policy.autonomy === a} className="mt-1" />
-                {t[`autonomy_${a}`]}
-              </label>
-            ))}
-          </fieldset>
-          <div className="grid grid-cols-2 gap-3">
-            {(
-              [
-                ["dailyCap", t.dailyCap, policy.dailyCap],
-                ["monthlyCap", t.monthlyCap, policy.monthlyCap],
-              ] as const
-            ).map(([name, label, value]) => (
-              <label key={name} className="grid gap-1 text-sm font-medium">
-                {fmt(label, { currency: current.currency ?? "" })}
-                <input
-                  name={name}
-                  type="number"
-                  min="1"
-                  step="0.01"
-                  required
-                  defaultValue={value}
-                  className="h-9 rounded-lg border border-input bg-card px-3 text-sm font-normal tabular-nums"
-                />
-              </label>
-            ))}
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {policy.isDefault ? `${t.policyDefault} ` : ""}
-            {t.policyHint}
-          </p>
-          <div>
-            <Button size="sm" type="submit">
-              {t.savePolicy}
-            </Button>
-          </div>
-        </form>
+        <OpsPanel className="max-w-xl" title={t.policyTitle}>
+          <form key={`${current.id}:${policy.updatedAt ?? "default"}`} action={savePolicyAction} className="grid gap-3">
+            <input type="hidden" name="adAccountId" value={current.id} />
+            <fieldset className="grid gap-2 text-sm">
+              {AUTONOMY.map((a) => (
+                <label key={a} className="flex items-start gap-2">
+                  <input type="radio" name="autonomy" value={a} defaultChecked={policy.autonomy === a} className="mt-1" />
+                  {t[`autonomy_${a}`]}
+                </label>
+              ))}
+            </fieldset>
+            <div className="grid grid-cols-2 gap-3">
+              {(
+                [
+                  ["dailyCap", t.dailyCap, policy.dailyCap],
+                  ["monthlyCap", t.monthlyCap, policy.monthlyCap],
+                ] as const
+              ).map(([name, label, value]) => (
+                <label key={name} className="grid gap-1 text-sm font-medium">
+                  {fmt(label, { currency: current.currency ?? "" })}
+                  <input
+                    name={name}
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    required
+                    defaultValue={value}
+                    className="h-9 rounded-lg border border-input bg-card px-3 text-sm font-normal tabular-nums"
+                  />
+                </label>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {policy.isDefault ? `${t.policyDefault} ` : ""}
+              {t.policyHint}
+            </p>
+            <div>
+              <Button size="sm" type="submit">
+                {t.savePolicy}
+              </Button>
+            </div>
+          </form>
+        </OpsPanel>
       )}
       {current && (
-        <section className="grid max-w-xl gap-2 workspace-surface p-4 text-sm sm:p-5">
-          <h2 className="font-semibold">{t.actionsTitle}</h2>
+        <OpsPanel className="max-w-xl" title={t.actionsTitle} meta={actions.length || undefined}>
           {actions.length ? (
-            <ul className="grid gap-1">
+            <ul className="grid">
               {actions.slice(0, 10).map((a) => (
-                <li key={a.id} className="flex flex-wrap gap-2">
+                <OpsRow key={a.id} className="flex flex-wrap gap-2">
                   <span className="text-muted-foreground tabular-nums">{dateFmt.format(new Date(a.createdAt))}</span>
                   <span>{a.kind}</span>
                   {a.targetId && <span className="text-muted-foreground">{a.targetId}</span>}
                   <span className="text-xs">{a.status}</span>
                   <span className="text-xs text-muted-foreground">{a.requestedBy}</span>
-                </li>
+                </OpsRow>
               ))}
             </ul>
           ) : (
-            <p className="text-muted-foreground">{t.actionsEmpty}</p>
+            <p className="text-sm text-muted-foreground">{t.actionsEmpty}</p>
           )}
-        </section>
+        </OpsPanel>
       )}
       <p className="text-xs text-muted-foreground">{t.readOnly}</p>
     </div>

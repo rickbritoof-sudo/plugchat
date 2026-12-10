@@ -3,6 +3,7 @@ import { Suspense } from "react"
 import { ChartColumnIcon, DownloadIcon } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/mc/feedback"
+import { OpsPanel } from "@/components/mc/ops"
 import { Page, PageHeader } from "@/components/mc/page-header"
 import { AccountPicker } from "@/components/mc/account-picker"
 import { StatTile } from "@/components/mc/stats"
@@ -40,11 +41,11 @@ function Pills({ items }: { items: { href: string; label: string; on: boolean }[
 }
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
+  const id = `card-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`
   return (
-    <section className="workspace-surface grid content-start gap-3 p-4">
-      <h2 className="text-sm font-semibold">{title}</h2>
+    <OpsPanel id={id} title={title}>
       {children}
-    </section>
+    </OpsPanel>
   )
 }
 

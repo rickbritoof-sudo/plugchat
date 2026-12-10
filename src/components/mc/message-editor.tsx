@@ -54,7 +54,7 @@ export function MessageEditor({
   }
 
   return (
-    <fieldset className="grid gap-4 rounded-md bg-card p-4 shadow-card">
+    <fieldset className="grid gap-4 workspace-surface p-4">
       <legend className="sr-only">{label}</legend>
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-lg">{label}</h3>

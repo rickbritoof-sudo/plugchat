@@ -54,7 +54,7 @@ function Timeline({ items }: { items: Item[] }) {
           {it.kind === "wait" ? (
             <span className="self-center text-sm font-medium text-muted-foreground">{it.title}</span>
           ) : (
-            <span className="grid min-w-0 flex-1 gap-1 rounded-md bg-card p-3 shadow-card">
+            <span className="grid min-w-0 flex-1 gap-1 workspace-surface p-3">
               <span className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <span className="text-sm font-semibold">{it.title}</span>
                 {it.when && <span className="text-xs text-muted-foreground">{it.when}</span>}
@@ -82,7 +82,7 @@ export default async function SequencesPage() {
       <PageHeader title={t.title} description={t.description} />
       <AutomationTabs current="/automations/secuencias" />
 
-      <section className="relative grid gap-8 overflow-hidden rounded-lg bg-card p-5 shadow-card sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <section className="relative grid gap-8 overflow-hidden workspace-surface p-5 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="grid content-start gap-5">
           <div className="grid gap-3">
             <span className="w-fit rounded-pill bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">{all.common.comingSoon}</span>
@@ -120,7 +120,7 @@ export default async function SequencesPage() {
         {t.seqRule}
       </Banner>
 
-      <section className="flex flex-wrap items-center justify-between gap-4 rounded-lg bg-card p-5 shadow-card">
+      <section className="flex flex-wrap items-center justify-between gap-4 workspace-surface p-5">
         <span className="flex items-start gap-3">
           <ClockIcon className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />
           <span className="grid gap-0.5">

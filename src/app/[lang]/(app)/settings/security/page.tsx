@@ -2,6 +2,7 @@ import Link from "next/link"
 import { Suspense } from "react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Banner } from "@/components/mc/feedback"
+import { OpsPanel, OpsRow } from "@/components/mc/ops"
 import { Page, PageHeader } from "@/components/mc/page-header"
 import { deviceLabel } from "@/lib/device"
 import { timeAgo } from "@/lib/format"
@@ -26,12 +27,12 @@ async function Sessions() {
   )
   const others = rows.filter((r) => r.id !== user.sessionId).length
   return (
-    <div className="grid gap-4 md:max-w-2xl">
-      <ul className="grid gap-2">
+    <div className="grid gap-4">
+      <ul className="grid">
         {rows.map((r) => {
           const current = r.id === user.sessionId
           return (
-            <li key={r.id} className="workspace-surface flex flex-wrap items-center gap-3 p-4">
+            <OpsRow key={r.id} className="flex flex-wrap items-center gap-3">
               <div className="grid min-w-0 flex-1 gap-1">
                 <span className="font-medium">
                   {deviceLabel(r.user_agent, locale)}
@@ -46,7 +47,7 @@ async function Sessions() {
                 </span>
               </div>
               <RevokeSessionButton sessionId={r.id} current={current} />
-            </li>
+            </OpsRow>
           )
         })}
       </ul>
@@ -63,10 +64,7 @@ async function Password() {
   const [user, { t }] = await Promise.all([requireUser(), getT()])
   const fromEnv = passwordFromEnv(user.email)
   return (
-    <section aria-labelledby="clave" className="grid gap-3 md:max-w-2xl">
-      <h2 id="clave" className="text-lg">
-        {t.settings.passwordTitle}
-      </h2>
+    <OpsPanel id="clave" className="md:max-w-2xl" title={t.settings.passwordTitle}>
       {fromEnv ? (
         <Banner tone="info" title={t.settings.passwordFromEnvTitle}>
           {t.settings.passwordFromEnvText}
@@ -74,7 +72,7 @@ async function Password() {
       ) : (
         <PasswordForm />
       )}
-    </section>
+    </OpsPanel>
   )
 }
 
@@ -90,14 +88,11 @@ export default async function SecurityPage() {
       <Banner tone="info" title={s.securityHowTitle}>
         {s.securityHowText}
       </Banner>
-      <section aria-labelledby="sesiones" className="grid gap-3">
-        <h2 id="sesiones" className="text-lg">
-          {s.sessionsTitle}
-        </h2>
+      <OpsPanel id="sesiones" className="md:max-w-2xl" title={s.sessionsTitle}>
         <Suspense fallback={<Skeleton className="h-24 bg-muted" />}>
           <Sessions />
         </Suspense>
-      </section>
+      </OpsPanel>
       <Suspense fallback={<Skeleton className="h-48 bg-muted md:max-w-2xl" />}>
         <Password />
       </Suspense>

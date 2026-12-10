@@ -45,7 +45,7 @@ export function BehaviorForm({ values, timeZone }: { values: BehaviorValues; tim
   const [followup, setFollowup] = useState(values.followupEnabled)
   const [mode, setMode] = useState<Schedule["mode"]>(values.schedule.mode)
   const dayNames = a.dayNames.split(",")
-  const section = "grid gap-4 rounded-md bg-card p-4 shadow-card sm:p-5"
+  const section = "grid gap-4 workspace-surface p-4 sm:p-5"
   const heading = (id: string, title: string, text: string) => (
     <div className="grid gap-1">
       <h3 id={id} className="text-base font-medium">

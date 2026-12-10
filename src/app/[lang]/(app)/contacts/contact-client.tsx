@@ -185,7 +185,7 @@ export function TagsManager({ tags }: { tags: { name: string; contacts: number; 
   const [draft, setDraft] = useState("")
   const [pending, run] = useRun()
   return (
-    <div className="grid gap-3 rounded-md bg-card p-4 shadow-card sm:p-5">
+    <div className="grid gap-3 workspace-surface p-4 sm:p-5">
       <p className="text-sm text-muted-foreground">{c.tagsManagerText}</p>
       <form
         className="flex gap-2"
@@ -233,7 +233,7 @@ export function FieldsManager({ fields }: { fields: { key: string; label: string
   const [pending, run] = useRun()
   const typeLabel = (k: string) => (c as Record<string, string>)[`fieldType_${k}`] ?? k
   return (
-    <div className="grid gap-3 rounded-md bg-card p-4 shadow-card sm:p-5">
+    <div className="grid gap-3 workspace-surface p-4 sm:p-5">
       <p className="text-sm text-muted-foreground">{c.fieldsManagerText}</p>
       <form
         className="grid gap-2"

@@ -4,6 +4,7 @@ import { Suspense } from "react"
 import { ArrowLeftIcon, MessageCircleIcon } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ContactAvatar, type AvatarChannel } from "@/components/mc/contact-avatar"
+import { OpsPanel } from "@/components/mc/ops"
 import { Page } from "@/components/mc/page-header"
 import { fmt } from "@/lib/i18n/locale"
 import type { Messages } from "@/lib/i18n"
@@ -108,10 +109,7 @@ async function Ficha({ params }: { params: PageProps<"/[lang]/contacts/[id]">["p
             />
           </div>
         </section>
-        <section className="workspace-surface p-4 sm:p-5" aria-labelledby="timeline">
-          <h2 id="timeline" className="mb-3 text-base">
-            {t.fic_timeline}
-          </h2>
+        <OpsPanel id="fic-timeline" title={t.fic_timeline}>
           {ficha.events.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t.fic_noTimeline}</p>
           ) : (
@@ -127,7 +125,7 @@ async function Ficha({ params }: { params: PageProps<"/[lang]/contacts/[id]">["p
               ))}
             </ol>
           )}
-        </section>
+        </OpsPanel>
       </div>
     </>
   )

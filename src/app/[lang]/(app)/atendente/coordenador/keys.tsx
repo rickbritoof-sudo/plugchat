@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react"
 import { CheckIcon, CopyIcon, KeyRoundIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
+import { OpsEmpty, OpsPill, OpsRow } from "@/components/mc/ops"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useT } from "@/components/i18n"
@@ -74,9 +75,9 @@ export function Keys({ keys, apiUrl }: { keys: KeyView[]; apiUrl: string }) {
       </form>
 
       {fresh && (
-        <div className="grid gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm" role="status">
-          <p className="font-medium">{a.coordKeyOnce}</p>
-          <code className="break-all rounded bg-background p-2 text-xs">{fresh}</code>
+        <div className="grid gap-2 rounded-lg border border-warning/25 bg-warning-subtle px-3 py-2.5 text-sm" role="status">
+          <p className="font-medium text-foreground">{a.coordKeyOnce}</p>
+          <code className="rounded-md border border-warning/20 bg-card px-2 py-1.5 text-xs break-all">{fresh}</code>
           <div className="flex gap-1.5">
             <CopyButton value={fresh} label={a.coordKeyCopy} />
             <Button type="button" size="sm" variant="ghost" onClick={() => setFresh(null)}>
@@ -87,18 +88,19 @@ export function Keys({ keys, apiUrl }: { keys: KeyView[]; apiUrl: string }) {
       )}
 
       {keys.length === 0 ? (
-        <p className="rounded-md bg-muted/50 p-3 text-sm text-muted-foreground">{a.coordKeyEmpty}</p>
+        <OpsEmpty>{a.coordKeyEmpty}</OpsEmpty>
       ) : (
-        <ul className="grid gap-2">
+        <ul className="grid">
           {keys.map((k) => (
-            <li key={k.id} className="flex flex-wrap items-center gap-2 rounded-md border p-3 text-sm">
-              <div className="grid min-w-0 flex-1 gap-0.5">
-                <span className="font-medium">
-                  {k.name} <span className="font-normal text-muted-foreground">· …{k.hint}</span>
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  {k.scope === "write" ? a.coordKeyWrite : a.coordKeyRead} · {fmt(a.coordKeyCreated, { when: k.created })} ·{" "}
-                  {k.lastUsed ? fmt(a.coordKeyLastUsed, { when: k.lastUsed }) : a.coordKeyNeverUsed}
+            <OpsRow key={k.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <div className="grid min-w-0 flex-1 gap-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-medium text-foreground">{k.name}</span>
+                  <span className="font-mono text-[0.6875rem] text-muted-foreground">…{k.hint}</span>
+                  <OpsPill tone={k.scope === "write" ? "blue" : "neutral"}>{k.scope === "write" ? a.coordKeyWrite : a.coordKeyRead}</OpsPill>
+                </div>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {fmt(a.coordKeyCreated, { when: k.created })} · {k.lastUsed ? fmt(a.coordKeyLastUsed, { when: k.lastUsed }) : a.coordKeyNeverUsed}
                 </span>
               </div>
               <Button
@@ -117,18 +119,18 @@ export function Keys({ keys, apiUrl }: { keys: KeyView[]; apiUrl: string }) {
               >
                 <Trash2Icon aria-hidden /> {a.coordKeyRevoke}
               </Button>
-            </li>
+            </OpsRow>
           ))}
         </ul>
       )}
 
-      <div className="grid gap-2 border-t pt-3 text-sm">
+      <div className="grid gap-2 border-t border-border pt-3 text-sm">
         <p className="font-medium">{a.coordKeyAddress}</p>
         <div className="flex flex-wrap items-center gap-2">
-          <code className="break-all rounded bg-muted px-2 py-1 text-xs">{apiUrl}</code>
+          <code className="rounded-md bg-subtle px-2 py-1 font-mono text-xs break-all">{apiUrl}</code>
           <CopyButton value={apiUrl} label={a.coordKeyCopyAddress} />
         </div>
-        <p className="text-muted-foreground">{a.coordKeyHelp}</p>
+        <p className="max-w-[68ch] text-muted-foreground">{a.coordKeyHelp}</p>
       </div>
     </div>
   )

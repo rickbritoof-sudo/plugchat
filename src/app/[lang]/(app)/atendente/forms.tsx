@@ -201,7 +201,7 @@ export function ProviderForm({ provider }: { provider: Provider }) {
   return (
     <form
       onSubmit={keepValues(action)}
-      className="grid gap-4 rounded-md bg-card p-4 shadow-card sm:p-5"
+      className="grid gap-4 workspace-surface p-4 sm:p-5"
       noValidate
     >
       <p className="text-sm text-muted-foreground">{a.providerText}</p>
@@ -241,7 +241,7 @@ export function ModelForm({
   return (
     <form
       onSubmit={keepValues(action)}
-      className="grid gap-5 rounded-md bg-card p-4 shadow-card sm:p-5"
+      className="grid gap-5 workspace-surface p-4 sm:p-5"
       noValidate
     >
       <div className="grid gap-4 sm:grid-cols-2">
@@ -398,7 +398,7 @@ export function AgentForm({
   return (
     <form
       onSubmit={keepValues(action)}
-      className="grid gap-5 rounded-md bg-card p-4 shadow-card sm:p-5"
+      className="grid gap-5 workspace-surface p-4 sm:p-5"
       noValidate
     >
       <input type="hidden" name="agentId" value={agentId} />

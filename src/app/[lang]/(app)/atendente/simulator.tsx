@@ -69,7 +69,7 @@ export function Simulator() {
   }
 
   return (
-    <div className="grid gap-3 rounded-md bg-card p-4 shadow-card sm:p-5">
+    <div className="grid gap-3 workspace-surface p-4 sm:p-5">
       <div className="grid max-h-[28rem] min-h-48 content-start gap-2 overflow-y-auto rounded-lg bg-muted/50 p-3" aria-live="polite">
         {lines.length === 0 && <p className="m-auto text-sm text-muted-foreground">{a.simEmpty}</p>}
         {lines.map((l, i) =>

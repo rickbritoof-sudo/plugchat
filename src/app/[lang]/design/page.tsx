@@ -71,7 +71,7 @@ export default function DesignPage() {
       </Section>
 
       <Section id="tipo" title="Typography" note="Inter. Scale 12 · 14 · 16 · 18 · 24 · 32.">
-        <div className="grid gap-3 rounded-md bg-card p-5 shadow-card">
+        <div className="grid gap-3 workspace-surface p-5">
           {TYPE.map(([name, cls, sample]) => (
             <div key={name} className="grid grid-cols-[64px_1fr] items-baseline gap-4">
               <span className="font-mono text-xs text-muted-foreground">{name}</span>
@@ -82,7 +82,7 @@ export default function DesignPage() {
       </Section>
 
       <Section id="botones" title="Buttons" note="sm 32 · md 40 · lg 48. Try Tab: focus is always visible.">
-        <div className="grid gap-4 rounded-md bg-card p-5 shadow-card">
+        <div className="grid gap-4 workspace-surface p-5">
           <div className="flex flex-wrap items-center gap-3">
             <Button>Publish</Button>
             <Button variant="outline">Save draft</Button>
@@ -104,7 +104,7 @@ export default function DesignPage() {
       </Section>
 
       <Section id="campos" title="Fields">
-        <div className="grid gap-4 rounded-md bg-card p-5 shadow-card sm:grid-cols-3">
+        <div className="grid gap-4 workspace-surface p-5 sm:grid-cols-3">
           <label className="grid gap-1.5 text-sm font-medium">
             Name
             <Input placeholder="Guide link" />
@@ -205,7 +205,7 @@ export default function DesignPage() {
             </TableBody>
           </Table>
         </div>
-        <div className="grid gap-2 rounded-md bg-card p-4 shadow-card" aria-busy="true" aria-label="Loading">
+        <div className="grid gap-2 workspace-surface p-4" aria-busy="true" aria-label="Loading">
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className="h-10 w-full bg-muted" />
           ))}
@@ -213,7 +213,7 @@ export default function DesignPage() {
       </Section>
 
       <Section id="bandeja" title="Inbox">
-        <div className="grid gap-1 rounded-md bg-card p-2 shadow-card md:max-w-sm">
+        <div className="grid gap-1 workspace-surface p-2 md:max-w-sm">
           <ConversationItem name="razerlife_roleplay" preview="Following 🙌" time="20:34" unread={2} hoursLeft={23} active />
           <ConversationItem name="maria.ok" preview="Does it work for shops?" time="yesterday" unread={0} hoursLeft={3} />
           <ConversationItem name="lu_garcia" preview="Thanks!" time="Mon" unread={0} hoursLeft={null} />

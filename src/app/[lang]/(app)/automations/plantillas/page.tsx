@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { Suspense } from "react"
 import { Banner } from "@/components/mc/feedback"
+import { OpsSection } from "@/components/mc/ops"
 import { Page, PageHeader } from "@/components/mc/page-header"
 import { TemplateCard } from "@/components/mc/template-card"
 import { templates } from "@/lib/templates"
@@ -33,10 +34,7 @@ export default async function TemplatesPage({ searchParams }: PageProps<"/[lang]
       <Suspense fallback={null}>
         <Welcome searchParams={searchParams} />
       </Suspense>
-      <section aria-labelledby="listas" className="grid gap-3">
-        <h2 id="listas" className="text-lg">
-          {t.readyTitle}
-        </h2>
+      <OpsSection id="listas" title={t.readyTitle}>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {ready.map((x) => (
             <TemplateCard key={x.id} t={x} detailed />
@@ -51,20 +49,15 @@ export default async function TemplatesPage({ searchParams }: PageProps<"/[lang]
             </span>
           </Link>
         </div>
-      </section>
-      <section aria-labelledby="pronto" className="grid gap-3">
-        <div className="grid gap-1">
-          <h2 id="pronto" className="text-lg">
-            {t.soonTitle}
-          </h2>
-          <p className="text-sm text-muted-foreground">{t.soonText}</p>
-        </div>
+      </OpsSection>
+      <OpsSection id="pronto" title={t.soonTitle}>
+        <p className="-mt-1 text-sm text-muted-foreground">{t.soonText}</p>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {soon.map((x) => (
             <TemplateCard key={x.id} t={x} detailed />
           ))}
         </div>
-      </section>
+      </OpsSection>
     </Page>
   )
 }

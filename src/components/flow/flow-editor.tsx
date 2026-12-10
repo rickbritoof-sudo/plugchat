@@ -396,7 +396,7 @@ function Inner({ flow }: { flow: FlowLoad }) {
         </div>
 
         <div className="grid content-start gap-4">
-          <aside className="grid content-start gap-4 rounded-lg bg-card p-4 shadow-card" aria-label={f.propsTitle}>
+          <aside className="grid content-start gap-4 workspace-surface p-4" aria-label={f.propsTitle}>
             {sel ? (
               <FlowProps
                 graph={graph}
@@ -441,7 +441,7 @@ function Inner({ flow }: { flow: FlowLoad }) {
               </div>
             )}
           </aside>
-          <section aria-label={f.previewTitle} className="rounded-lg bg-card p-4 shadow-card">
+          <section aria-label={f.previewTitle} className="workspace-surface p-4">
             <h2 className="mb-3 text-sm font-medium">{f.previewTitle}</h2>
             <PhonePreview username={flow.username} comment={triggerText} messages={preview} />
           </section>

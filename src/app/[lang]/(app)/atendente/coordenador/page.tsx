@@ -1,7 +1,8 @@
 import Link from "next/link"
 import { Suspense } from "react"
-import { ArrowLeftIcon, StickyNoteIcon } from "lucide-react"
+import { ArrowLeftIcon, CircleCheckIcon, CircleSlashIcon, StickyNoteIcon } from "lucide-react"
 import { Banner } from "@/components/mc/feedback"
+import { OpsEmpty, OpsPanel, OpsRow, OpsStat, OpsStats } from "@/components/mc/ops"
 import { Page, PageHeader } from "@/components/mc/page-header"
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -36,117 +37,123 @@ async function Content() {
       return new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: "short", timeStyle: "short" }).format(d)
     }
   }
+
+  const l = o.learning
+  const discarded = Object.values(l.discarded).reduce((x, y) => x + y, 0)
+  const learnLines = [
+    l.activated.length && fmt(a.coordLearnActivated, { n: l.activated.length }),
+    l.drafts && fmt(a.coordLearnDrafts, { n: l.drafts }),
+    discarded && fmt(a.coordLearnDiscarded, { n: discarded }),
+    l.consolidated && fmt(a.coordLearnConsolidated, { n: l.consolidated, max: 60 }),
+    l.undone && fmt(a.coordLearnUndone, { n: l.undone }),
+    ...l.overflow.map((x) => fmt(a.coordLearnOverflow, { agent: x.agent, n: x.lessons })),
+  ].filter(Boolean) as string[]
+
   return (
-    <div className="grid gap-8">
-      {o.configured ? (
-        <Banner tone="success" title={a.coordOn}>
-          {a.coordOnText}
-        </Banner>
-      ) : (
+    <div className="grid gap-5">
+      {!o.configured && (
         <Banner tone="warning" title={a.coordOff}>
           {a.coordOffText}
         </Banner>
       )}
 
-      <section aria-labelledby="coord-keys" className="grid gap-3">
-        <h2 id="coord-keys" className="text-lg">
-          {a.coordKeysTitle}
-        </h2>
-        <p className="text-sm text-muted-foreground">{a.coordKeysText}</p>
-        <div className="grid gap-3 rounded-md bg-card p-4 shadow-card sm:p-5">
-          <Keys
-            apiUrl={`${env.publicUrl()}/api/coordinator/v1`}
-            keys={o.keys.map((k) => ({ id: k.id, name: k.name, hint: k.hint, scope: k.scope, created: when(k.createdAt), lastUsed: k.lastUsedAt ? when(k.lastUsedAt) : null }))}
-          />
-        </div>
-      </section>
+      <OpsStats>
+        <OpsStat
+          label={a.coordTitle}
+          tone={o.configured ? "green" : "red"}
+          value={
+            <span className="inline-flex items-center gap-1.5">
+              {o.configured ? <CircleCheckIcon className="size-3.5" aria-hidden /> : <CircleSlashIcon className="size-3.5" aria-hidden />}
+              {o.configured ? a.coordOn : a.coordOff}
+            </span>
+          }
+        />
+        <OpsStat label={a.coordSpendTitle} value={`US$ ${usd(o.spendTodayUsd)}`} />
+        <OpsStat label={a.coordKeysTitle} value={o.keys.length} tone={o.keys.length === 0 ? "amber" : undefined} />
+      </OpsStats>
 
-      <section aria-labelledby="coord-learn" className="grid gap-3">
-        <h2 id="coord-learn" className="text-lg">
-          {a.coordLearnTitle}
-        </h2>
-        <div className="grid gap-2 rounded-md bg-card p-4 text-sm shadow-card sm:p-5">
-          {(() => {
-            const l = o.learning
-            const discarded = Object.values(l.discarded).reduce((x, y) => x + y, 0)
-            const lines = [
-              l.activated.length && fmt(a.coordLearnActivated, { n: l.activated.length }),
-              l.drafts && fmt(a.coordLearnDrafts, { n: l.drafts }),
-              discarded && fmt(a.coordLearnDiscarded, { n: discarded }),
-              l.consolidated && fmt(a.coordLearnConsolidated, { n: l.consolidated, max: 60 }),
-              l.undone && fmt(a.coordLearnUndone, { n: l.undone }),
-              ...l.overflow.map((x) => fmt(a.coordLearnOverflow, { agent: x.agent, n: x.lessons })),
-            ].filter(Boolean) as string[]
-            return (
-              <>
-                {lines.length === 0 ? <p className="text-muted-foreground">{a.coordLearnEmpty}</p> : <ul className="grid gap-1">{lines.map((x) => <li key={x}>{x}</li>)}</ul>}
-                {l.activated.length > 0 && (
-                  <ul className="mt-1 grid gap-1 border-t pt-2 text-muted-foreground">
-                    {l.activated.map((x) => (
-                      <li key={x.id} className="whitespace-pre-wrap">
-                        • {x.text}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </>
-            )
-          })()}
-        </div>
-      </section>
+      <div className="grid content-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid content-start gap-5">
+          <OpsPanel id="coord-keys" title={a.coordKeysTitle} meta={o.keys.length > 0 ? o.keys.length : undefined}>
+            <p className="mb-4 max-w-[68ch] text-sm text-muted-foreground">{a.coordKeysText}</p>
+            <Keys
+              apiUrl={`${env.publicUrl()}/api/coordinator/v1`}
+              keys={o.keys.map((k) => ({ id: k.id, name: k.name, hint: k.hint, scope: k.scope, created: when(k.createdAt), lastUsed: k.lastUsedAt ? when(k.lastUsedAt) : null }))}
+            />
+          </OpsPanel>
 
-      <section aria-labelledby="coord-drafts" className="grid gap-3">
-        <h2 id="coord-drafts" className="text-lg">
-          {fmt(a.coordDraftsTitle, { n: o.drafts.length })}
-        </h2>
-        <p className="text-sm text-muted-foreground">{a.coordDraftsText}</p>
-        <div className="grid gap-3 rounded-md bg-card p-4 shadow-card sm:p-5">
-          <Drafts
-            showAgent={agents.length > 1}
-            drafts={o.drafts.map((d) => ({ id: d.id, kind: d.kind, question: d.question, answer: d.answer, when: when(d.createdAt), agent: d.agent }))}
-          />
-        </div>
-      </section>
+          <OpsPanel id="coord-drafts" title={fmt(a.coordDraftsTitle, { n: o.drafts.length })} tone={o.drafts.length > 0 ? "amber" : undefined}>
+            <p className="mb-4 max-w-[68ch] text-sm text-muted-foreground">{a.coordDraftsText}</p>
+            <Drafts
+              showAgent={agents.length > 1}
+              drafts={o.drafts.map((d) => ({ id: d.id, kind: d.kind, question: d.question, answer: d.answer, when: when(d.createdAt), agent: d.agent }))}
+            />
+          </OpsPanel>
 
-      <section aria-labelledby="coord-notes" className="grid gap-3">
-        <h2 id="coord-notes" className="text-lg">
-          {a.coordNotesTitle}
-        </h2>
-        <div className="grid gap-2 rounded-md bg-card p-4 shadow-card sm:p-5">
-          {o.notes.length === 0 ? (
-            <p className="rounded-md bg-muted/50 p-3 text-sm text-muted-foreground">{a.coordNotesEmpty}</p>
-          ) : (
-            <ul className="grid gap-2">
-              {o.notes.map((n) => (
-                <li key={n.id} className="grid gap-1 rounded-md border p-3 text-sm">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    <StickyNoteIcon className="size-3.5" aria-hidden />
-                    <Link href={`/inbox?c=${n.contactId}`} className="font-medium text-foreground hover:underline">
-                      {n.contact ?? a.coordContactFallback}
-                    </Link>
-                    <span>· {when(n.at)}</span>
-                  </div>
-                  <p className="whitespace-pre-wrap">{n.text}</p>
-                </li>
-              ))}
-            </ul>
-          )}
+          <OpsPanel id="coord-notes" title={a.coordNotesTitle} meta={o.notes.length > 0 ? o.notes.length : undefined}>
+            {o.notes.length === 0 ? (
+              <OpsEmpty>{a.coordNotesEmpty}</OpsEmpty>
+            ) : (
+              <ul className="grid">
+                {o.notes.map((n) => (
+                  <OpsRow key={n.id}>
+                    <div className="mb-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                      <StickyNoteIcon className="size-3.5" aria-hidden />
+                      <Link href={`/inbox?c=${n.contactId}`} className="font-medium text-foreground hover:underline">
+                        {n.contact ?? a.coordContactFallback}
+                      </Link>
+                      <span>· {when(n.at)}</span>
+                    </div>
+                    <p className="whitespace-pre-wrap text-foreground">{n.text}</p>
+                  </OpsRow>
+                ))}
+              </ul>
+            )}
+          </OpsPanel>
         </div>
-      </section>
 
-      <section aria-labelledby="coord-spend" className="grid gap-3">
-        <h2 id="coord-spend" className="text-lg">
-          {a.coordSpendTitle}
-        </h2>
-        <div className="grid gap-1 rounded-md bg-card p-4 text-sm shadow-card sm:p-5">
-          <p>{fmt(a.coordSpendToday, { today: usd(o.spendTodayUsd) })}</p>
-          <p className="text-muted-foreground">
-            {o.monthlyBudgetUsd > 0
-              ? fmt(a.spend, { spent: o.spendMonthUsd.toFixed(2), budget: o.monthlyBudgetUsd.toFixed(2) })
-              : fmt(a.spendNoLimit, { spent: o.spendMonthUsd.toFixed(2) })}
-          </p>
+        <div className="grid content-start gap-5">
+          <OpsPanel id="coord-spend" title={a.coordSpendTitle} tone={o.monthlyBudgetUsd > 0 && o.spendMonthUsd >= o.monthlyBudgetUsd ? "red" : undefined}>
+            <p className="text-2xl leading-none font-medium tabular-nums">US$ {usd(o.spendTodayUsd)}</p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {o.monthlyBudgetUsd > 0
+                ? fmt(a.spend, { spent: o.spendMonthUsd.toFixed(2), budget: o.monthlyBudgetUsd.toFixed(2) })
+                : fmt(a.spendNoLimit, { spent: o.spendMonthUsd.toFixed(2) })}
+            </p>
+            {o.monthlyBudgetUsd > 0 && (
+              <div className="mt-3 h-1 overflow-hidden rounded-full bg-subtle">
+                <div
+                  className="h-full rounded-full bg-brand"
+                  style={{ width: `${Math.min(100, Math.round((o.spendMonthUsd / o.monthlyBudgetUsd) * 100))}%` }}
+                />
+              </div>
+            )}
+          </OpsPanel>
+
+          <OpsPanel id="coord-learn" title={a.coordLearnTitle}>
+            {learnLines.length === 0 ? (
+              <OpsEmpty>{a.coordLearnEmpty}</OpsEmpty>
+            ) : (
+              <ul className="grid gap-1.5 text-sm">
+                {learnLines.map((x) => (
+                  <li key={x} className="text-foreground">
+                    {x}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {l.activated.length > 0 && (
+              <ul className="mt-3 grid gap-1.5 border-t border-border pt-3 text-sm text-muted-foreground">
+                {l.activated.map((x) => (
+                  <li key={x.id} className="whitespace-pre-wrap">
+                    • {x.text}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </OpsPanel>
         </div>
-      </section>
+      </div>
     </div>
   )
 }

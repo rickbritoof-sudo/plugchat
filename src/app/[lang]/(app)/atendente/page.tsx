@@ -4,6 +4,7 @@ import { BotIcon, ChevronRightIcon, PlugZapIcon, UserRoundIcon } from "lucide-re
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Banner } from "@/components/mc/feedback"
+import { OpsSection } from "@/components/mc/ops"
 import { Page, PageHeader } from "@/components/mc/page-header"
 import { getDb } from "@/server/db"
 import { getT, pageTitle } from "@/server/i18n"
@@ -99,22 +100,12 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/aten
                         <p className="text-sm text-muted-foreground">{fmt(a.scheduleNow, { state: activeNow ? a.scheduleActive : a.scheduleIdle })}</p>
                       )}
                     </div>
-                    <section aria-labelledby="ai-accounts" className="grid gap-3">
-                      <div className="grid gap-1">
-                        <h3 id="ai-accounts" className="text-base font-medium">
-                          {a.agentAccountsTitle}
-                        </h3>
-                        <p className="text-sm text-muted-foreground">{a.agentAccountsText}</p>
-                      </div>
+                    <OpsSection id="ai-accounts" level={3} title={a.agentAccountsTitle}>
+                      <p className="-mt-1 text-sm text-muted-foreground">{a.agentAccountsText}</p>
                       <AgentAccounts agentId={agent.id} accounts={accounts} agents={names} />
-                    </section>
-                    <section aria-labelledby="ai-rules" className="grid gap-3">
-                      <div className="grid gap-1">
-                        <h3 id="ai-rules" className="text-base font-medium">
-                          {a.rulesTitle}
-                        </h3>
-                        <p className="text-sm text-muted-foreground">{a.rulesText}</p>
-                      </div>
+                    </OpsSection>
+                    <OpsSection id="ai-rules" level={3} title={a.rulesTitle}>
+                      <p className="-mt-1 text-sm text-muted-foreground">{a.rulesText}</p>
                       <ul className="workspace-surface grid gap-2 p-4 text-sm sm:p-5">
                         {rules.map((r) => (
                           <li key={r} className="flex items-start gap-2">
@@ -123,7 +114,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/aten
                           </li>
                         ))}
                       </ul>
-                    </section>
+                    </OpsSection>
                   </>
                 ),
                 knowledge: (

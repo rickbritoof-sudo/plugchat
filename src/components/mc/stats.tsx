@@ -44,7 +44,7 @@ export function Funnel({ steps }: { steps: { label: string; value: number }[] })
   const { locale, t } = useT()
   const max = Math.max(1, ...steps.map((s) => s.value))
   return (
-    <div className="rounded-2xl bg-card p-5 shadow-card">
+    <div className="workspace-surface p-5">
       <ol className="grid gap-3" aria-hidden>
         {steps.map((s, i) => {
           const prev = i > 0 ? steps[i - 1].value : null

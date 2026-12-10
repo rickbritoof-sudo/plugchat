@@ -3,6 +3,7 @@
 import { useTransition } from "react"
 import { BookOpenIcon, CheckIcon, ScaleIcon, XIcon } from "lucide-react"
 import { toast } from "sonner"
+import { OpsEmpty, OpsPill, OpsRow } from "@/components/mc/ops"
 import { Button } from "@/components/ui/button"
 import { useT } from "@/components/i18n"
 import { approveDraft, rejectDraft } from "./actions"
@@ -12,9 +13,9 @@ export type DraftView = { id: string; kind: "example" | "rule"; question: string
 export function Drafts({ drafts, showAgent }: { drafts: DraftView[]; showAgent: boolean }) {
   const { t } = useT()
   const a = t.ai
-  if (!drafts.length) return <p className="rounded-md bg-muted/50 p-3 text-sm text-muted-foreground">{a.coordDraftsEmpty}</p>
+  if (!drafts.length) return <OpsEmpty>{a.coordDraftsEmpty}</OpsEmpty>
   return (
-    <ul className="grid gap-2">
+    <ul className="grid">
       {drafts.map((d) => (
         <Draft key={d.id} draft={d} showAgent={showAgent} />
       ))}
@@ -34,15 +35,17 @@ function Draft({ draft: d, showAgent }: { draft: DraftView; showAgent: boolean }
     })
   const Icon = d.kind === "rule" ? ScaleIcon : BookOpenIcon
   return (
-    <li className="grid gap-2 rounded-md border p-3 text-sm">
-      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        <Icon className="size-3.5" aria-hidden />
-        <span className="font-medium text-foreground">{d.kind === "rule" ? a.lessonRule : a.lessonExample}</span>
-        {showAgent && d.agent && <span>· {d.agent}</span>}
-        <span>· {d.when}</span>
+    <OpsRow className="grid gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <OpsPill tone={d.kind === "rule" ? "blue" : "neutral"}>
+          <Icon className="size-3" aria-hidden />
+          {d.kind === "rule" ? a.lessonRule : a.lessonExample}
+        </OpsPill>
+        {showAgent && d.agent && <span className="text-xs text-muted-foreground">{d.agent}</span>}
+        <span className="text-xs text-muted-foreground tabular-nums">{d.when}</span>
       </div>
-      {d.kind === "example" && d.question && <p className="text-muted-foreground">“{d.question}”</p>}
-      <p className="whitespace-pre-wrap">{d.answer}</p>
+      {d.kind === "example" && d.question && <p className="text-sm text-muted-foreground">“{d.question}”</p>}
+      <p className="text-sm whitespace-pre-wrap text-foreground">{d.answer}</p>
       <div className="flex gap-1.5">
         <Button type="button" size="sm" loading={pending} onClick={() => run(() => approveDraft(d.id), a.coordApproved)}>
           <CheckIcon aria-hidden /> {a.coordApprove}
@@ -51,6 +54,6 @@ function Draft({ draft: d, showAgent }: { draft: DraftView; showAgent: boolean }
           <XIcon aria-hidden /> {a.coordReject}
         </Button>
       </div>
-    </li>
+    </OpsRow>
   )
 }

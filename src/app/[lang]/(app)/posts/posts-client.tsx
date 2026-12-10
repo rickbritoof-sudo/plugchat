@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
+import { OpsPanel } from "@/components/mc/ops"
 import { useT } from "@/components/i18n"
 import { fmt } from "@/lib/i18n/locale"
 import { zoneInputValue } from "@/lib/timezone"
@@ -16,9 +17,8 @@ export function Switches({ accountId, state, isPage }: { accountId: string; stat
   const { t } = useT()
   const [pending, start] = useTransition()
   return (
-    <section aria-label={t.posts.switchesTitle} className="grid gap-2 rounded-lg border p-3">
-      <h2 className="text-sm font-semibold">{t.posts.switchesTitle}</h2>
-      <p className="text-xs text-muted-foreground">{t.posts.switchesHint}</p>
+    <OpsPanel title={t.posts.switchesTitle}>
+      <p className="mb-2 text-xs text-muted-foreground">{t.posts.switchesHint}</p>
       <ul className="grid gap-2 sm:grid-cols-2">
         {MODULES.filter((m) => m !== "like_comments" || isPage).map((m) => (
           <li key={m} className="flex items-center justify-between gap-3 rounded-md bg-muted/50 px-3 py-2">
@@ -33,7 +33,7 @@ export function Switches({ accountId, state, isPage }: { accountId: string; stat
           </li>
         ))}
       </ul>
-    </section>
+    </OpsPanel>
   )
 }
 

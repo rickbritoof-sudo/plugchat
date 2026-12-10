@@ -5,6 +5,7 @@ import Link from "next/link"
 import { toast } from "sonner"
 import { CalendarDaysIcon, ClockIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { OpsSection } from "@/components/mc/ops"
 import { fmt } from "@/lib/i18n/locale"
 import { zoneDayKey, zoneInputValue } from "@/lib/timezone"
 import { cn } from "@/lib/utils"
@@ -105,12 +106,10 @@ export function PostCalendar({
   }
 
   return (
-    <section className="grid gap-3" aria-labelledby="calendario">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="calendario" className="flex items-center gap-2 text-base font-semibold">
-          <CalendarDaysIcon className="size-4 text-muted-foreground" aria-hidden />
-          {title}
-        </h2>
+    <OpsSection
+      id="calendario"
+      title={title}
+      action={
         <nav className="flex items-center gap-1 text-sm">
           <Link href={href(keyOf(prev))} className="inline-flex min-h-10 items-center rounded-full border px-3 hover:bg-muted">
             ← {labels.prev}
@@ -119,8 +118,10 @@ export function PostCalendar({
             {labels.next} →
           </Link>
         </nav>
-      </div>
-      <p className="text-sm text-muted-foreground">
+      }
+    >
+      <p className="-mt-1 flex items-center gap-2 text-sm text-muted-foreground">
+        <CalendarDaysIcon className="size-4 shrink-0" aria-hidden />
         {labels.hint} · {fmt(labels.count, { n: posts.length })}
       </p>
       <div role="grid" aria-label={labels.title} className="overflow-hidden rounded-xl border bg-card">
@@ -229,6 +230,6 @@ export function PostCalendar({
           </Button>
         </div>
       )}
-    </section>
+    </OpsSection>
   )
 }

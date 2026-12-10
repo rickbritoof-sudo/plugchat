@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { UploadIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { OpsPanel } from "@/components/mc/ops"
 import { useT } from "@/components/i18n"
 import { fmt } from "@/lib/i18n/locale"
 import {
@@ -198,23 +199,18 @@ export function UploadBatch({ accountId, username, platform }: { accountId: stri
       </Button>
       {notice && <p role="alert" className="text-sm text-destructive">{notice}</p>}
       {items.length > 0 && (
-        <div className="grid gap-4 rounded-lg border bg-card p-4">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-semibold">{t.posts.batchTitle}</h2>
-              <p className="text-sm text-muted-foreground">@{username}</p>
-            </div>
-            {supportsUploadCarousel(platform) && (
-              <label className="grid gap-1 text-sm">
-                {t.posts.batchMode}
-                <select className="h-11 rounded-md border bg-background px-2" value={carousel ? "carousel" : "separate"}
-                  disabled={sending || items.some((item) => item.ticket)} onChange={(e) => { setCarousel(e.target.value === "carousel"); setNotice("") }}>
-                  <option value="separate">{t.posts.batchSeparate}</option>
-                  <option value="carousel">{t.posts.batchCarousel}</option>
-                </select>
-              </label>
-            )}
-          </div>
+        <OpsPanel title={t.posts.batchTitle} meta={`@${username}`}>
+          <div className="grid gap-4">
+          {supportsUploadCarousel(platform) && (
+            <label className="grid gap-1 justify-self-end text-sm">
+              {t.posts.batchMode}
+              <select className="h-11 rounded-md border bg-background px-2" value={carousel ? "carousel" : "separate"}
+                disabled={sending || items.some((item) => item.ticket)} onChange={(e) => { setCarousel(e.target.value === "carousel"); setNotice("") }}>
+                <option value="separate">{t.posts.batchSeparate}</option>
+                <option value="carousel">{t.posts.batchCarousel}</option>
+              </select>
+            </label>
+          )}
           {carousel && <p className={wrongCount ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>{t.posts.uploadError_carouselCount}</p>}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div role="status" className="grid gap-1 text-sm">
@@ -280,7 +276,8 @@ export function UploadBatch({ accountId, username, platform }: { accountId: stri
               <Button className="min-h-11" size="sm" variant="outline" disabled={visiblePage + 1 >= pages} onClick={() => setPage(visiblePage + 1)}>{t.posts.batchNext}</Button>
             </div>
           )}
-        </div>
+          </div>
+        </OpsPanel>
       )}
     </section>
   )

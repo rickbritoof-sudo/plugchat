@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MailIcon } from "lucide-react";
 import { Banner, EmptyState } from "@/components/mc/feedback";
+import { OpsPanel, OpsPill, OpsRow } from "@/components/mc/ops";
 import { Page, PageHeader } from "@/components/mc/page-header";
 import { fmt } from "@/lib/i18n/locale";
 import { getDb } from "@/server/db";
@@ -29,66 +30,61 @@ async function Content() {
   );
   return (
     <>
-      <section className="grid gap-3 md:max-w-2xl" aria-labelledby="cfg">
-        <h2 id="cfg" className="font-medium">
-          {e.setupTitle}
-        </h2>
-        <Banner
-          tone={cfg.keyPresent ? "success" : "warning"}
-          title={cfg.keyPresent ? e.keyOk : e.keyMissing}
-        />
-        <ConfigForm
-          fromName={cfg.fromName}
-          fromAddress={cfg.fromAddress}
-          consentText={cfg.consentText}
-          dailyLimit={cfg.dailyLimit}
-        />
-      </section>
-      <section className="grid gap-3 md:max-w-2xl" aria-labelledby="camp">
-        <h2 id="camp" className="font-medium">
-          {e.campaignsTitle}
-        </h2>
-        {accounts.length > 0 ? (
-          <CampaignForm accounts={accounts} />
-        ) : (
-          <p className="text-sm text-muted-foreground">{e.noAccounts}</p>
-        )}
-        {campaigns.length === 0 ? (
-          <EmptyState
-            icon={MailIcon}
-            title={e.noCampaigns}
-            description={e.noCampaignsText}
+      <OpsPanel id="cfg" className="md:max-w-2xl" title={e.setupTitle}>
+        <div className="grid gap-3">
+          <Banner
+            tone={cfg.keyPresent ? "success" : "warning"}
+            title={cfg.keyPresent ? e.keyOk : e.keyMissing}
           />
-        ) : (
-          <ul className="grid gap-2">
-            {campaigns.map((c) => (
-              <li
-                key={c.id}
-                className="workspace-surface grid gap-2 p-4"
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate font-medium">
-                    {c.subject}
+          <ConfigForm
+            fromName={cfg.fromName}
+            fromAddress={cfg.fromAddress}
+            consentText={cfg.consentText}
+            dailyLimit={cfg.dailyLimit}
+          />
+        </div>
+      </OpsPanel>
+      <OpsPanel id="camp" className="md:max-w-2xl" title={e.campaignsTitle} meta={campaigns.length || undefined}>
+        <div className="grid gap-3">
+          {accounts.length > 0 ? (
+            <CampaignForm accounts={accounts} />
+          ) : (
+            <p className="text-sm text-muted-foreground">{e.noAccounts}</p>
+          )}
+          {campaigns.length === 0 ? (
+            <EmptyState
+              icon={MailIcon}
+              title={e.noCampaigns}
+              description={e.noCampaignsText}
+            />
+          ) : (
+            <ul className="grid">
+              {campaigns.map((c) => (
+                <OpsRow key={c.id} className="grid gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate font-medium">
+                      {c.subject}
+                    </span>
+                    <OpsPill>
+                      {(e as Record<string, string>)[`status_${c.status}`]}
+                    </OpsPill>
+                  </div>
+                  <span className="text-xs text-muted-foreground">
+                    @{c.username} ·{" "}
+                    {fmt(e.progress, {
+                      sent: c.sent,
+                      queued: c.queued,
+                      failed: c.failed,
+                      skipped: c.skipped,
+                    })}
                   </span>
-                  <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">
-                    {(e as Record<string, string>)[`status_${c.status}`]}
-                  </span>
-                </div>
-                <span className="text-xs text-muted-foreground">
-                  @{c.username} ·{" "}
-                  {fmt(e.progress, {
-                    sent: c.sent,
-                    queued: c.queued,
-                    failed: c.failed,
-                    skipped: c.skipped,
-                  })}
-                </span>
-                <CampaignButtons id={c.id} status={c.status} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+                  <CampaignButtons id={c.id} status={c.status} />
+                </OpsRow>
+              ))}
+            </ul>
+          )}
+        </div>
+      </OpsPanel>
     </>
   );
 }

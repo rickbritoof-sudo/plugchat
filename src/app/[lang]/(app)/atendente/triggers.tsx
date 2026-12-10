@@ -41,20 +41,20 @@ export function Triggers({
   const keywords = triggers.filter((x) => x.kind === "keyword")
   return (
     <div className="grid gap-3">
-      <div className="grid gap-3 rounded-md bg-card p-4 shadow-card sm:p-5">
+      <div className="grid gap-3 workspace-surface p-4 sm:p-5">
         <p className="text-sm text-muted-foreground">{a.trigText}</p>
         {!aiOn && <p className="rounded-md bg-muted/50 p-3 text-sm text-muted-foreground">{a.trigNeedAi}</p>}
         <Scope answerAll={answerAll} />
         <AnswerComments on={answerComments} />
       </div>
 
-      <div className="grid gap-3 rounded-md bg-card p-4 shadow-card sm:p-5">
+      <div className="grid gap-3 workspace-surface p-4 sm:p-5">
         <h3 className="font-medium">{a.trigStoriesTitle}</h3>
         <StoryCase kind="story_reply" current={story("story_reply")} />
         <StoryCase kind="story_mention" current={story("story_mention")} />
       </div>
 
-      <div className="grid gap-3 rounded-md bg-card p-4 shadow-card sm:p-5">
+      <div className="grid gap-3 workspace-surface p-4 sm:p-5">
         <h3 className="font-medium">{a.trigKeywordsTitle}</h3>
         <TriggerEditor mode="new" />
         {keywords.length === 0 ? (

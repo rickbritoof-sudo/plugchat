@@ -2,6 +2,7 @@ import Link from "next/link"
 import { Suspense } from "react"
 import { ChevronRightIcon, ClockIcon, FileTextIcon, LanguagesIcon, MailIcon, Share2Icon, ShieldCheckIcon, TagIcon } from "lucide-react"
 import { Page, PageHeader } from "@/components/mc/page-header"
+import { OpsPanel } from "@/components/mc/ops"
 import { Skeleton } from "@/components/ui/skeleton"
 import { getT, pageTitle } from "@/server/i18n"
 import { requireUser } from "@/server/session"
@@ -14,18 +15,15 @@ async function TimezoneSection() {
   const [{ t }, user] = await Promise.all([getT(), requireUser()])
   const s = t.settings
   return (
-    <section aria-labelledby="fuso" className="workspace-surface flex flex-wrap items-center gap-3 p-4 md:max-w-2xl">
-      <ClockIcon className="size-5 text-muted-foreground" aria-hidden />
-      <span className="grid min-w-0 flex-1">
-        <h2 id="fuso" className="font-medium">
-          {s.timezone}
-        </h2>
-        <span className="text-xs text-muted-foreground">{s.timezoneText}</span>
-      </span>
-      <div className="w-full sm:w-72">
-        <TimezoneForm current={user.timezone} />
+    <OpsPanel id="fuso" className="md:max-w-2xl" title={s.timezone}>
+      <div className="flex flex-wrap items-center gap-3">
+        <ClockIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+        <span className="min-w-0 flex-1 text-xs text-muted-foreground">{s.timezoneText}</span>
+        <div className="w-full sm:w-72">
+          <TimezoneForm current={user.timezone} />
+        </div>
       </div>
-    </section>
+    </OpsPanel>
   )
 }
 
@@ -66,16 +64,13 @@ export default async function SettingsPage() {
           </li>
         ))}
       </ul>
-      <section aria-labelledby="idioma" className="workspace-surface flex flex-wrap items-center gap-3 p-4 md:max-w-2xl">
-        <LanguagesIcon className="size-5 text-muted-foreground" aria-hidden />
-        <span className="grid flex-1">
-          <h2 id="idioma" className="font-medium">
-            {s.language}
-          </h2>
-          <span className="text-xs text-muted-foreground">{s.languageText}</span>
-        </span>
-        <LanguageSelect />
-      </section>
+      <OpsPanel id="idioma" className="md:max-w-2xl" title={s.language}>
+        <div className="flex flex-wrap items-center gap-3">
+          <LanguagesIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+          <span className="min-w-0 flex-1 text-xs text-muted-foreground">{s.languageText}</span>
+          <LanguageSelect />
+        </div>
+      </OpsPanel>
       <Suspense fallback={<Skeleton className="h-28 w-full rounded-xl md:max-w-2xl" />}>
         <TimezoneSection />
       </Suspense>

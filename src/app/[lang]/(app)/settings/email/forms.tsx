@@ -36,7 +36,7 @@ export function ConfigForm(p: {
   return (
     <form
       action={action}
-      className="grid gap-4 rounded-md bg-card p-4 shadow-card sm:p-5"
+      className="grid gap-4"
     >
       <label className="grid gap-1.5 text-sm font-medium">
         {e.fromName}
@@ -109,9 +109,8 @@ export function CampaignForm({
   return (
     <form
       action={action}
-      className="grid gap-4 rounded-md bg-card p-4 shadow-card sm:p-5"
+      className="grid gap-4"
     >
-      <h2 className="font-medium">{e.newCampaign}</h2>
       <label className="grid gap-1.5 text-sm font-medium sm:max-w-72">
         {e.account}
         <select

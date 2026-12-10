@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { buttonVariants } from "@/components/ui/button"
+import { OpsEmpty, OpsSection } from "@/components/mc/ops"
 import type { Graph } from "@/server/engine/graph"
 import { layoutGraph } from "@/lib/flow/layout"
 import type { FlowSteps, StuckPerson } from "@/server/flow-steps"
@@ -30,15 +31,11 @@ export function FlowStepsPanel({
   const max = Math.max(1, ...steps.steps.map((s) => s.reached))
   const name = (nodeId: string) => nodeNames[nodeId] ?? nodeId
   return (
-    <section aria-labelledby="etapas" className="grid gap-3">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h2 id="etapas" className="text-lg">
-            {t.stepsTitle}
-          </h2>
-          <p className="text-sm text-muted-foreground">{t.stepsHint}</p>
-        </div>
-        <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+    <OpsSection
+      id="etapas"
+      title={t.stepsTitle}
+      action={
+        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
           {t.stepsStuckAfter}
           {[6, 24, 72].map((h) => (
             <Link
@@ -51,11 +48,13 @@ export function FlowStepsPanel({
             </Link>
           ))}
         </div>
-      </div>
+      }
+    >
+      <p className="-mt-1 text-sm text-muted-foreground">{t.stepsHint}</p>
       {!steps.steps.length ? (
-        <p className="rounded-2xl bg-card p-4 text-sm text-muted-foreground shadow-card">{t.stepsNone}</p>
+        <OpsEmpty>{t.stepsNone}</OpsEmpty>
       ) : (
-        <ol className="grid gap-2 rounded-2xl bg-card p-4 shadow-card">
+        <ol className="grid gap-2 workspace-surface p-4">
           {order.map((n) => {
             const s = stat.get(n.id)
             const reached = s?.reached ?? 0
@@ -81,11 +80,11 @@ export function FlowStepsPanel({
       )}
       {people.length > 0 && (
         <div className="grid gap-2">
-          <h3 className="text-sm font-medium">
+          <h3 className="text-[0.6875rem] leading-none font-medium tracking-wide text-muted-foreground uppercase">
             {t.stepsPeople} ({t.stepsStuckAfter} {steps.stuckHours}
             {t.stepsHourUnit})
           </h3>
-          <ul className="grid gap-1.5 rounded-2xl bg-card p-2 shadow-card">
+          <ul className="grid gap-1.5 workspace-surface p-2">
             {people.map((p) => (
               <li key={p.contactId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-sm hover:bg-muted">
                 <span>
@@ -102,6 +101,6 @@ export function FlowStepsPanel({
           </ul>
         </div>
       )}
-    </section>
+    </OpsSection>
   )
 }

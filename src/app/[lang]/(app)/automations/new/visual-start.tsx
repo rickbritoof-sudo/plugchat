@@ -23,7 +23,7 @@ export function VisualStart({ accounts }: { accounts: { id: string; username: st
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
       <form
-        className="grid content-start gap-4 rounded-md bg-card p-4 shadow-card"
+        className="grid content-start gap-4 workspace-surface p-4"
         onSubmit={(e) => {
           e.preventDefault()
           if (!name.trim()) return void toast.error(t.fixBeforePublish)

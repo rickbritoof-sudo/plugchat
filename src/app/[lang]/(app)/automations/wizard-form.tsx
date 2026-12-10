@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch"
 import { CountedTextarea } from "@/components/mc/counted-textarea"
 import { KeywordChips } from "@/components/mc/keyword-chips"
 import { OptionGroup } from "@/components/mc/option-group"
+import { OpsPanel } from "@/components/mc/ops"
 import { PhonePreview } from "@/components/mc/phone-preview"
 import { PostPicker } from "@/components/mc/post-picker"
 import { StatusBadge } from "@/components/mc/status-badge"
@@ -27,27 +28,21 @@ type Account = { id: string; username: string }
 function Section({ id, title, hint, issues, aside, children }: { id: string; title: string; hint?: string; issues: WizardIssue[]; aside?: ReactNode; children: ReactNode }) {
   const mine = issues.filter((i) => i.field === id)
   return (
-    <section id={`s-${id}`} aria-labelledby={`h-${id}`} className="grid gap-3 rounded-md bg-card p-4 shadow-card">
-      <div className="flex items-start justify-between gap-3">
-        <div className="grid gap-0.5">
-          <h2 id={`h-${id}`} className="text-lg">
-            {title}
-          </h2>
-          {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-        </div>
-        {aside}
+    <OpsPanel id={`s-${id}`} title={title} action={aside}>
+      {hint && <p className="mb-2 text-xs text-muted-foreground">{hint}</p>}
+      <div className="grid gap-3">
+        {children}
+        {mine.length > 0 && (
+          <ul className="grid gap-1" aria-live="polite">
+            {mine.map((i) => (
+              <li key={i.message} className="flex gap-2 rounded-sm bg-danger-subtle px-3 py-2 text-xs text-destructive">
+                <TriangleAlertIcon className="size-4 shrink-0" aria-hidden /> {i.message}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
-      {children}
-      {mine.length > 0 && (
-        <ul className="grid gap-1" aria-live="polite">
-          {mine.map((i) => (
-            <li key={i.message} className="flex gap-2 rounded-sm bg-danger-subtle px-3 py-2 text-xs text-destructive">
-              <TriangleAlertIcon className="size-4 shrink-0" aria-hidden /> {i.message}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    </OpsPanel>
   )
 }
 
