@@ -1,5 +1,6 @@
 import { MessageCircleIcon } from "lucide-react"
 import { AccountDirectory } from "@/components/mc/account-picker"
+import { OpsPanel } from "@/components/mc/ops"
 import { StatusBadge } from "@/components/mc/status-badge"
 import { Button } from "@/components/ui/button"
 import { getSetting } from "@/server/config"
@@ -19,18 +20,18 @@ export async function WhatsAppCard({ origin }: { origin: string }) {
   ])
   const t = all.whatsapp
   return (
-    <section aria-labelledby="whatsapp" className="grid min-w-0 content-start gap-4 rounded-xl border border-border bg-card p-3.5 sm:p-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-md bg-[#25d366] text-white">
-          <MessageCircleIcon className="size-5" aria-hidden />
+    <OpsPanel
+      id="whatsapp"
+      title={t.title}
+      meta={
+        <span className="grid size-6 place-items-center rounded bg-[#25d366] text-white">
+          <MessageCircleIcon className="size-3.5" aria-hidden />
         </span>
-        <span className="grid min-w-0 flex-1 basis-40 gap-0.5">
-          <h2 id="whatsapp" className="text-base font-semibold">
-            {t.title}
-          </h2>
-          <span className="text-xs text-muted-foreground">{t.text}</span>
-        </span>
-      </div>
+      }
+      className="min-w-0"
+    >
+      <div className="grid content-start gap-3.5">
+      <p className="text-xs text-muted-foreground">{t.text}</p>
       {verified ? (
         <StatusBadge className="w-fit" status="live" label={t.webhookOk} />
       ) : (
@@ -74,6 +75,7 @@ export async function WhatsAppCard({ origin }: { origin: string }) {
           ),
         }))} />
       )}
-    </section>
+      </div>
+    </OpsPanel>
   )
 }

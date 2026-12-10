@@ -113,7 +113,7 @@ export function ConversationActions({
   const t = useT().t.inbox
   const run = (fn: () => Promise<unknown>) => start(async () => void (await fn()))
   return (
-    <div className="flex items-center gap-1">
+    <div className="ml-auto flex items-center gap-1">
       <Button
         variant="ghost"
         size="icon-sm"
@@ -122,7 +122,7 @@ export function ConversationActions({
         onClick={() => run(() => toggleStar(id))}
         disabled={pending}
       >
-        <StarIcon className={cn(starred && "fill-current text-[#e5a50a]")} />
+        <StarIcon className={cn(starred && "fill-current text-warning")} />
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger
@@ -194,7 +194,7 @@ export function InboxComposer({ id, hoursLeft, name }: { id: string; hoursLeft: 
 
   return (
     <form
-      className={cn("border-t border-border bg-card", tab === "note" && "bg-[#fffbea]")}
+      className={cn("border-t border-border bg-card", tab === "note" && "bg-warning-subtle/50")}
       onSubmit={(e) => {
         e.preventDefault()
         submit()

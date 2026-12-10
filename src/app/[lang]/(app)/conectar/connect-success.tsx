@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { ArrowRightIcon, CalendarClockIcon, CheckIcon, InboxIcon, WorkflowIcon } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { OpsPanel, OpsSection } from "@/components/mc/ops"
 import { StatusBadge, type Status } from "@/components/mc/status-badge"
 import type { Messages } from "@/lib/i18n"
 import type { AccountRow } from "@/server/queries"
@@ -45,72 +46,70 @@ export function ConnectSuccess({
   ]
 
   return (
-    <section
-      aria-labelledby="connected-title"
-      className="grid gap-4 rounded-xl border border-success/40 bg-success-subtle/50 p-4 sm:p-5"
-    >
-      <div className="flex flex-wrap items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-success text-white" aria-hidden>
-          <CheckIcon className="size-5" />
+    <OpsPanel
+      id="connected"
+      title={facebook ? all.facebook.connectedTitle : t.connectedTitle}
+      tone="green"
+      meta={
+        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-success text-white" aria-hidden>
+          <CheckIcon className="size-3.5" />
         </span>
-        <div className="grid min-w-0 flex-1 gap-1">
-          <h2 id="connected-title" className="text-lg font-semibold">
-            {facebook ? all.facebook.connectedTitle : t.connectedTitle}
-          </h2>
-          <p className="text-sm text-foreground/80">
-            {facebook ? all.facebook.connectedText : t.connectedText}
-          </p>
-        </div>
-      </div>
+      }
+    >
+      <div className="grid gap-4">
+        <p className="text-sm text-muted-foreground">
+          {facebook ? all.facebook.connectedText : t.connectedText}
+        </p>
 
-      {accounts.length > 0 && (
-        <div className="grid gap-2">
-          <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{accounts.length === 1 ? t.connectedAccount : t.connectedAccounts}</h3>
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {accounts.map((account) => {
-              const status = statusOf(account, t)
-              return (
-                <li key={account.id} className="flex items-center gap-2.5 rounded-lg border border-border bg-card px-3 py-2">
-                  <Avatar size="sm">
-                    {account.profile_pic_url && <AvatarImage src={account.profile_pic_url} alt="" />}
-                    <AvatarFallback>{account.username.slice(0, 1).toUpperCase()}</AvatarFallback>
-                  </Avatar>
-                  <span className="min-w-0 flex-1 text-sm font-semibold wrap-anywhere">@{account.username}</span>
-                  <StatusBadge status={status.status} label={status.label} />
+        {accounts.length > 0 && (
+          <div className="grid gap-2">
+            <h3 className="text-[0.6875rem] leading-none font-medium tracking-wide text-muted-foreground uppercase">
+              {accounts.length === 1 ? t.connectedAccount : t.connectedAccounts}
+            </h3>
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {accounts.map((account) => {
+                const status = statusOf(account, t)
+                return (
+                  <li key={account.id} className="flex items-center gap-2.5 rounded-lg bg-subtle/50 px-3 py-2">
+                    <Avatar size="sm">
+                      {account.profile_pic_url && <AvatarImage src={account.profile_pic_url} alt="" />}
+                      <AvatarFallback>{account.username.slice(0, 1).toUpperCase()}</AvatarFallback>
+                    </Avatar>
+                    <span className="min-w-0 flex-1 text-sm font-medium wrap-anywhere">@{account.username}</span>
+                    <StatusBadge status={status.status} label={status.label} />
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        )}
+
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <OpsSection level={3} id="connected-tz" title={t.tzTitle} className="gap-2">
+            <p className="text-xs text-muted-foreground">{t.tzText}</p>
+            <TimezoneForm current={timezone} />
+          </OpsSection>
+          <OpsSection level={3} id="connected-next" title={t.nextTitle} className="gap-1">
+            <ul className="grid gap-0.5">
+              {shortcuts.map(({ href, icon: Icon, title, text }) => (
+                <li key={href}>
+                  <Link href={href} className="group flex items-start gap-2.5 rounded-md px-2 py-2 hover:bg-subtle">
+                    <Icon className="mt-0.5 size-4 shrink-0 text-link" aria-hidden />
+                    <span className="grid min-w-0 flex-1 gap-0.5">
+                      <span className="text-sm font-medium">{title}</span>
+                      <span className="text-xs text-muted-foreground">{text}</span>
+                    </span>
+                    <ArrowRightIcon
+                      className="mt-0.5 size-4 shrink-0 text-muted-foreground motion-safe:transition-transform group-hover:translate-x-0.5"
+                      aria-hidden
+                    />
+                  </Link>
                 </li>
-              )
-            })}
-          </ul>
-        </div>
-      )}
-
-      <div className="grid items-start gap-3 lg:grid-cols-2">
-        <div className="grid content-start gap-2 rounded-lg border border-border bg-card p-3.5">
-          <h3 className="text-sm font-semibold">{t.tzTitle}</h3>
-          <p className="text-xs text-muted-foreground">{t.tzText}</p>
-          <TimezoneForm current={timezone} />
-        </div>
-        <div className="grid content-start gap-1 rounded-lg border border-border bg-card p-3.5">
-          <h3 className="pb-1 text-sm font-semibold">{t.nextTitle}</h3>
-          <ul className="grid gap-0.5">
-            {shortcuts.map(({ href, icon: Icon, title, text }) => (
-              <li key={href}>
-                <Link href={href} className="group flex items-start gap-2.5 rounded-md px-2 py-2 hover:bg-subtle">
-                  <Icon className="mt-0.5 size-4 shrink-0 text-link" aria-hidden />
-                  <span className="grid min-w-0 flex-1 gap-0.5">
-                    <span className="text-sm font-semibold">{title}</span>
-                    <span className="text-xs text-muted-foreground">{text}</span>
-                  </span>
-                  <ArrowRightIcon
-                    className="mt-0.5 size-4 shrink-0 text-muted-foreground motion-safe:transition-transform group-hover:translate-x-0.5"
-                    aria-hidden
-                  />
-                </Link>
-              </li>
-            ))}
-          </ul>
+              ))}
+            </ul>
+          </OpsSection>
         </div>
       </div>
-    </section>
+    </OpsPanel>
   )
 }

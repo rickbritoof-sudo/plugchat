@@ -1,5 +1,6 @@
 import { AtSignIcon } from "lucide-react"
 import { AccountPicker } from "@/components/mc/account-picker"
+import { OpsPanel } from "@/components/mc/ops"
 import { buttonVariants } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { cn } from "@/lib/utils"
@@ -44,23 +45,25 @@ export async function ThreadsCard({ origin, searchParams }: { origin: string; se
   const t = all.threads
   const gapText: Record<ThreadsGap, string> = { publish_permission: t.gapPublish, token_expired: t.gapToken }
   return (
-    <section aria-labelledby="threads" className="grid min-w-0 content-start gap-4 rounded-xl border border-border bg-card p-3.5 sm:p-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-md bg-black text-white">
-          <AtSignIcon className="size-5" aria-hidden />
+    <OpsPanel
+      id="threads"
+      title={t.title}
+      meta={
+        <span className="grid size-6 place-items-center rounded bg-black text-white">
+          <AtSignIcon className="size-3.5" aria-hidden />
         </span>
-        <span className="grid min-w-0 flex-1 basis-40 gap-0.5">
-          <h2 id="threads" className="text-base font-semibold">
-            {t.title}
-          </h2>
-          <span className="text-xs text-muted-foreground">{t.text}</span>
-        </span>
-        {app && (
-          <a href="/api/threads/connect" className={cn(buttonVariants(), "min-h-11")}>
+      }
+      action={
+        app && (
+          <a href="/api/threads/connect" className={cn(buttonVariants({ size: "sm" }), "min-h-9")}>
             {accounts.length ? t.connectMore : t.connect}
           </a>
-        )}
-      </div>
+        )
+      }
+      className="min-w-0"
+    >
+      <div className="grid content-start gap-3.5">
+      <p className="text-xs text-muted-foreground">{t.text}</p>
       {!account ? (
         <p className="text-sm text-muted-foreground">{t.noAccounts}</p>
       ) : (
@@ -112,6 +115,7 @@ export async function ThreadsCard({ origin, searchParams }: { origin: string; se
         <p className="text-muted-foreground">{t.redirectHelp}</p>
         <CopyField label="redirect_uri" value={`${origin}/api/threads/callback`} />
       </details>
-    </section>
+      </div>
+    </OpsPanel>
   )
 }

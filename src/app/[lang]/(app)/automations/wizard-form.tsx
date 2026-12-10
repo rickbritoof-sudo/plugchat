@@ -241,7 +241,7 @@ export function WizardForm({
                           type="button"
                           aria-label={p.caption ? fmt(t.removeNamed, { name: p.caption.slice(0, 30) }) : t.removeThisPost}
                           onClick={() => set("posts", w.posts.filter((x) => x.id !== p.id))}
-                          className="absolute -top-1.5 -right-1.5 grid size-6 place-items-center rounded-full border border-border bg-card shadow-card hover:bg-muted"
+                          className="absolute -top-1.5 -right-1.5 grid size-6 place-items-center rounded-full border border-border bg-card hover:bg-muted"
                         >
                           <XIcon className="size-3.5" />
                         </button>

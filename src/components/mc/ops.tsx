@@ -131,9 +131,20 @@ export function OpsStats({ children, className }: { children: ReactNode; classNa
 }
 
 /** Tinted state pill. Same shape everywhere; only the tone changes. */
-export function OpsPill({ tone = "neutral", children, className }: { tone?: OpsTone; children: ReactNode; className?: string }) {
+export function OpsPill({
+  tone = "neutral",
+  title,
+  children,
+  className,
+}: {
+  tone?: OpsTone
+  title?: string
+  children: ReactNode
+  className?: string
+}) {
   return (
     <span
+      title={title}
       className={cn(
         "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.6875rem] leading-normal font-medium whitespace-nowrap",
         TONE[tone],

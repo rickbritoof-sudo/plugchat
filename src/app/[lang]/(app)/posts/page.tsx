@@ -6,6 +6,7 @@ import { AccountPicker } from "@/components/mc/account-picker"
 import { FeedPreview } from "./feed-preview"
 import { Banner, EmptyState } from "@/components/mc/feedback"
 import { Page, PageHeader } from "@/components/mc/page-header"
+import { OpsPill } from "@/components/mc/ops"
 import { StatusBadge, type Status } from "@/components/mc/status-badge"
 import { cn } from "@/lib/utils"
 import { fmt } from "@/lib/i18n/locale"
@@ -259,16 +260,16 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
                         <span className="inline-flex items-center gap-1" title={t.posts.feedContacts}>
                           <UsersIcon className="size-3.5" aria-hidden /> {it.stat.contacts}
                         </span>
-                        <span className="rounded-full bg-[#DDF3E8] px-2 py-0.5 font-medium text-[#0F5C38]" title={t.posts.feedLeadsHint}>
+                        <OpsPill tone="green" className="font-medium" title={t.posts.feedLeadsHint}>
                           {fmt(t.posts.feedLeads, { n: it.stat.leads })}
-                        </span>
+                        </OpsPill>
                       </p>
                       {it.stat.automations.length > 0 && (
                         <p className="flex flex-wrap gap-1">
                           {it.stat.automations.map((n) => (
-                            <span key={n} className="truncate rounded-full bg-[#E6EBFE] px-2 py-0.5 text-xs text-[#1F34B0]">
+                            <OpsPill key={n} tone="blue" className="max-w-full truncate">
                               {n}
-                            </span>
+                            </OpsPill>
                           ))}
                         </p>
                       )}

@@ -8,6 +8,7 @@ import { ChannelBadge, FacebookGlyph, InstagramGlyph, WhatsAppGlyph } from "@/co
 import { AccountDirectory } from "@/components/mc/account-picker"
 import { Banner } from "@/components/mc/feedback"
 import { Page, PageHeader } from "@/components/mc/page-header"
+import { OpsPanel, OpsSection } from "@/components/mc/ops"
 import { StatusBadge } from "@/components/mc/status-badge"
 import { daysLeft, num } from "@/lib/format"
 import { accountLabel } from "@/lib/account-label"
@@ -213,14 +214,12 @@ async function MetaChannel({ platform, accounts, userId, all }: {
     : (accounts.length ? f.connectMore : f.connect)
 
   return (
-    <section id={platform === "facebook" ? "facebook-accounts" : "instagram"} aria-labelledby="network-heading" className="grid min-w-0 content-start gap-4 rounded-xl border border-border bg-card p-3.5 sm:p-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <ChannelBadge channel={platform} className="size-9 rounded-lg" />
-        <div className="grid min-w-0 flex-1 basis-40 gap-0.5">
-          <h2 id="network-heading" className="text-base font-semibold">{name}</h2>
-          <p className="text-xs text-muted-foreground">{instagram ? t.igText : f.cardText}</p>
-        </div>
-        {app ? (
+    <OpsPanel
+      id={platform === "facebook" ? "facebook-accounts" : "instagram"}
+      title={name}
+      meta={<ChannelBadge channel={platform} className="size-6 rounded" />}
+      action={
+        app ? (
           <ConnectButton
             platform={platform}
             href={href}
@@ -228,11 +227,15 @@ async function MetaChannel({ platform, accounts, userId, all }: {
             guideHref={`/conectar?canal=${platform}&setup=${platform}#${guide}`}
           />
         ) : (
-          <Link href={`/conectar?canal=${platform}&setup=${platform}#${guide}`} prefetch={false} className={cn(buttonVariants({ variant: "outline" }), "min-h-11")}>
+          <Link href={`/conectar?canal=${platform}&setup=${platform}#${guide}`} prefetch={false} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-h-9")}>
             {instagram ? t.instagramSetup : t.facebookSetup}
           </Link>
-        )}
-      </div>
+        )
+      }
+      className="min-w-0"
+    >
+      <div className="grid content-start gap-3.5">
+      <p className="text-xs text-muted-foreground">{instagram ? t.igText : f.cardText}</p>
       {accounts.length ? (
         <AccountList accounts={accounts} t={t} reconnectHref={href} agents={agents} />
       ) : (
@@ -240,7 +243,8 @@ async function MetaChannel({ platform, accounts, userId, all }: {
           {t.emptyDirectory}
         </p>
       )}
-    </section>
+      </div>
+    </OpsPanel>
   )
 }
 
@@ -302,7 +306,7 @@ function StepCard({ n, step, current, open, t }: { n: number; step: Step; curren
       <details
         open={open}
         className={cn(
-          "group rounded-lg bg-card shadow-card",
+          "group rounded-lg border border-border bg-card",
           current && "ring-2 ring-brand/50",
         )}
       >
@@ -501,22 +505,17 @@ async function Guide() {
   const done = steps.filter((s) => s.done).length
 
   return (
-    <section aria-labelledby="guia-instagram" className="grid gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="grid gap-1">
-          <h2 id="guia-instagram" className="text-lg">
-            {connected ? t.guideDone : t.guideTitle}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {currentIndex === -1
-              ? t.allDone
-              : fmt(t.progress, { done, total: steps.length })}
-          </p>
-        </div>
-        <a href={META_APPS} target="_blank" rel="noreferrer" className="text-sm font-semibold text-link hover:underline">
+    <OpsSection
+      id="guia-instagram"
+      title={connected ? t.guideDone : t.guideTitle}
+      meta={currentIndex === -1 ? t.allDone : fmt(t.progress, { done, total: steps.length })}
+      action={
+        <a href={META_APPS} target="_blank" rel="noreferrer" className="text-xs font-medium text-link hover:underline">
           {t.myApps}
         </a>
-      </div>
+      }
+      className="gap-4"
+    >
       {!isPublic && (
         <Banner tone="warning" title={t.publicTitle}>
           {fmt(t.publicText, { url })}
@@ -536,7 +535,7 @@ async function Guide() {
         ))}
       </ol>
       <p className="text-xs text-muted-foreground">{t.metaChanges}</p>
-    </section>
+    </OpsSection>
   )
 }
 
@@ -645,13 +644,13 @@ async function FacebookGuide() {
   ]
   const currentIndex = steps.findIndex((s) => !s.done)
   return (
-    <section aria-labelledby="guia-facebook" className="grid gap-4">
-      <div className="grid gap-1">
-        <h2 id="guia-facebook" className="flex items-center gap-2 text-lg">
-          <ChannelBadge channel="facebook" className="size-7" /> {f.guideTitle}
-        </h2>
-        <p className="text-sm text-muted-foreground">{f.guideIntro}</p>
-      </div>
+    <OpsSection
+      id="guia-facebook"
+      title={f.guideTitle}
+      meta={<ChannelBadge channel="facebook" className="size-4 rounded" />}
+      className="gap-4"
+    >
+      <p className="text-sm text-muted-foreground">{f.guideIntro}</p>
       <ol className="grid gap-3">
         {steps.map((s, i) => (
           <StepCard
@@ -664,7 +663,7 @@ async function FacebookGuide() {
           />
         ))}
       </ol>
-    </section>
+    </OpsSection>
   )
 }
 
@@ -672,8 +671,7 @@ async function NetworkSetup({ searchParams }: { searchParams: PageProps<"/[lang]
   const [params, { t: all }] = await Promise.all([searchParams, getT()])
   const t = all.conectar
   return (
-    <section aria-labelledby="network-setup" className="grid min-w-0 gap-2">
-      <h2 id="network-setup" className="text-base font-semibold">{t.setupTitle}</h2>
+    <OpsSection id="network-setup" title={t.setupTitle} className="min-w-0 gap-2">
       <details id="guia" open={params.setup === "instagram"} className="group/guide scroll-mt-6 rounded-xl border border-border bg-card">
         <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-3.5 text-sm font-semibold hover:bg-subtle/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
           {t.instagramSetup}
@@ -702,7 +700,7 @@ async function NetworkSetup({ searchParams }: { searchParams: PageProps<"/[lang]
         <StatusBadge status="draft" label={all.common.comingSoon} />
         <p className="basis-full text-xs text-muted-foreground sm:basis-auto">{t.tiktokText}</p>
       </div>
-    </section>
+    </OpsSection>
   )
 }
 

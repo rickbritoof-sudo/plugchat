@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { useT } from "@/components/i18n"
 import { ContactAvatar, type AvatarChannel } from "@/components/mc/contact-avatar"
-import { cn } from "@/lib/utils"
+import { OpsPanel } from "@/components/mc/ops"
 import type { Stage } from "@/server/crm"
 import { createStage, moveCard, removeStage, renameStage, reorderStage, saveCardValue, setStageHumanOnly, type Result } from "./actions"
 
@@ -43,31 +43,35 @@ function useRun() {
 
 const money = (cents: number) => (cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-// Stage title as a pastel pill, like the board in the design system
-const kindColor: Record<Stage["kind"], string> = {
-  open: "bg-[#E6EBFE] text-[#1F34B0]",
-  won: "bg-[#DDF3E8] text-[#0F5C38]",
-  lost: "bg-[#FDE3E3] text-[#9B1C1C]",
-}
-
 export function Board({ stages, cards }: { stages: Stage[]; cards: BoardCard[] }) {
   const { t } = useT()
   return (
-    <div className="flex min-w-0 snap-x gap-3 overflow-x-auto overscroll-x-contain pb-2">
+    <div className="flex min-w-0 snap-x gap-3 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:thin]">
       {stages.map((s) => {
         const mine = cards.filter((c) => c.stageId === s.id)
         const total = mine.reduce((n, c) => n + (c.valueCents ?? 0), 0)
         return (
-          <section key={s.id} aria-label={s.name} className="flex w-[min(17rem,85vw)] shrink-0 snap-start flex-col gap-2 rounded-xl border border-border bg-subtle/45 p-2.5">
-            <header className="flex items-center justify-between gap-2 px-1 pt-1">
-              <h2 className={cn("flex h-7 min-w-0 items-center gap-2 rounded-full px-3 text-xs font-semibold", kindColor[s.kind])}>
-                <span className="truncate">{s.name}</span> <span className="font-normal opacity-70">{mine.length}</span>
-              </h2>
-              {total > 0 && <span className="text-xs text-muted-foreground">R$ {money(total)}</span>}
-            </header>
-            {s.human_only && <p className="px-1 text-xs text-muted-foreground">{t.crm.humanOnly}</p>}
-            {mine.length ? mine.map((c) => <Card key={c.id} card={c} stages={stages} />) : <p className="px-1 py-4 text-center text-xs text-muted-foreground">{t.crm.emptyStage}</p>}
-          </section>
+          <OpsPanel
+            key={s.id}
+            title={s.name}
+            tone={s.kind === "won" ? "green" : s.kind === "lost" ? "red" : undefined}
+            meta={
+              <>
+                {mine.length}
+                {total > 0 && <span className="ml-2">R$ {money(total)}</span>}
+              </>
+            }
+            className="w-[min(17rem,85vw)] shrink-0 snap-start"
+          >
+            {s.human_only && <p className="mb-2 text-xs text-muted-foreground">{t.crm.humanOnly}</p>}
+            <div className="grid gap-2">
+              {mine.length ? (
+                mine.map((c) => <Card key={c.id} card={c} stages={stages} />)
+              ) : (
+                <p className="py-4 text-center text-xs text-muted-foreground">{t.crm.emptyStage}</p>
+              )}
+            </div>
+          </OpsPanel>
         )
       })}
     </div>
@@ -92,7 +96,7 @@ function Card({ card, stages }: { card: BoardCard; stages: Stage[] }) {
   }
 
   return (
-    <article className="workspace-surface grid gap-2 p-3 text-sm">
+    <article className="grid gap-2 rounded-lg bg-subtle/45 p-2.5 text-sm">
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <ContactAvatar name={card.name} src={card.photo} channel={card.channel} size="sm" />

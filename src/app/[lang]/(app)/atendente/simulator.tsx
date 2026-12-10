@@ -122,7 +122,7 @@ export function Simulator() {
               <p
                 className={cn(
                   "rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap",
-                  l.kind === "in" ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm bg-card shadow-card",
+                  l.kind === "in" ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm border border-border bg-card",
                 )}
               >
                 {l.text}
@@ -132,13 +132,13 @@ export function Simulator() {
                   href={l.link.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex items-center justify-center gap-1.5 rounded-2xl rounded-tl-sm border bg-card px-3 py-1.5 text-sm font-medium text-link shadow-card hover:bg-accent"
+                  className="flex items-center justify-center gap-1.5 rounded-2xl rounded-tl-sm border bg-card px-3 py-1.5 text-sm font-medium text-link hover:bg-accent"
                 >
                   <LinkIcon className="size-4" aria-hidden /> {l.link.title} <ExternalLinkIcon className="size-3" aria-hidden />
                 </a>
               )}
               {l.kind === "out" && l.whatsapp && (
-                <div className="grid gap-1 rounded-2xl rounded-tl-sm bg-card p-2 shadow-card">
+                <div className="grid gap-1 rounded-2xl rounded-tl-sm border border-border bg-card p-2">
                   <a
                     href={l.whatsapp.url}
                     target="_blank"
@@ -163,7 +163,7 @@ export function Simulator() {
           ),
         )}
         {pending && (
-          <p className="justify-self-start rounded-2xl rounded-bl-sm bg-card px-3 py-2 text-sm text-muted-foreground shadow-card" aria-label="…">
+          <p className="justify-self-start rounded-2xl rounded-bl-sm border border-border bg-card px-3 py-2 text-sm text-muted-foreground" aria-label="…">
             <span className="animate-pulse">•••</span>
           </p>
         )}

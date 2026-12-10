@@ -10,7 +10,7 @@ export async function ContactTabs({ current }: { current: string }) {
     { href: "/contacts/etiquetas", label: t.tabTags },
   ]
   return (
-    <nav aria-label={t.tabsLabel} className="flex gap-1 overflow-x-auto border-b border-border">
+    <nav aria-label={t.tabsLabel} className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border">
       {TABS.map((tab) => {
         const active = tab.href === current
         return (

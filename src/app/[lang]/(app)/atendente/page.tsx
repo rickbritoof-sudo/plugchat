@@ -4,7 +4,7 @@ import { BotIcon, ChevronRightIcon, PlugZapIcon, UserRoundIcon } from "lucide-re
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Banner } from "@/components/mc/feedback"
-import { OpsSection } from "@/components/mc/ops"
+import { OpsPanel, OpsSection } from "@/components/mc/ops"
 import { Page, PageHeader } from "@/components/mc/page-header"
 import { getDb } from "@/server/db"
 import { getT, pageTitle } from "@/server/i18n"
@@ -60,16 +60,18 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/aten
   const rules = [a.ruleAsked, a.ruleUrgent, a.ruleComplaint, a.ruleDiscount, a.ruleUnknown, a.ruleTooMany, a.ruleHuman, ...(s.whatsappNumber ? [a.ruleWhatsapp] : [])]
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
-      <aside aria-labelledby="ai-agents" className="workspace-surface grid content-start gap-3 p-3 lg:sticky lg:top-6">
-        <div className="flex items-center justify-between gap-2">
-          <h2 id="ai-agents" className="text-lg">
-            {a.agentsTitle}
-          </h2>
-          <NewAgentButton agents={names} max={MAX_AGENTS} />
-        </div>
-        <p className="text-xs text-muted-foreground">{a.agentsText}</p>
-        <AgentCards agents={agents} current={agent.id} />
-        {withoutAgent > 0 && <Banner tone="warning" title={fmt(a.accountsWithoutAgent, { n: withoutAgent })} />}
+      <aside aria-label={a.agentsTitle} className="grid content-start gap-3 lg:sticky lg:top-6">
+        <OpsPanel
+          id="ai-agents"
+          title={a.agentsTitle}
+          action={<NewAgentButton agents={names} max={MAX_AGENTS} />}
+        >
+          <div className="grid content-start gap-3">
+            <p className="text-xs text-muted-foreground">{a.agentsText}</p>
+            <AgentCards agents={agents} current={agent.id} />
+            {withoutAgent > 0 && <Banner tone="warning" title={fmt(a.accountsWithoutAgent, { n: withoutAgent })} />}
+          </div>
+        </OpsPanel>
       </aside>
 
       <div className="grid min-w-0 gap-8">
@@ -80,33 +82,36 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/aten
               panels={{
                 overview: (
                   <>
-                    <div className="workspace-surface grid gap-3 p-4 sm:p-5">
-                      <div className="flex flex-wrap items-center gap-3">
-                        <span className={s.enabled ? "rounded-full bg-success-subtle p-2 text-success" : "rounded-full bg-muted p-2 text-muted-foreground"}>
-                          <BotIcon className="size-5" aria-hidden />
+                    <OpsPanel
+                      id="ai-status"
+                      title={s.enabled ? a.statusOn : a.statusOff}
+                      tone={s.enabled ? "green" : undefined}
+                      meta={
+                        <span className={s.enabled ? "grid size-6 place-items-center rounded-full bg-success text-white" : "grid size-6 place-items-center rounded-full bg-muted text-muted-foreground"}>
+                          <BotIcon className="size-3.5" aria-hidden />
                         </span>
-                        <div className="grid flex-1 gap-0.5">
-                          <h3 className="font-medium">{s.enabled ? a.statusOn : a.statusOff}</h3>
-                          <p className="text-sm text-muted-foreground">{s.enabled ? a.statusOnText : a.statusOffText}</p>
-                        </div>
+                      }
+                    >
+                      <div className="grid gap-3">
+                        <p className="text-sm text-muted-foreground">{s.enabled ? a.statusOnText : a.statusOffText}</p>
+                        <AiToggle enabled={s.enabled} canEnable={canEnable} />
+                        {!s.hasKey && <Banner tone="info" title={a.needKey} />}
+                        {s.hasKey && !s.model && <Banner tone="info" title={a.needModel} />}
+                        {!agent.accounts.length && <Banner tone="warning" title={a.agentNeedAccount} />}
+                        {!s.knowledge.trim() && <Banner tone="warning" title={a.needKnowledge} />}
+                        {budgetReached && <Banner tone="warning" title={a.budgetReached} />}
+                        {s.enabled && s.schedule.mode !== "always" && (
+                          <p className="text-sm text-muted-foreground">{fmt(a.scheduleNow, { state: activeNow ? a.scheduleActive : a.scheduleIdle })}</p>
+                        )}
                       </div>
-                      <AiToggle enabled={s.enabled} canEnable={canEnable} />
-                      {!s.hasKey && <Banner tone="info" title={a.needKey} />}
-                      {s.hasKey && !s.model && <Banner tone="info" title={a.needModel} />}
-                      {!agent.accounts.length && <Banner tone="warning" title={a.agentNeedAccount} />}
-                      {!s.knowledge.trim() && <Banner tone="warning" title={a.needKnowledge} />}
-                      {budgetReached && <Banner tone="warning" title={a.budgetReached} />}
-                      {s.enabled && s.schedule.mode !== "always" && (
-                        <p className="text-sm text-muted-foreground">{fmt(a.scheduleNow, { state: activeNow ? a.scheduleActive : a.scheduleIdle })}</p>
-                      )}
-                    </div>
+                    </OpsPanel>
                     <OpsSection id="ai-accounts" level={3} title={a.agentAccountsTitle}>
                       <p className="-mt-1 text-sm text-muted-foreground">{a.agentAccountsText}</p>
                       <AgentAccounts agentId={agent.id} accounts={accounts} agents={names} />
                     </OpsSection>
                     <OpsSection id="ai-rules" level={3} title={a.rulesTitle}>
                       <p className="-mt-1 text-sm text-muted-foreground">{a.rulesText}</p>
-                      <ul className="workspace-surface grid gap-2 p-4 text-sm sm:p-5">
+                      <ul className="grid gap-2 text-sm">
                         {rules.map((r) => (
                           <li key={r} className="flex items-start gap-2">
                             <UserRoundIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />

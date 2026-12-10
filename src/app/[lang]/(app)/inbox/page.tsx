@@ -21,6 +21,7 @@ import { AccountPicker } from "@/components/mc/account-picker"
 import { ChannelBadge } from "@/components/mc/channel-icons"
 import { ContactAvatar } from "@/components/mc/contact-avatar"
 import { ListPagination } from "@/components/mc/list-pagination"
+import { OpsPill } from "@/components/mc/ops"
 import { accountChannel, accountLabel } from "@/lib/account-label"
 import { windowLeft } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -335,7 +336,7 @@ function ConversationLink({ row, href, channel, active, time, now, c }: { row: I
           <span className={cn("min-w-0 flex-1 truncate text-xs", row.unread_count ? "text-foreground" : "text-muted-foreground")}>
             {messagePreview(row.last_kind, row.last_body, row.last_direction, c.locale)}
           </span>
-          {row.starred && <StarIcon className="size-3.5 shrink-0 fill-current text-[#e5a50a]" aria-label={t.favorite} />}
+          {row.starred && <StarIcon className="size-3.5 shrink-0 fill-current text-warning" aria-label={t.favorite} />}
           {row.remind_at && <BellIcon className="size-3.5 shrink-0 text-primary" aria-label={t.withReminder} />}
           {row.ai_mode === "human" && row.ai_handoff_reason && <BotIcon className="size-3.5 shrink-0 text-warning" aria-label={c.ai.listHandoff} />}
           {row.unread_count > 0 && (
@@ -384,11 +385,11 @@ function NoConversation({ t }: { t: T }) {
     <div className="relative grid flex-1 place-items-center overflow-hidden p-8">
       <div className="grid max-w-sm justify-items-center gap-4 text-center">
         <div className="relative">
-          <div className="fc-float grid size-24 place-items-center rounded-[28px] bg-card shadow-pop">
+          <div className="fc-float grid size-24 place-items-center rounded-[28px] border border-border bg-card">
             <MessageCircleIcon className="size-10 text-brand" aria-hidden />
           </div>
-          <ChannelBadge channel="instagram" className="absolute -top-2 -right-4 rotate-12 shadow-card" />
-          <ChannelBadge channel="tiktok" className="absolute -bottom-2 -left-4 -rotate-12 opacity-60 shadow-card" />
+          <ChannelBadge channel="instagram" className="absolute -top-2 -right-4 rotate-12" />
+          <ChannelBadge channel="tiktok" className="absolute -bottom-2 -left-4 -rotate-12 opacity-60" />
         </div>
         <p className="text-lg font-semibold">{t.noConvTitle}</p>
         <p className="text-sm text-muted-foreground">{t.noConvText}</p>
@@ -438,20 +439,20 @@ async function Conversation({
     <div className="flex min-h-0 flex-1">
       <MarkRead id={contact.id} needed={contact.unread_count > 0 || !contact.username} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-3 border-b border-border bg-card px-3 py-2.5 sm:px-4">
+        <header className="grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-b border-border bg-card px-3 py-2.5 sm:px-4">
           <Link href={back} className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "size-11 lg:hidden")} aria-label={t.backToList}>
             <ArrowLeftIcon />
           </Link>
           <ContactAvatar name={name} src={contact.profile_pic_url} channel={channel} />
-          <div className="grid min-w-0 flex-1">
-            <h2 className="truncate text-base font-semibold">{name}</h2>
-            <p className="truncate text-xs text-muted-foreground">
-              {channel ? `${accountChannel(channel)} · ` : ""}
-              {contact.username && contact.name ? `@${contact.username} · ` : ""}
-              {hoursLeft === null ? t.windowClosed : tf(t.windowOpen, { h: hoursLeft })}
-            </p>
-          </div>
+          <h2 className="min-w-0 truncate text-[0.9375rem] leading-tight font-medium">{name}</h2>
           <ConversationActions id={contact.id} starred={contact.starred} status={contact.inbox_status} remindAt={remind} />
+          <div className="col-start-3 col-end-5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            {channel && <span className="truncate">{accountChannel(channel)}</span>}
+            {contact.username && contact.name && <span className="truncate">@{contact.username}</span>}
+            <OpsPill tone={hoursLeft === null ? "neutral" : "green"}>
+              {hoursLeft === null ? t.windowClosed : tf(t.windowOpen, { h: hoursLeft })}
+            </OpsPill>
+          </div>
         </header>
         <ScrollToEnd count={items.length} className="min-h-0 flex-1 overflow-y-auto bg-subtle/35 px-3 py-4 sm:px-6">
           {groups.length ? (
@@ -459,7 +460,7 @@ async function Conversation({
               {groups.map((g) => (
                 <div key={g.label} className="grid gap-2">
                   <div className="sticky top-0 z-10 flex justify-center py-1">
-                    <span className="rounded-pill bg-card px-3 py-1 text-xs font-medium text-muted-foreground shadow-card first-letter:uppercase">{g.label}</span>
+                    <span className="rounded-pill border border-border bg-card px-3 py-1 text-[0.6875rem] font-medium text-muted-foreground first-letter:uppercase">{g.label}</span>
                   </div>
                   {g.items.map((it) => (
                     <TimelineRow key={`${it.type}-${it.id}`} item={it} c={c} account={contact.account} />
@@ -500,7 +501,7 @@ function TimelineRow({ item, c, account }: { item: TimelineItem; c: Ctx; account
   }
   if (item.kind === "note") {
     return (
-      <div className="ml-auto grid w-fit max-w-[85%] gap-1 rounded-md border border-[#f0d77a] bg-[#fff6cc] px-3 py-2 text-sm text-[#5c4a00] sm:max-w-[70%]">
+      <div className="ml-auto grid w-fit max-w-[85%] gap-1 rounded-md border border-warning/30 bg-warning-subtle px-3 py-2 text-sm sm:max-w-[70%]">
         <span className="text-[0.6875rem] font-semibold tracking-wide uppercase">{t.note}</span>
         <span className="whitespace-pre-wrap">{messageText(item.kind, b)}</span>
         <span className="text-right text-[0.6875rem] opacity-70">{time}</span>
@@ -546,8 +547,8 @@ function TimelineRow({ item, c, account }: { item: TimelineItem; c: Ctx; account
       )}
       <div
         className={cn(
-          "grid gap-2 rounded-lg px-3 py-2 text-sm shadow-card",
-          mine ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm bg-card text-foreground",
+          "grid gap-2 rounded-lg px-3 py-2 text-sm",
+          mine ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm border border-border bg-card text-foreground",
           item.error && "opacity-70",
         )}
       >
@@ -626,10 +627,10 @@ async function ContactPanel({
           </a>
         )}
       </div>
-      <dl className="grid gap-3 border-t border-border pt-4 text-sm">
+      <dl className="grid border-t border-border text-sm">
         {rows.map((r) => (
-          <div key={r.label} className="grid gap-0.5">
-            <dt className="text-xs text-muted-foreground">{r.label}</dt>
+          <div key={r.label} className="grid gap-1 border-b border-border py-2.5 last:border-0">
+            <dt className="text-[0.6875rem] leading-none font-medium tracking-wide text-muted-foreground uppercase">{r.label}</dt>
             <dd>{r.value}</dd>
           </div>
         ))}

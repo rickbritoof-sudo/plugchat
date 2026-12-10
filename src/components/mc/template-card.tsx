@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { ArrowRightIcon, CircleFadingPlusIcon, ListOrderedIcon, MessageCircleIcon, RadioIcon, SendIcon, UserPlusIcon } from "lucide-react"
 import { ChannelBadge } from "@/components/mc/channel-icons"
+import { OpsPill } from "@/components/mc/ops"
 import type { Template, TemplateIcon } from "@/lib/templates"
 import { cn } from "@/lib/utils"
 import { useT } from "@/components/i18n"
@@ -30,9 +31,9 @@ export function TemplateCard({ t, detailed = false }: { t: Template; detailed?: 
           </span>
         </span>
         {t.popular ? (
-          <span className="rounded-pill bg-primary px-2 py-0.5 text-[0.6875rem] font-bold tracking-wide text-primary-foreground uppercase">{m.common.popular}</span>
+          <OpsPill tone="blue">{m.common.popular}</OpsPill>
         ) : !t.ready ? (
-          <span className="rounded-pill bg-muted px-2 py-0.5 text-[0.6875rem] font-semibold text-muted-foreground">{m.common.comingSoon}</span>
+          <OpsPill>{m.common.comingSoon}</OpsPill>
         ) : null}
       </span>
       <span className="grid gap-1">
@@ -56,9 +57,9 @@ export function TemplateCard({ t, detailed = false }: { t: Template; detailed?: 
     </>
   )
   const cls = cn(
-    "group flex min-h-52 flex-col gap-4 workspace-surface p-5 transition-shadow",
+    "group flex min-h-52 flex-col gap-4 workspace-surface p-5 transition-colors",
     t.popular && "fc-glow",
-    (t.ready || t.href) && "hover:shadow-pop",
+    (t.ready || t.href) && "hover:border-foreground/25 hover:bg-subtle/40",
     !t.ready && "bg-card/70",
   )
   return t.href ? (

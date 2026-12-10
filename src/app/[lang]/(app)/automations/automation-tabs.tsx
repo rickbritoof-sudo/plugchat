@@ -11,7 +11,7 @@ export async function AutomationTabs({ current }: { current: string }) {
     { href: "/automations/secuencias", label: t.tabSequences, soon: true },
   ]
   return (
-    <nav aria-label={t.tabsLabel} className="flex gap-1 overflow-x-auto border-b border-border">
+    <nav aria-label={t.tabsLabel} className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border">
       {TABS.map((tab) => {
         const active = tab.href === current
         return (

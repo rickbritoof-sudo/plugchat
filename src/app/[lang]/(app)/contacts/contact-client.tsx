@@ -392,7 +392,7 @@ export function SegmentBar({ segments, filter, canSave }: { segments: { id: stri
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label={c.seg_title}>
       <span className="text-xs font-medium text-muted-foreground">{c.seg_title}</span>
       {segments.map((sg) => (
-        <span key={sg.id} className={cn("inline-flex items-center gap-1 rounded-full py-0.5 pr-1 pl-2.5 text-xs", sg.active ? "bg-foreground text-background" : "bg-card shadow-card")}>
+        <span key={sg.id} className={cn("inline-flex items-center gap-1 rounded-full py-0.5 pr-1 pl-2.5 text-xs", sg.active ? "bg-foreground text-background" : "border border-border bg-card")}>
           <Link href={sg.href} aria-current={sg.active ? "true" : undefined} className="hover:underline">
             {sg.name}
           </Link>

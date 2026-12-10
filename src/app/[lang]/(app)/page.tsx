@@ -2,6 +2,7 @@ import Link from "next/link"
 import { Suspense } from "react"
 import { ArrowRightIcon, ImageIcon, InboxIcon, WorkflowIcon } from "lucide-react"
 import { Banner } from "@/components/mc/feedback"
+import { OpsPanel, OpsSection } from "@/components/mc/ops"
 import { Page } from "@/components/mc/page-header"
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -78,29 +79,29 @@ async function Overview() {
         />
       )}
 
-      <section aria-labelledby="home-week" className="grid gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-x-4">
-          <h2 id="home-week" className="text-lg font-semibold">{t.weekTitle}</h2>
-          <Link href="/painel" className="inline-flex min-h-11 items-center text-sm font-semibold text-link hover:underline">{t.openDashboard}</Link>
-        </div>
+      <OpsSection
+        id="home-week"
+        title={t.weekTitle}
+        action={<Link href="/painel" className="inline-flex min-h-11 items-center text-xs font-medium text-link hover:underline">{t.openDashboard}</Link>}
+      >
         <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border lg:grid-cols-4">
           {stats.map(({ label, count }) => (
-            <div key={label} className="flex min-w-0 flex-col gap-1 bg-card px-4 py-3.5">
-              <dt className="text-xs text-muted-foreground">{label}</dt>
-              <dd className="font-heading text-xl font-semibold tabular-nums">{metric(count ?? 0)}</dd>
+            <div key={label} className="flex min-w-0 flex-col gap-1.5 bg-card px-4 py-3.5">
+              <dt className="text-[0.6875rem] leading-none tracking-wide text-muted-foreground uppercase">{label}</dt>
+              <dd className="font-heading text-xl leading-tight font-semibold tabular-nums">{metric(count ?? 0)}</dd>
             </div>
           ))}
         </dl>
-      </section>
+      </OpsSection>
 
       {next && (
-        <section aria-labelledby="home-next" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
-          <div className="grid gap-1">
-            <h2 id="home-next" className="text-sm font-semibold">{next.title}</h2>
-            <p className="text-sm text-muted-foreground">{next.text}</p>
-          </div>
-          {next.href && <Link href={next.href} className={buttonVariants()}>{next.action}<ArrowRightIcon aria-hidden /></Link>}
-        </section>
+        <OpsPanel
+          id="home-next"
+          title={next.title}
+          action={next.href && <Link href={next.href} className={buttonVariants({ size: "sm" })}>{next.action}<ArrowRightIcon aria-hidden /></Link>}
+        >
+          <p className="text-sm text-muted-foreground">{next.text}</p>
+        </OpsPanel>
       )}
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-border">
