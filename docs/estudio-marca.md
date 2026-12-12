@@ -1516,3 +1516,74 @@ sobre a mesma foto, cada arquivo reserva e sobe sozinho, e o rascunho nasce como
 quando há mais de uma URL. Se qualquer arquivo falhar, os claims já feitos são descartados —
 meio carrossel não vira rascunho. O limite do estúdio é 3 slides; o publicador aceita de 2 a
 10. O formato 1,91:1 continua preso a 1 slide na própria tela.
+
+## 17.10 A primeira volta com mouse, e as duas coisas que ela achou
+
+Banco de dev novo, um dono (`owner@local.test`), uma conta de Instagram de mentira e uma de
+Threads, tudo semeado por dentro do processo do servidor. O PGlite é de um processo só: com
+`next dev` de pé, script Node de fora não abre o diretório.
+
+[V] A peça inteira, clicada:
+
+| passo | o que apareceu | número |
+| --- | --- | --- |
+| `/pt/estudio?fresh=N` | "0 marcas", botão "Nova marca" | — |
+| `/pt/estudio/<kit>` | marca, contas, formatos, ideia, "Criar peça" desabilitado | — |
+| digitar a ideia | "Criar peça" habilita (`ideia.trim().length >= 3`) | — |
+| "Criar peça" | título, corpo, chamada, legenda, 6 hashtags | teto 20 → 19 |
+| "Gerar arte" | `blob:` 1080x1350 no lugar do placeholder | teto 20 → 18 na segunda peça |
+| "Salvar rascunho" | toast "Rascunho pronto para aprovar em Posts" | — |
+
+O contador do teto é o mesmo `restantes` do servidor, debitado no `INSERT` do job; duas peças
+custaram dois números, e um recarregar da página mostra o valor já gravado.
+
+### 17.10.1 `validatePost` recusava post de texto com lista vazia
+
+`salvarRascunhoAction` manda `{ type: "text", mediaUrls: [] }`, que é a forma honesta de dizer
+"esta peça não tem foto". A regra do link único rodava depois da regra de texto e não pulava
+o tipo texto: `urls` era um array (vazio), `urls.length !== 1`, e o save morria com
+"a text has exactly one media link". Antes do estúdio ninguém mandava lista vazia — a tela de
+Posts sempre omite a chave. Correção: `need` é `null` para `text` e para `carousel`, e o
+comentário diz por quê. Teste em `src/server/posts-write.test.ts`, 5 casos: texto com lista
+vazia em Threads e em Facebook, texto com link, imagem com zero link, imagem com dois.
+
+### 17.10.2 O `next dev` não hidratava, e por isso o clique não achava o botão
+
+`browser.click` devolvia `DOM.getNodeForLocation failed: No node found at given location` em
+todo botão da tela. O motivo não era o diálogo: `/_next/static/**` respondia **308 com o
+mesmo `Location`** dentro do Chrome — inclusive num perfil sem cache —, então nenhum chunk e
+nenhum CSS chegava. Sem JS, o HTML do servidor ficava parado: os botões existiam, nada
+respondia, e um elemento sem layout não tem caixa para o clique acertar.
+
+Medido, para separar servidor de navegador:
+
+| pedido | de onde | resposta |
+| --- | --- | --- |
+| `GET /_next/static/chunks/src_03l-….js` | `node http.get` direto em 127.0.0.1:3010 | `200`, 101.796 bytes |
+| o mesmo caminho | Chrome | `308`, `location` idêntico |
+| o mesmo caminho com `?v=1` | Chrome | `200` |
+
+[V] Dois remendos, ambos no repositório:
+
+- `proxy.ts` sai na hora se o caminho começa com `/_next/`. O `matcher` já promete isso, mas
+  em `next dev` o caminho chega mesmo assim, e uma reescrita de `/_next/…` transforma cada
+  script em laço de redirecionamento.
+- `next build` + `next start` na 3011, com o banco copiado para outro diretório, hidratou
+  normalmente na primeira tentativa — três botões, `__reactFiber` presente, e o clique de
+  "Criar peça" funcionando. Produção não tem HMR, e o HMR era a peça quebrada: no navegador
+  de dev o websocket `ws://…/_next/hmr` falhava com `ERR_INVALID_HTTP_RESPONSE`.
+
+Leitura: a tela está certa; o `next dev` desta máquina é que serve os assets com um
+redirecionamento permanente cacheado. Quem for clicar de novo deve abrir a **3011** (build de
+produção) ou limpar o cache do Chrome para `localhost:3010`.
+
+### 17.10.3 O que ficou aberto
+
+[V] O painel de Posts só lista contas de Instagram: um rascunho de texto salvo numa conta de
+Threads existe no banco, mas não aparece na lista "Selecionar conta" dessa página. Falta
+incluir as contas que não são `instagram`/`instagram_fb` na leitura do painel — a tela de
+estúdio já as conhece.
+
+[?] O caminho com `BLOB_*` continua sem número: sem `BLOB_READ_WRITE_TOKEN`,
+`BLOB_STORE_ID` e `BLOB_WEBHOOK_PUBLIC_KEY`, `postUploadsEnabled()` é falso, a arte aparece no
+canvas e o botão de salvar fica em `imageOnly`. É o passo 5 da seção 15.

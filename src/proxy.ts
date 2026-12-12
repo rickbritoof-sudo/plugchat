@@ -47,6 +47,10 @@ const ROBOTS = `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /inbox\nDisa
 
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl
+  // Build output never needs a language, a session or a redirect. The matcher below says the
+  // same, but a dev server can still route these here, and a rewrite of /_next/... turns every
+  // script and stylesheet into a redirect loop.
+  if (pathname.startsWith("/_next/")) return NextResponse.next()
   // Domain-verification files sit at the root and must answer exactly as written: no language
   // prefix, no session. TikTok for Developers reads /tiktok<code>.txt.
   if (/^\/tiktok[\w-]*\.txt$/i.test(pathname)) return NextResponse.next()

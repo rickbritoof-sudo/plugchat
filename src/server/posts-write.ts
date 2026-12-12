@@ -74,7 +74,8 @@ export function validatePost(raw: unknown, now = new Date(), platform: string = 
   if (type === "text") {
     if (urls && urls.length) return bad("a text post has no media")
   } else if (!urls || !urls.length) return bad("mediaUrls is required: public https links of the image or video (files are never uploaded here)")
-  const need = type === "carousel" ? null : 1
+  // A text post carries no link at all; its empty list is not a missing one.
+  const need = type === "text" || type === "carousel" ? null : 1
   if (need && urls && urls.length !== need) return bad(`a ${type} has exactly one media link`)
   if (type === "carousel" && urls && (urls.length < CAROUSEL_MIN || urls.length > CAROUSEL_MAX)) return bad(`a carousel has ${CAROUSEL_MIN} to ${CAROUSEL_MAX} items`)
   const clean: string[] = []
