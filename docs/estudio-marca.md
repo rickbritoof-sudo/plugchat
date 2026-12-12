@@ -1563,19 +1563,30 @@ Medido, para separar servidor de navegador:
 | o mesmo caminho | Chrome | `308`, `location` idêntico |
 | o mesmo caminho com `?v=1` | Chrome | `200` |
 
-[V] Dois remendos, ambos no repositório:
+[V] A causa está no log do `next dev`, não na tela:
 
-- `proxy.ts` sai na hora se o caminho começa com `/_next/`. O `matcher` já promete isso, mas
-  em `next dev` o caminho chega mesmo assim, e uma reescrita de `/_next/…` transforma cada
-  script em laço de redirecionamento.
-- `next build` + `next start` na 3011, com o banco copiado para outro diretório, hidratou
-  normalmente na primeira tentativa — três botões, `__reactFiber` presente, e o clique de
-  "Criar peça" funcionando. Produção não tem HMR, e o HMR era a peça quebrada: no navegador
-  de dev o websocket `ws://…/_next/hmr` falhava com `ERR_INVALID_HTTP_RESPONSE`.
+```
+⚠ Blocked cross-origin request to Next.js dev resource /_next/hmr from "127.0.0.1".
+⚠ Blocked cross-origin request to Next.js dev resource /__nextjs_font/geist-latin.woff2 from "127.0.0.1".
+```
 
-Leitura: a tela está certa; o `next dev` desta máquina é que serve os assets com um
-redirecionamento permanente cacheado. Quem for clicar de novo deve abrir a **3011** (build de
-produção) ou limpar o cache do Chrome para `localhost:3010`.
+O servidor de desenvolvimento recusa os próprios recursos a um host para o qual não foi
+iniciado, e responde `/_next/static/**` e `/_next/hmr` com 308 para a mesma URL — daí os
+assets nunca chegarem e o HTML ficar parado. Medido:
+
+| pedido | de onde | resposta |
+| --- | --- | --- |
+| `GET /_next/static/chunks/src_03l-….js` | `node http.get` direto em 127.0.0.1:3010 | `200`, 101.796 bytes |
+| o mesmo caminho | Chrome, página em `localhost` | `308`, `location` idêntico |
+| o mesmo caminho com `?v=1` | Chrome | `200` |
+
+Correção no repositório: `allowedDevOrigins: ["127.0.0.1"]` em `next.config.ts`, com o porquê
+no comentário. `proxy.ts` também sai na hora para `/_next/`, porque o `matcher` promete o
+mesmo e uma reescrita de asset seria um laço de redirecionamento.
+
+[V] Dois caminhos hidratam a tela: o `next dev` depois dessa origem liberada, e um
+`next build` + `next start` numa segunda porta — produção não tem HMR, e o HMR era a peça
+bloqueada. O segundo foi usado para a volta com mouse da seção anterior.
 
 ### 17.10.3 O que ficou aberto
 

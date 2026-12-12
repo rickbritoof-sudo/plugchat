@@ -3,6 +3,10 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  // `next dev` refuses its own dev resources to a host it was not started for, and answers
+  // /_next/static and /_next/hmr with a 308 to the same URL: no CSS, no JS, nothing hydrates.
+  // A browser that reaches the server as 127.0.0.1 instead of localhost is the usual way in.
+  allowedDevOrigins: ["127.0.0.1"],
   // PGlite loads its WASM from disk and pg uses optional native modules: not bundled
   serverExternalPackages: ["@electric-sql/pglite", "pg"],
   // migrations are read from disk when the database opens: they ship with the Vercel functions
