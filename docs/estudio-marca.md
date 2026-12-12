@@ -1700,9 +1700,16 @@ tela, com `<caption>`.
 - [V] O rótulo do dia da semana estava dentro da coluna, abaixo da barra. Como as colunas têm
   alturas diferentes, os rótulos ficavam em alturas diferentes. Separado em duas fileiras: as
   barras com um `border-b` de base, e os rótulos numa linha própria logo abaixo, alinhados.
+- [V] Sem conta conectada, o botão primário e o secundário mostravam os dois "Conectar" — o
+  passo pendente era o mesmo `href` do CTA. O secundário agora cai no `Ver painel` quando
+  aponta para o mesmo destino do primário.
+- [V] O anel a 0/5 desenhava um ponto solto no topo: `strokeLinecap: round` num arco de
+  comprimento zero. O arco só é renderizado quando `pct > 0`; a trilha cinza continua.
+- [V] Semana toda em zero desenhava sete traços de 6px na base — lia como gráfico quebrado.
+  Zero eventos agora é uma caixa tracejada com `weekEmpty`, e a tabela `sr-only` continua no
+  lugar. Com evento, as sete colunas aparecem normalmente.
 - [V] A 390×844 (`mobile: true`) a página não estoura: `scrollWidth 390`, `innerWidth 390`,
-  `overflow false`. Banner, quatro atalhos em pilha, KPIs em duas colunas, gráfico com sete
-  colunas de ~40px.
+  `overflow false`. Banner, quatro atalhos em pilha, KPIs em duas colunas.
 - [V] Nenhum efeito novo em CSS. `fc-aurora`, `fc-glow`, `fc-float` e `fc-accent` já estavam em
   `globals.css`, e todos respeitam `prefers-reduced-motion` — não adicionei keyframe.
 
@@ -1712,6 +1719,15 @@ tela, com `<caption>`.
   publicado não entram nessas barras; seriam outra query e outro eixo.
 - [T] `weekEmpty` só aparece quando a soma é zero. Semana com um evento mostra seis colunas
   no piso e nenhum aviso — é o desenho, não um erro.
-- [V] A prova foi na 3010 com o PGlite do dev, usando um seed temporário de `automation_events`
+- [V] A prova foi feita na 3010 com o PGlite do dev, primeiro com o banco vazio e depois com
+  eventos semeados, usando um seed temporário de `automation_events`
   (`src/app/api/dev-seed/route.ts`), apagado em seguida. Produção continua sem histórico
   próprio até alguém ligar uma automação e receber comentário.
+
+### 17.11.6 O `.next` engolia o banco do dev
+
+[V] `PGLITE_DIR` apontava para `.next\pglite-ui`, e `.next` é exatamente a pasta que
+`next build` apaga. Depois de um build local, o servidor de dev subiu com o banco pela metade e
+cada leitura de sessão devolvia `could not seek to end of file "base/1/16623"` (`58P01`) —
+a página caiu em "A server error occurred", não em erro de SQL. O `.gitignore` agora reserva
+`/.pglite-dev/` e o dev usa essa pasta, fora do alcance do build.

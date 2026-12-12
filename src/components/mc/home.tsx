@@ -60,17 +60,26 @@ export function HomeHero({
         <div className="flex items-center gap-4 rounded-xl border border-border bg-card/85 p-3 backdrop-blur-sm lg:grid lg:justify-items-center lg:gap-2 lg:p-4">
           <div className="relative grid size-24 shrink-0 place-items-center">
             <svg viewBox="0 0 120 120" className="size-24 -rotate-90" aria-hidden>
-              <circle cx="60" cy="60" r={radius} fill="none" strokeWidth="10" className="stroke-subtle" />
               <circle
                 cx="60"
                 cy="60"
                 r={radius}
                 fill="none"
                 strokeWidth="10"
-                strokeLinecap="round"
-                className="stroke-brand transition-[stroke-dasharray] duration-700 ease-out motion-reduce:transition-none"
-                strokeDasharray={`${pct * circumference} ${circumference}`}
+                className="stroke-subtle"
               />
+              {pct > 0 && (
+                <circle
+                  cx="60"
+                  cy="60"
+                  r={radius}
+                  fill="none"
+                  strokeWidth="10"
+                  strokeLinecap="round"
+                  className="stroke-brand transition-[stroke-dasharray] duration-700 ease-out motion-reduce:transition-none"
+                  strokeDasharray={`${pct * circumference} ${circumference}`}
+                />
+              )}
             </svg>
             <span className="absolute font-heading text-xl leading-none font-bold tabular-nums">
               {progress.done}
@@ -188,40 +197,45 @@ export function WeekChart({
 
   return (
     <figure className="grid gap-3">
-      <div className="grid gap-1.5">
-        <div className="flex items-end gap-1.5 border-b border-border/70 sm:gap-2" aria-hidden>
-          {bars.map((bar) => (
-            <div key={bar.day} className="group flex min-w-0 flex-1 flex-col items-center gap-1.5">
-              <span className="text-[0.625rem] leading-none tabular-nums text-muted-foreground opacity-0 transition-opacity duration-150 group-hover:opacity-100">
-                {bar.n}
-              </span>
-              <div className="flex h-24 w-full items-end">
-                <div
-                  className={cn(
-                    "w-full rounded-t-md transition-[height,background-color] duration-500 ease-out motion-reduce:transition-none",
-                    bar.today ? "bg-brand" : "bg-brand/25 group-hover:bg-brand/45",
-                  )}
-                  style={{ height: `${bar.height}%` }}
-                />
+      {total === 0 ? (
+        <div className="grid min-h-24 place-items-center rounded-lg border border-dashed border-border px-4 py-6 text-center">
+          <p className="text-xs text-muted-foreground">{empty}</p>
+        </div>
+      ) : (
+        <div className="grid gap-1.5">
+          <div className="flex items-end gap-1.5 border-b border-border sm:gap-2" aria-hidden>
+            {bars.map((bar) => (
+              <div key={bar.day} className="group flex min-w-0 flex-1 flex-col items-center gap-1.5">
+                <span className="text-[0.625rem] leading-none tabular-nums text-muted-foreground opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+                  {bar.n}
+                </span>
+                <div className="flex h-24 w-full items-end">
+                  <div
+                    className={cn(
+                      "w-full rounded-t-md transition-[height,background-color] duration-500 ease-out motion-reduce:transition-none",
+                      bar.today ? "bg-brand" : "bg-brand/25 group-hover:bg-brand/45",
+                    )}
+                    style={{ height: `${bar.height}%` }}
+                  />
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
+          <div className="flex gap-1.5 sm:gap-2" aria-hidden>
+            {bars.map((bar) => (
+              <span
+                key={bar.day}
+                className={cn(
+                  "min-w-0 flex-1 truncate text-center text-[0.625rem] leading-none text-muted-foreground",
+                  bar.today && "font-semibold text-foreground",
+                )}
+              >
+                {label(bar.day)}
+              </span>
+            ))}
+          </div>
         </div>
-        <div className="flex gap-1.5 sm:gap-2" aria-hidden>
-          {bars.map((bar) => (
-            <span
-              key={bar.day}
-              className={cn(
-                "min-w-0 flex-1 truncate text-center text-[0.625rem] leading-none text-muted-foreground",
-                bar.today && "font-semibold text-foreground",
-              )}
-            >
-              {label(bar.day)}
-            </span>
-          ))}
-        </div>
-      </div>
-      {total === 0 && <p className="text-xs text-muted-foreground">{empty}</p>}
+      )}
       <table className="sr-only">
         <caption>{caption}</caption>
         <thead>

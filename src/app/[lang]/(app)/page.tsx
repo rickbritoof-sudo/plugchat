@@ -88,7 +88,9 @@ async function Overview() {
           </Link>
         }
         secondary={
-          next?.href ? (
+          // The first missing step when there is no account is "connect", which is
+          // already the primary button. Repeating the same label twice looks broken.
+          next?.href && next.href !== lead.href ? (
             <Link href={next.href} className={buttonVariants({ variant: "outline", size: "lg" })}>
               {next.action}
             </Link>
@@ -98,7 +100,7 @@ async function Overview() {
             </Link>
           )
         }
-        progress={{ done, total: steps.length, label: progressLabel, caption: t.stepsTitle }}
+        progress={{ done, total: steps.length, label: progressLabel, caption: t.progress }}
       />
 
       {attention > 0 && (

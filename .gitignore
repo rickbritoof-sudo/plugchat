@@ -13,6 +13,13 @@
 # testing
 /coverage
 
+# saída de teste local
+/vitest-out.txt
+
+# dev database: PGlite writes here, so it must live outside .next —
+# `next build` wipes that folder and takes the data with it
+/.pglite-dev/
+
 # next.js
 /.next/
 /out/
