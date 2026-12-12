@@ -1736,3 +1736,16 @@ tela, com `<caption>`.
 cada leitura de sessão devolvia `could not seek to end of file "base/1/16623"` (`58P01`) —
 a página caiu em "A server error occurred", não em erro de SQL. O `.gitignore` agora reserva
 `/.pglite-dev/` e o dev usa essa pasta, fora do alcance do build.
+
+### 17.11.7 Em produção
+
+[V] `10b9a59` empurrado e no ar: `fchat-gilt.vercel.app/pt` com a conta real `@rick.10x` mostra
+o banner com o anel em **5/5**, quatro atalhos (`/inbox`, `/posts`, `/estudio`, `/automations`),
+quatro KPIs em zero e a caixa tracejada "Nenhum evento nos últimos 7 dias" — a conta tem quatro
+canais e nenhum evento de automação, então o gráfico cai no estado vazio, que é o desenho certo.
+Nenhum erro de console, nenhum "This page couldn't load".
+
+[V] Suíte completa antes do push: **103 arquivos, 862 testes, 0 falhas** (1142s, `--maxWorkers=2`).
+`tsc --noEmit` e `eslint` limpos. O `next build` local também passou; a primeira tentativa de
+suíte morreu em `Channel closed` / `ERR_IPC_CHANNEL_CLOSED` com `--maxWorkers=4` enquanto o dev
+server rodava na mesma máquina — concorrência, não teste vermelho.
