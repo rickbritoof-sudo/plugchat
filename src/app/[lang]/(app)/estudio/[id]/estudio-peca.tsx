@@ -1,6 +1,8 @@
 "use client"
 
-import { useState, useTransition } from "react"
+/* eslint-disable @next/next/no-img-element -- a Blob drawn by the canvas has no route for the image optimizer; the URL dies with the component */
+
+import { useEffect, useRef, useState, useTransition } from "react"
 import { toast } from "sonner"
 import { ArrowRightIcon, ImagePlusIcon, SparklesIcon, Wand2Icon } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -9,9 +11,9 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { useT } from "@/components/i18n"
 import { FORMATOS, type Copy, type Marca } from "@/lib/brand-contract"
-import { contraste } from "@/lib/estudio/compose"
+import { compor, contraste } from "@/lib/estudio/compose"
 import { fmt } from "@/lib/i18n/locale"
-import { criarPecaAction, salvarRascunhoAction } from "./acoes"
+import { criarPecaAction, gerarArteAction, salvarRascunhoAction } from "./acoes"
 
 export type Conta = { id: string; username: string; platform: string }
 
@@ -43,6 +45,66 @@ function Preview({ marca, copy, formatoId, indice }: { marca: Marca; copy: Copy 
   )
 }
 
+/**
+ * The JPEG the publisher accepts, drawn by the same code the tests measure. The CSS preview
+ * is only a placeholder until a photo exists: once it does, this replaces it, because a
+ * preview that looks different from the file is a lie the owner finds out at publish time.
+ */
+function PecaCanvas({ marca, copy, formatoId, indice, foto }: {
+  marca: Marca; copy: Copy; formatoId: string; indice: number; foto: string
+}) {
+  const { t } = useT()
+  const [url, setUrl] = useState<string | null>(null)
+  const [erro, setErro] = useState<string | null>(null)
+  const anterior = useRef<string | null>(null)
+
+  const formato = FORMATOS[formatoId] ?? FORMATOS["feed-4x5"]
+  const slide = copy.slides[Math.min(indice, copy.slides.length - 1)]
+
+  useEffect(() => {
+    let vivo = true
+    // A short debounce: editing the headline should not kick off one decode per keystroke.
+    const relogio = setTimeout(() => {
+      compor({ slide, foto, marca, formato })
+        .then((blob) => {
+          if (!vivo) return
+          const novo = URL.createObjectURL(blob)
+          if (anterior.current) URL.revokeObjectURL(anterior.current)
+          anterior.current = novo
+          setUrl(novo)
+          setErro(null)
+        })
+        .catch((e: unknown) => {
+          if (vivo) setErro(String((e as Error).message ?? e))
+        })
+    }, 120)
+    return () => { vivo = false; clearTimeout(relogio) }
+  }, [slide, foto, marca, formato])
+
+  // Object URLs hold the bitmap until revoked; the last one dies with the component.
+  useEffect(() => () => { if (anterior.current) URL.revokeObjectURL(anterior.current) }, [])
+
+  return (
+    <div className="grid w-full max-w-[420px] gap-2">
+      <div
+        className="relative overflow-hidden rounded-xl bg-muted ring-1 ring-border"
+        style={{ aspectRatio: `${formato.width} / ${formato.height}` }}
+      >
+        {url ? (
+          <img src={url} alt="" className="size-full object-cover" />
+        ) : (
+          <div className="grid size-full place-items-center px-4 text-center text-xs text-muted-foreground">
+            {erro ?? t.estudio.composing}
+          </div>
+        )}
+      </div>
+      <p className="text-center text-xs text-muted-foreground">
+        {erro ? t.estudio.artError : url ? t.estudio.artReady : t.estudio.composing}
+      </p>
+    </div>
+  )
+}
+
 export function EstudioPeca({ kit, contas, restantesIniciais }: {
   kit: Marca
   contas: Conta[]
@@ -55,10 +117,12 @@ export function EstudioPeca({ kit, contas, restantesIniciais }: {
   const [contaId, setContaId] = useState(contas.find((c) => !pretas.has(c.platform))?.id ?? contas[0]?.id ?? "")
   const [copy, setCopy] = useState<Copy | null>(null)
   const [jobId, setJobId] = useState<string | null>(null)
+  const [media, setMedia] = useState<string[]>([])
   const [restantes, setRestantes] = useState(restantesIniciais)
   const [indice, setIndice] = useState(0)
   const [pending, start] = useTransition()
   const [salvando, startSalvar] = useTransition()
+  const [desenhando, startArte] = useTransition()
 
   const formato = FORMATOS[formatoId]
   const conta = contas.find((c) => c.id === contaId)
@@ -73,9 +137,26 @@ export function EstudioPeca({ kit, contas, restantesIniciais }: {
       }
       setCopy(r.job.copy)
       setJobId(r.job.id)
+      setMedia([])
       setRestantes(r.job.restantes)
       setIndice(0)
       toast.success(t.estudio.copyReady)
+    })
+
+  /**
+   * A new text is a new piece: the old photo does not fit the new headline, and the job
+   * starts with `media` empty, so this resets before asking again.
+   */
+  const desenhar = () =>
+    startArte(async () => {
+      if (!jobId) return
+      const r = await gerarArteAction({ jobId })
+      if (!r.ok) {
+        toast.error(r.code === "art_running" ? t.estudio.artRunning : r.error)
+        return
+      }
+      setMedia(r.media)
+      toast.success(t.estudio.artReady)
     })
 
   const salvar = () =>
@@ -143,9 +224,23 @@ export function EstudioPeca({ kit, contas, restantesIniciais }: {
         <p className="px-1 text-xs text-muted-foreground">{fmt(t.estudio.remaining, { n: restantes })}</p>
       </aside>
 
-      {/* The piece: the same drawing the composer will produce, in CSS scale. */}
+      {/* The piece: the JPEG once it exists, the CSS stand-in until then. */}
       <section className="grid content-start justify-items-center gap-3">
-        <Preview marca={kit} copy={copy} formatoId={formatoId} indice={indice} />
+        {copy && media.length ? (
+          <PecaCanvas marca={kit} copy={copy} formatoId={formatoId} indice={indice} foto={media[0]} />
+        ) : (
+          <Preview marca={kit} copy={copy} formatoId={formatoId} indice={indice} />
+        )}
+
+        {copy && !media.length && (
+          <div className="grid w-full max-w-[420px] gap-1.5">
+            <Button size="sm" loading={desenhando} disabled={desenhando || !jobId} onClick={desenhar}>
+              <ImagePlusIcon />
+              {desenhando ? t.estudio.generatingArt : t.estudio.generateArt}
+            </Button>
+            <p className="text-center text-xs text-muted-foreground">{t.estudio.artHint}</p>
+          </div>
+        )}
 
         <div className="flex w-full max-w-[420px] flex-wrap items-center justify-center gap-1 rounded-full bg-muted p-1">
           {Object.values(FORMATOS).map((f) => (

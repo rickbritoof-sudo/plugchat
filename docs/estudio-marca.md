@@ -1331,12 +1331,13 @@ depende do Blob. O que segue foi medido no repo, não desenhado.
 | `src/lib/brand-contract.ts` | 22 campos → contrato de prompt, formatos, zona segura, parser de copy | 19 testes |
 | `src/server/brand-kits.ts` | CRUD da marca sempre escopado por `user_id` | 12 testes |
 | `src/server/estudio/portas.ts` | as duas portas grátis atrás de `PortaTexto`/`PortaImagem` | — callsite único |
-| `src/server/estudio/jobs.ts` | job, teto sem corrida, copy, vínculo com o rascunho | 10 testes |
+| `src/server/estudio/jobs.ts` | job, teto sem corrida, copy, arte com claim, vínculo com o rascunho | 16 testes |
 | `src/app/[lang]/(app)/estudio/page.tsx` | lista de marcas, swatches, contas, diálogo | build |
 | `src/app/[lang]/(app)/estudio/marca-dialogo.tsx` | a marca em 4 abas | build |
 | `src/app/[lang]/(app)/estudio/[id]/page.tsx` | marca · peça · copy | build, 3 idiomas |
-| `src/app/[lang]/(app)/estudio/[id]/estudio-peca.tsx` | o cliente: formato, ideia, edição, salvar | build |
-| `src/app/[lang]/(app)/estudio/[id]/acoes.ts` | `criarPecaAction`, `salvarRascunhoAction` | build |
+| `src/app/[lang]/(app)/estudio/[id]/estudio-peca.tsx` | o cliente: formato, ideia, edição, arte, salvar | build |
+| `src/app/[lang]/(app)/estudio/[id]/acoes.ts` | `criarPecaAction`, `gerarArteAction`, `salvarRascunhoAction` | build |
+| `src/lib/estudio/compose.ts` | `planejar` + `compor`: o JPEG de 1080 px | 27 testes + harness |
 
 ### 17.2 O que a execução ensinou
 
@@ -1376,7 +1377,7 @@ chamada que estourou ainda custou uma chamada.
 ```
 tsc --noEmit       0 erro
 eslint             0 aviso
-vitest             840 testes, 100 arquivos, todos passando
+vitest             846 testes, 100 arquivos, todos passando
 next build         ok
   /[lang]/estudio          ◐   /en · /es · /pt
   /[lang]/estudio/[id]     ◐   /en · /es · /pt
@@ -1388,8 +1389,6 @@ Rotas em partial prerender: a casca é estática, os dados correm no streaming.
 
 | falta | por que | onde entra |
 |---|---|---|
-| `compose` ligado na tela | o módulo desenha e exporta JPEG; a tela ainda não o chama | F2 |
-| `portas.imagem` ligado | o job para no texto de propósito: o dono lê antes de gastar 30 s | F2 |
 | upload do JPEG | precisa de `BLOB_*` no `.env`; só existe `.env.example` | F2, passo 5 |
 | peça de Instagram | depende do JPEG composto | F2 |
 | clique humano | sem sessão no PGlite local, nenhuma tela foi aberta por dedo | — |
@@ -1451,3 +1450,38 @@ O que o harness não prova: que o JPEG passe no `inspectUpload` de verdade (pass
 `src/lib/estudio/compose.test.ts` prende as invariantes em 27 testes com um contexto falso:
 zona segura nos 9 pares, título/corpo sem sobreposição, reticências quando o texto não cabe,
 contraste. É o que roda no CI; o harness é o que se olha.
+
+### 17.8 A arte, ligada
+
+O texto e a foto são duas chamadas separadas de propósito: o dono lê a peça antes de gastar
+24 s de imagem. A tela mostra `Gerar arte` só depois que existe copy, e a action
+`gerarArteAction` chama `gerarArte` no servidor. Quando a foto volta, `PecaCanvas` troca o
+preview CSS pelo JPEG que `compor` desenha — a mesma função que o harness mediu.
+
+O claim, em SQL, é o que impede duas abas de pagarem duas fotos:
+
+```sql
+update generation_jobs set status = 'art', error = null
+where id = $1 and user_id = $2
+  and jsonb_array_length(media) = 0
+  and (status in ('copy', 'failed')
+       or (status = 'art' and updated_at < now() - interval '2 minutes'))
+returning id
+```
+
+- `media` guarda uma URL só, reaproveitada em todos os slides: carrossel não paga uma foto
+  por slide.
+- Falha da porta devolve o job para `copy` com `error`, sem debitar outra peça do teto.
+- Job recém-reivindicado (`art` com menos de 2 min) responde `art_running`; um crash libera
+  a reivindicação depois de dois minutos.
+- O canvas roda com debounce de 120 ms, revoga o object URL anterior e o último no unmount;
+  a foto entra com CORS (`crossOrigin` medido em `*`).
+
+Os testes novos de `jobs.test.ts` (6) cobrem: pedido com marca/cena/formato e "sem letras",
+segunda chamada sem nova foto, falha que volta para `copy` sem cobrar, `copy_required`,
+dono, e `art_running`. Com os 27 do compositor e 19 do contrato, são 62 provas no foco
+(`jobs` + `compose` + `brand-contract`), todas passando.
+
+O que ainda não fecha é só o passo 5: o JPEG composto precisa passar pelo upload assinado do
+Blob para virar `media_urls` de um rascunho de Instagram. Sem `BLOB_*` no `.env`, a tela
+mostra a arte, mas o botão de rascunho continua dizendo `needs_image` para IG.

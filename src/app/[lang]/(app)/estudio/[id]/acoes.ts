@@ -5,7 +5,7 @@ import { getDb } from "@/server/db"
 import { requireUser } from "@/server/session"
 import type { Actor } from "@/server/coordinator-agents"
 import { createDraft } from "@/server/posts-write"
-import { criarJob, marcarRascunho, type JobCriado } from "@/server/estudio/jobs"
+import { criarJob, gerarArte, marcarRascunho, type JobCriado } from "@/server/estudio/jobs"
 
 export type Result = { ok: true } | { ok: false; error: string; code?: string }
 export type PecaResult = { ok: true; job: JobCriado } | { ok: false; error: string; code?: string }
@@ -40,6 +40,23 @@ export async function criarPecaAction(input: {
   refresh()
   if (!r.ok) return { ok: false, error: r.message, code: r.code }
   return { ok: true, job: r.job }
+}
+
+export type ArteResult =
+  | { ok: true; media: string[]; status: string }
+  | { ok: false; error: string; code?: string }
+
+/**
+ * The photo is a second request, called after the owner read the text. It takes ~24 s at
+ * the door, so the button says so; the job claims the work before the call, and a failure
+ * puts the job back in `copy` without spending another piece from the ceiling.
+ */
+export async function gerarArteAction(input: { jobId: string }): Promise<ArteResult> {
+  const { db, actor } = await dono()
+  const r = await gerarArte(db, actor, { id: String(input.jobId ?? "").slice(0, 40) })
+  refresh()
+  if (!r.ok) return { ok: false, error: r.message, code: r.code }
+  return { ok: true, media: r.arte.media, status: r.arte.status }
 }
 
 /**

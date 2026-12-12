@@ -8,7 +8,7 @@
 import type { Db } from "../db"
 import type { Actor } from "../coordinator-agents"
 import {
-  FORMATOS, formatoPorId, lerCopy, marcaView, pedidoCopy, type BrandKitRow, type Copy, type Marca,
+  FORMATOS, formatoPorId, lerCopy, marcaView, pedidoArte, pedidoCopy, type BrandKitRow, type Copy, type Marca,
 } from "@/lib/brand-contract"
 import { portas as portasReais, type Portas } from "./portas"
 
@@ -195,6 +195,83 @@ export async function marcarRascunho(db: Db, actor: Actor, id: string, postId: s
     [id, actor.userId, postId],
   )
   return linhas.length > 0
+}
+
+export type ArteCriada = { media: string[]; status: string }
+
+/**
+ * Asks the image door for the photo that will sit under the text. One photo per job: the
+ * composer draws every slide's text over the same shot, so a carousel does not pay 30 s per
+ * slide. The URL is kept in `media`; the browser loads it with CORS and draws the JPEG.
+ *
+ * The job is claimed before the door is called. A second tab gets `art_running` instead of a
+ * second 30 s call, and a crash leaves the claim retryable after two minutes.
+ */
+export async function gerarArte(
+  db: Db,
+  actor: Actor,
+  input: { id: string },
+  deps: Deps = { portas: portasReais() },
+): Promise<{ ok: true; arte: ArteCriada } | EstudioError> {
+  const id = String(input.id ?? "").slice(0, 40)
+
+  const [job] = await db.query<{
+    id: string; status: string; format: string; idea: string; copy: unknown
+    media: unknown; brand_kit_id: string
+  }>(
+    `select id, status, format, idea, copy, media, brand_kit_id
+     from generation_jobs where id = $1 and user_id = $2`,
+    [id, actor.userId],
+  )
+  if (!job) return { ok: false, status: 404, code: "not_found", message: "job not found" }
+
+  const existente = Array.isArray(job.media) ? (job.media as string[]) : []
+  if (existente.length) return { ok: true, arte: { media: existente, status: job.status } }
+
+  if (!job.copy) {
+    return { ok: false, status: 409, code: "copy_required", message: "the job has no text yet" }
+  }
+
+  const formato = formatoPorId(job.format)
+  if (!formato) return { ok: false, status: 400, code: "bad_format", message: "format not supported" }
+
+  const kit = await kitDaMarca(db, actor, job.brand_kit_id)
+  if (!kit) return { ok: false, status: 404, code: "not_found", message: "brand not found" }
+
+  const reivindicado = await db.query<{ id: string }>(
+    `update generation_jobs set status = 'art', error = null
+     where id = $1 and user_id = $2
+       and jsonb_array_length(media) = 0
+       and (status in ('copy', 'failed') or (status = 'art' and updated_at < now() - interval '2 minutes'))
+     returning id`,
+    [id, actor.userId],
+  )
+  if (!reivindicado.length) {
+    return { ok: false, status: 409, code: "art_running", message: "the art is already being drawn" }
+  }
+
+  const marca = marcaView(kit)
+  const pedido = pedidoArte(marca, formato, job.idea, 1, 1)
+
+  try {
+    const url = await deps.portas.imagem(pedido)
+    await db.query(
+      `update generation_jobs set status = 'art', media = $3, prompt = $4, error = null
+       where id = $1 and user_id = $2`,
+      [id, actor.userId, JSON.stringify([url]), pedido],
+    )
+    return { ok: true, arte: { media: [url], status: "art" } }
+  } catch (e) {
+    const mensagem = String((e as Error).message ?? e).slice(0, 500)
+    // A failed photo does not throw away the text: the job goes back to 'copy' so the
+    // owner can retry without paying another piece from the monthly ceiling.
+    await db.query(
+      `update generation_jobs set status = 'copy', media = '[]'::jsonb, error = $3
+       where id = $1 and user_id = $2`,
+      [id, actor.userId, mensagem],
+    )
+    return { ok: false, status: 502, code: "door_failed", message: mensagem }
+  }
 }
 
 /** The formats the studio offers, in the order the pill selector shows them. */

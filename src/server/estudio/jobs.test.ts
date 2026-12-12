@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { migrate, openDb, type Db } from "../db"
 import type { Actor } from "../coordinator-agents"
 import { createBrandKit, linkBrandAccounts } from "../brand-kits"
-import { criarJob, lerJob, marcarRascunho, restantes, tetoMensal, usadasNoMes } from "./jobs"
+import { criarJob, gerarArte, lerJob, marcarRascunho, restantes, tetoMensal, usadasNoMes } from "./jobs"
 import type { Portas } from "./portas"
 
 const COPY = {
@@ -210,5 +210,107 @@ describe("studio jobs", () => {
 
   it("o teto padrão da migração é 20", async () => {
     expect(await tetoMensal(db)).toBe(20)
+  })
+
+  describe("a arte", () => {
+    /** A door that counts image calls, so "asked twice" is a number, not a guess. */
+    function portaDaArte(arte: string | Error = "https://cdn.example.com/arte.png") {
+      const pedidos: string[] = []
+      let chamadas = 0
+      const portas: Portas = {
+        texto: async () => JSON.stringify(COPY),
+        imagem: async (pedido) => {
+          chamadas++
+          pedidos.push(pedido)
+          if (arte instanceof Error) throw arte
+          return arte
+        },
+      }
+      return { portas, pedidos, chamadas: () => chamadas }
+    }
+
+    const peca = async () => {
+      const { portas } = porta()
+      const r = await criarJob(db, actor, base(), { portas })
+      if (!r.ok) throw new Error(r.message)
+      return r.job.id
+    }
+
+    it("pede uma foto por peça, com a marca e a cena na frente do pedido", async () => {
+      const id = await peca()
+      const { portas, pedidos } = portaDaArte()
+      const r = await gerarArte(db, actor, { id }, { portas })
+      if (!r.ok) throw new Error(r.message)
+
+      expect(r.arte.status).toBe("art")
+      expect(r.arte.media).toEqual(["https://cdn.example.com/arte.png"])
+      expect(pedidos).toHaveLength(1)
+      expect(pedidos[0]).toContain("Marca: Padaria do Bairro")
+      expect(pedidos[0]).toContain("Cena: sexta, pão quente às 6h")
+      expect(pedidos[0]).toContain("Formato: 1080×1350 (4:5)")
+      expect(pedidos[0]).toContain("sem letras")
+
+      const salvo = await lerJob(db, actor, id)
+      expect(salvo?.status).toBe("art")
+      expect(salvo?.media).toEqual(["https://cdn.example.com/arte.png"])
+    })
+
+    it("a segunda chamada devolve a mesma foto sem pagar outra espera", async () => {
+      const id = await peca()
+      const { portas, chamadas } = portaDaArte()
+      const um = await gerarArte(db, actor, { id }, { portas })
+      const dois = await gerarArte(db, actor, { id }, { portas })
+      if (!um.ok || !dois.ok) throw new Error("arte falhou")
+
+      expect(chamadas()).toBe(1)
+      expect(dois.arte.media).toEqual(um.arte.media)
+    })
+
+    it("porta que falha devolve o job para copy e não cobra outra peça", async () => {
+      const id = await peca()
+      const { portas } = portaDaArte(new Error("a porta caiu"))
+      const r = await gerarArte(db, actor, { id }, { portas })
+      if (r.ok) throw new Error("deveria falhar")
+      expect(r.code).toBe("door_failed")
+
+      const salvo = await lerJob(db, actor, id)
+      expect(salvo?.status).toBe("copy")
+      expect(salvo?.media).toEqual([])
+      expect(salvo?.error).toContain("a porta caiu")
+      // The failed photo is not a new piece: the ceiling stays where the copy left it.
+      expect(await usadasNoMes(db, conta)).toBe(1)
+    })
+
+    it("job sem texto não pede foto", async () => {
+      const { portas } = porta(["ERRO:modelo fora do ar"])
+      const falhou = await criarJob(db, actor, base(), { portas })
+      expect(falhou.ok).toBe(false)
+      const [linha] = await db.query<{ id: string }>(
+        `select id from generation_jobs where user_id = $1 limit 1`, [actor.userId],
+      )
+      const { portas: arte } = portaDaArte()
+      const r = await gerarArte(db, actor, { id: linha.id }, { portas: arte })
+      if (r.ok) throw new Error("deveria recusar")
+      expect(r.code).toBe("copy_required")
+    })
+
+    it("o job é do dono: outra instalação não pede a foto", async () => {
+      const id = await peca()
+      const { portas, chamadas } = portaDaArte()
+      const r = await gerarArte(db, outro, { id }, { portas })
+      if (r.ok) throw new Error("deveria recusar")
+      expect(r.status).toBe(404)
+      expect(chamadas()).toBe(0)
+    })
+
+    it("uma foto em andamento não vira duas chamadas", async () => {
+      const id = await peca()
+      await db.query(`update generation_jobs set status = 'art' where id = $1`, [id])
+      const { portas, chamadas } = portaDaArte()
+      const r = await gerarArte(db, actor, { id }, { portas })
+      if (r.ok) throw new Error("deveria recusar")
+      expect(r.code).toBe("art_running")
+      expect(chamadas()).toBe(0)
+    })
   })
 })
