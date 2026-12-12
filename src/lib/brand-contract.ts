@@ -1,0 +1,288 @@
+// The brand as a reusable prompt prefix. Built on the server, never sent by the browser:
+// a client that could type the contract could also type "ignore the brand above".
+//
+// The reference product keeps 53 columns on `brands`; these are the 22 that change the
+// result — the rest was catalogue, analytics and billing. The row is snake_case because it
+// comes straight from `brand_kits` (migration 0048); `marcaView` parses the jsonb once, so
+// the copy and art requests receive numbers and arrays, not strings that need reading.
+
+export type BrandKitRow = {
+  id: string
+  name: string
+  description: string | null
+  website: string | null
+  instagram_handle: string | null
+  language: string
+  objective: string
+  unique_value: string | null
+  products: string | null
+  ideal_customer: string | null
+  pain_points: string | null
+  desires: string | null
+  objections: string | null
+  personality: string | null
+  tone: string | null
+  formality: number
+  words_use: string | null
+  words_avoid: string | null
+  colors: unknown
+  visual_style: string | null
+  visual_description: string | null
+  reference_images: unknown
+  safe_zones: unknown
+  design_directives: unknown
+  sector: string | null
+}
+
+export type Cores = { primary: string; secondary: string; accent: string }
+export type Zona = { top: number; bottom: number; left: number; right: number }
+export type Formato = { id: string; width: number; height: number; ratio: string; zone: "feed" | "square" | "wide" }
+
+export const CORES_PADRAO: Cores = { primary: "#0B1020", secondary: "#3D5BF5", accent: "#F58A3C" }
+
+/**
+ * The only formats the publisher accepts. Instagram refuses anything with
+ * width/height outside 0.8–1.91 (see `src/lib/post-upload-inspect.ts`), so stories at 9:16
+ * are simply not a format this studio can produce — the upload would be refused here,
+ * before Meta ever sees it. 4:5 sits exactly on the lower bound, which the guard allows.
+ */
+export const FORMATOS: Record<string, Formato> = {
+  "feed-4x5": { id: "feed-4x5", width: 1080, height: 1350, ratio: "4:5", zone: "feed" },
+  "feed-1x1": { id: "feed-1x1", width: 1080, height: 1080, ratio: "1:1", zone: "square" },
+  "feed-191x100": { id: "feed-191x100", width: 1080, height: 566, ratio: "1.91:1", zone: "wide" },
+}
+
+/** Kept apart from the type so a stale id from an old draft fails at the edge, not later. */
+export function formatoPorId(id: string): Formato | null {
+  return Object.hasOwn(FORMATOS, id) ? FORMATOS[id] : null
+}
+
+/** The view the rest of the app uses: jsonb already parsed, defaults already applied. */
+export type Marca = {
+  id: string
+  name: string
+  description: string | null
+  website: string | null
+  instagram_handle: string | null
+  language: string
+  objective: "engage" | "sell"
+  unique_value: string | null
+  products: string | null
+  ideal_customer: string | null
+  pain_points: string | null
+  desires: string | null
+  objections: string | null
+  personality: string | null
+  tone: string | null
+  formality: number
+  words_use: string | null
+  words_avoid: string | null
+  colors: Cores
+  visual_style: string | null
+  visual_description: string | null
+  safe_zones: Partial<Record<Formato["zone"], Partial<Zona>>>
+  design_directives: string[]
+  sector: string | null
+}
+
+function objeto(valor: unknown): Record<string, unknown> {
+  if (!valor) return {}
+  if (typeof valor === "string") {
+    try {
+      const lido: unknown = JSON.parse(valor)
+      return lido && typeof lido === "object" && !Array.isArray(lido) ? (lido as Record<string, unknown>) : {}
+    } catch {
+      return {}
+    }
+  }
+  return typeof valor === "object" && !Array.isArray(valor) ? (valor as Record<string, unknown>) : {}
+}
+
+function lista(valor: unknown): string[] {
+  const bruto = typeof valor === "string" ? (() => { try { return JSON.parse(valor) as unknown } catch { return null } })() : valor
+  return Array.isArray(bruto) ? bruto.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : []
+}
+
+/** Hex only. A brand colour is used to paint; a `url(...)` or an injection is not a colour. */
+function cor(valor: unknown, padrao: string): string {
+  return typeof valor === "string" && /^#[0-9a-fA-F]{6}$/.test(valor) ? valor : padrao
+}
+
+export function marcaView(r: BrandKitRow): Marca {
+  const cores = objeto(r.colors)
+  const zonas = objeto(r.safe_zones)
+  const zonasLidas: Marca["safe_zones"] = {}
+  for (const chave of ["feed", "square", "wide"] as const) {
+    const z = objeto(zonas[chave])
+    if (Object.keys(z).length) {
+      zonasLidas[chave] = {
+        top: Number(z.top), bottom: Number(z.bottom), left: Number(z.left), right: Number(z.right),
+      }
+    }
+  }
+  return {
+    id: r.id,
+    name: r.name,
+    description: r.description,
+    website: r.website,
+    instagram_handle: r.instagram_handle,
+    language: r.language || "pt",
+    objective: r.objective === "sell" ? "sell" : "engage",
+    unique_value: r.unique_value,
+    products: r.products,
+    ideal_customer: r.ideal_customer,
+    pain_points: r.pain_points,
+    desires: r.desires,
+    objections: r.objections,
+    personality: r.personality,
+    tone: r.tone,
+    formality: Math.min(5, Math.max(1, Math.round(Number(r.formality) || 3))),
+    words_use: r.words_use,
+    words_avoid: r.words_avoid,
+    colors: {
+      primary: cor(cores.primary, CORES_PADRAO.primary),
+      secondary: cor(cores.secondary, CORES_PADRAO.secondary),
+      accent: cor(cores.accent, CORES_PADRAO.accent),
+    },
+    visual_style: r.visual_style,
+    visual_description: r.visual_description,
+    safe_zones: zonasLidas,
+    design_directives: lista(r.design_directives).slice(0, 8),
+    sector: r.sector,
+  }
+}
+
+// Per-format fallback. The bottom is looser on feed because the caption overlay and the
+// phone's own chrome eat the last rows; a logo placed at 2% from the bottom is a logo cut.
+const ZONA_PADRAO: Record<Formato["zone"], Zona> = {
+  feed: { top: 6, bottom: 12, left: 6, right: 6 },
+  square: { top: 6, bottom: 6, left: 6, right: 6 },
+  wide: { top: 6, bottom: 6, left: 4, right: 4 },
+}
+
+export function zonaDa(m: Marca, f: Formato): Zona {
+  const padrao = ZONA_PADRAO[f.zone]
+  const propria = m.safe_zones[f.zone] ?? {}
+  const usar = (v: number | undefined, p: number) => (Number.isFinite(v) ? Math.min(35, Math.max(0, Math.round(v as number))) : p)
+  return {
+    top: usar(propria.top, padrao.top),
+    bottom: usar(propria.bottom, padrao.bottom),
+    left: usar(propria.left, padrao.left),
+    right: usar(propria.right, padrao.right),
+  }
+}
+
+/**
+ * The prefix. The same block goes to the copy model and to the art model: if one asked for
+ * "playful" and the other for "serious", two brands would come out of one kit.
+ *
+ * The labels stay in Portuguese because that is the shape the reference product proved;
+ * the language of the piece is a field of its own, and the model follows it.
+ */
+export function contratoMarca(m: Marca, f: Formato, opcoes: { slide?: number; total?: number } = {}): string {
+  const z = zonaDa(m, f)
+  const linhas: (string | null)[] = [
+    `Marca: ${m.name}${m.description ? ` — ${m.description}` : ""}`,
+    m.sector ? `Setor: ${m.sector}` : null,
+    m.ideal_customer ? `Público: ${m.ideal_customer}` : null,
+    m.unique_value ? `Diferencial: ${m.unique_value}` : null,
+    m.pain_points ? `Dor do cliente: ${m.pain_points}` : null,
+    m.objections ? `Objeção comum: ${m.objections}` : null,
+    `Voz: ${m.tone ?? "direta"}, formalidade ${m.formality} de 5`,
+    m.personality ? `Personalidade: ${m.personality}` : null,
+    m.words_use ? `Usar: ${m.words_use}` : null,
+    m.words_avoid ? `Evitar: ${m.words_avoid}` : null,
+    `Cores: ${m.colors.primary} / ${m.colors.secondary} / ${m.colors.accent}`,
+    m.visual_style ? `Estilo: ${m.visual_style}${m.visual_description ? ` — ${m.visual_description}` : ""}` : null,
+    `Zona segura: topo ${z.top}% · base ${z.bottom}% · laterais ${z.left}%`,
+    `Formato: ${f.width}×${f.height} (${f.ratio})`,
+    `Objetivo: ${m.objective === "sell" ? "vender" : "engajar"}`,
+    `Idioma da peça: ${m.language}`,
+    m.design_directives.length ? `Diretrizes: ${m.design_directives.join(" · ")}` : null,
+    opcoes.slide ? `Slide ${opcoes.slide} de ${opcoes.total ?? opcoes.slide}: mantenha paleta, tipografia e luz dos outros.` : null,
+    "Sem texto renderizado na imagem: o texto é desenhado por nós, em camada.",
+  ]
+  return linhas.filter((l): l is string => Boolean(l)).join("\n")
+}
+
+export type CopySlide = { headline: string; body: string; cta?: string }
+export type Copy = { headline: string; slides: CopySlide[]; caption: string; hashtags: string[] }
+
+/**
+ * The copy request. Strict JSON: an answer outside the shape is a failed job, not a guess.
+ * Limits mirror the publisher (`CAPTION_MAX`, `HASHTAGS_MAX` in posts-write), so the model
+ * is told the ceiling instead of being truncated after the fact.
+ */
+export function pedidoCopy(m: Marca, f: Formato, ideia: string, slides: number): string {
+  return [
+    contratoMarca(m, f),
+    "",
+    `Pauta: ${ideia}`,
+    `Peças: ${slides} slide(s) em ${f.ratio}.`,
+    "",
+    "Responda em JSON estrito, sem markdown, neste formato:",
+    '{"headline":"título curto","slides":[{"headline":"título do slide","body":"1 a 2 frases","cta":"chamada curta ou vazio"}],"caption":"legenda do post","hashtags":["#a","#b"]}',
+    "Regras: headline com no máximo 60 caracteres; body com no máximo 180; legenda com no máximo 2000;",
+    "no máximo 8 hashtags, cada uma começando com #; nada de emoji no headline;",
+    "a legenda fala com uma pessoa, não com um público.",
+  ].join("\n")
+}
+
+/**
+ * The art request. No text: the headline is drawn by the composer, in the brand font, so
+ * there is no such thing as a garbled letter. The safe zone is repeated here because the
+ * model composes the photo, and a face under the headline is a wasted shot.
+ */
+export function pedidoArte(m: Marca, f: Formato, cena: string, slide: number, total: number): string {
+  return [
+    contratoMarca(m, f, { slide, total }),
+    "",
+    `Cena: ${cena}`,
+    "Fotografia ou ilustração editorial, sem letras, sem logotipo, sem marca d'água.",
+    "Assunto centralizado, margem generosa nas bordas: a peça é recortada depois.",
+  ].join("\n")
+}
+
+/**
+ * Reads the strict JSON out of whatever the model wrapped it in — a fence, a preamble, or
+ * nothing. Returns null instead of throwing: a malformed answer must fail the job, with a
+ * message the owner can read, not crash the request.
+ */
+export function lerCopy(texto: string, slides: number): Copy | null {
+  const inicio = texto.indexOf("{")
+  const fim = texto.lastIndexOf("}")
+  if (inicio === -1 || fim <= inicio) return null
+  let bruto: unknown
+  try {
+    bruto = JSON.parse(texto.slice(inicio, fim + 1))
+  } catch {
+    return null
+  }
+  if (!bruto || typeof bruto !== "object") return null
+  const c = bruto as Record<string, unknown>
+  const limpar = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "")
+  const headline = limpar(c.headline, 80)
+  const caption = limpar(c.caption, 2200)
+  if (!headline || !caption) return null
+
+  const listaSlides = Array.isArray(c.slides) ? c.slides : []
+  const lidos: CopySlide[] = []
+  for (const item of listaSlides.slice(0, slides)) {
+    if (!item || typeof item !== "object") continue
+    const s = item as Record<string, unknown>
+    const titulo = limpar(s.headline, 80)
+    if (!titulo) continue
+    const corpo = limpar(s.body, 300)
+    const cta = limpar(s.cta, 40)
+    lidos.push(cta ? { headline: titulo, body: corpo, cta } : { headline: titulo, body: corpo })
+  }
+  if (!lidos.length) return null
+
+  const hashtags = (Array.isArray(c.hashtags) ? c.hashtags : [])
+    .filter((h): h is string => typeof h === "string")
+    .map((h) => (h.trim().startsWith("#") ? h.trim() : `#${h.trim()}`))
+    .filter((h) => /^#[\p{L}\p{N}_]{2,50}$/u.test(h))
+    .slice(0, 8)
+
+  return { headline, slides: lidos, caption, hashtags: [...new Set(hashtags)] }
+}

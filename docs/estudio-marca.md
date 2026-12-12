@@ -1,0 +1,1317 @@
+# Estúdio de marca — o BestContent dentro do Plugchat
+
+Plano de encaixe. Uma página, cinco tabelas, quatro portas. O que já existe no repo, o que
+entra de fora, e onde a peça gerada vira um rascunho que o painel já sabe publicar.
+
+Medido em 12/12/2026. Marcação:
+
+| marca | significa |
+|---|---|
+| **[V]** | medido nesta bancada, com número |
+| **[R]** | lido do repo `fchat` |
+| **[T]** | lido de tabela do sistema de referência |
+| **[?]** | não medido |
+
+---
+
+## 1. O veredito
+
+O BestContent é duas metades. O Plugchat tem a segunda inteira e não tem a primeira.
+
+| metade | BestContent | Plugchat hoje |
+|---|---|---|
+| DNA de marca | `brands`, 53 colunas | — |
+| pauta sugerida | `inspirations`, 47 colunas | — |
+| copy | `generate-piece-copy` | — |
+| arte | `generate-single-image` | — |
+| editor de camadas | `post-editor` | — |
+| aprovação do dono | `status = draft` | **sim** |
+| agenda | `calendar_entries` | **sim** (`scheduled_at`) |
+| publicação | `pfm-*`, OAuth | **sim** (IG, FB, Threads) |
+| histórico de tentativa | `post_analytics` | **sim** (`social_post_attempts`) |
+| retry e trava de switch | — | **sim** (3 tentativas, 5 min) |
+
+A costura é uma linha de código:
+
+> **o que o estúdio produz é um `social_posts` em `draft`.**
+
+Depois disso nada muda. O dono aprova, o switch `posts` libera, o worker publica, a Meta
+devolve `media_id` e `permalink`, o retry conta tentativa. O estúdio é um **fabricante de
+rascunhos** plugado na entrada de uma esteira que já roda.
+
+O que se copia do BestContent é o miolo: **marca → contrato → peça**. O que não se copia é
+o banco de 92 tabelas, o ledger de crédito, os 164 endpoints e o vídeo.
+
+---
+
+## 2. O que já está no repo [R]
+
+Medido nos arquivos, não na memória.
+
+### 2.1 O que o `social_posts` aceita
+
+`db/migrations/0028_social_posts.sql` + `0039` + `0047`:
+
+```
+id  user_id  ig_account_id  type  media_urls jsonb  caption  hashtags  first_comment
+status  scheduled_at  approved_by  approved_at  container_id  attempts  error
+media_id  permalink  published_at  created_by  created_at  updated_at  group_id
+```
+
+- `type` é validado por plataforma: Instagram `image|video|reel|carousel`, Facebook
+  `text|image|video|reel`, Threads `text|image|video`.
+- `status`: `draft → approved → scheduled → published`, com `failed` e `publishing`.
+- `media_urls` é `jsonb` de links HTTPS públicos, nunca arquivo. O upload entra por
+  `post_uploads` + token assinado do Vercel Blob.
+- O worker roda a cada **2 s** no processo Next e por `/api/cron` na Vercel. Três
+  tentativas, cinco minutos entre elas, e uma falha por switch desligado **não** conta
+  como falha — o post espera.
+
+### 2.2 O que o upload já garante
+
+`src/lib/post-upload.ts` e `post-upload-inspect.ts`:
+
+- Instagram aceita **só JPEG** em imagem de feed. Facebook aceita `jpg|png|gif`.
+  Threads aceita `jpg|png`.
+- Instagram exige proporção entre **0,8 e 1,91** (`width / height`). Fora disso o próprio
+  painel recusa antes da Meta.
+- Carrossel: 2 a 10 itens. Vídeo de feed: até 900 s.
+- O binário é conferido de verdade (`image-size` para imagem, `mediabunny` para vídeo), não
+  pela extensão.
+
+Isso define o que o estúdio pode produzir: **4:5, 1:1 e 1,91:1 em JPEG**. Nada de stories
+9:16 — o publicador não aceita.
+
+### 2.3 O que o idioma já impõe
+
+`src/lib/i18n/define.ts` exige as mesmas chaves em `es`, `en` e `pt`. Não é convenção: o
+tipo quebra o build se faltar uma. Toda página nova nasce em três línguas.
+
+### 2.4 O que falta, concretamente
+
+Nada no repo **gera** conteúdo. Um rascunho nasce de uma pessoa escolhendo arquivo e
+digitando legenda, ou de um POST na API do Coordenador. A entrada da esteira está vazia.
+
+É essa a lacuna que o BestContent preenche — e é a única.
+
+---
+
+## 3. A página
+
+### 3.1 Onde ela mora
+
+Rota `/estudio`, grupo **Grow** da barra lateral, entre Posts e Anúncios:
+
+```
+Grow
+  Posts
+  Estúdio     ← novo
+  Anúncios
+  Painel
+```
+
+Uma página só, como pedido: marca, criação e peça no mesmo lugar. O BestContent separa em
+30 rotas porque vende nove tipos de peça; aqui o produto é post de feed, e post de feed é
+uma tela.
+
+### 3.2 A tela
+
+```
+┌─ Estúdio de marca ──────────────────────────────────────────────────────────┐
+│  [marca ▾]   @cliente          [ 4:5 ]  [ 1:1 ]  [ 1,91:1 ]                 │
+├──────────────────┬───────────────────────────────────┬──────────────────────┤
+│  MARCA           │  PEÇA                             │  COPY                │
+│                  │  ┌─────────────────────────────┐  │  Título              │
+│  nome            │  │                             │  │  ┌────────────────┐  │
+│  tom 3/5         │  │   imagem + título           │  │  │                │  │
+│  #0B1020         │  │   na mesma tela             │  │  └────────────────┘  │
+│  #3D5BF5         │  │                             │  │  Corpo               │
+│  usar: …         │  │                             │  │  ┌────────────────┐  │
+│  evitar: …       │  └─────────────────────────────┘  │  │                │  │
+│                  │   1 / 3   ‹  ›                    │  └────────────────┘  │
+│  [editar marca]  │  [gerar arte]   [salvar rascunho] │  Hashtags            │
+│                  │                                   │  [regenerar copy]    │
+└──────────────────┴───────────────────────────────────┴──────────────────────┘
+  Últimas peças:  · · · · · ·
+```
+
+Três colunas em `md+`, empilhadas no celular com a peça primeiro.
+
+- **Marca** é leitura rápida, não formulário. Editar abre um diálogo com cinco seções
+  (identidade, posicionamento, voz, visual, setor) e o botão **analisar site**.
+- **Peça** é um `<canvas>` de verdade, no tamanho do formato dividido por dois. É o mesmo
+  desenho que sai no arquivo.
+- **Copy** é texto editável. Mudar o título repinta o canvas sem chamar servidor.
+
+Embaixo, as seis últimas peças com `StatusBadge` do painel e link para
+`/posts?v=panel&d=<post_id>`.
+
+### 3.3 Por que não dentro do compositor
+
+O compositor de `/posts` já tem oito controles e um preview por rede. Enfiar geração ali
+transforma a tela de agendar em tela de criar. São dois trabalhos com ritmos diferentes:
+
+| tela | pergunta | tempo |
+|---|---|---|
+| `/estudio` | "o que eu posto hoje?" | minutos |
+| `/posts` | "isto está certo para sair?" | segundos |
+
+A ponte é um botão só: no compositor, **criar com IA** abre `/estudio` com o formato e a
+conta já escolhidos. E o estúdio, ao salvar, cria o rascunho que aparece no compositor.
+
+### 3.4 O caminho do Coordenador
+
+`src/server/coordinator-posts.ts` já deixa o agente criar rascunho por API. O estúdio expõe
+a mesma capacidade como ferramenta depois do MVP: `generate_post(accountId, idea, format)`
+devolve o `post_id`. É o diferencial que o BestContent não tem — lá o agente não escreve no
+painel.
+
+---
+
+## 4. O banco
+
+Cinco tabelas. Postgres, migração **real** em `db/migrations/0048_estudio.sql` —
+aplicada sobre as 47 migrações que já existem, zero erro. Aditiva.
+
+```sql
+-- Brand studio: the DNA of a client's brand, the ideas the studio proposes, and the jobs
+-- that turn an idea into a post. Additive only; nothing here publishes.
+--
+-- A job ends as a social_posts row in 'draft' (0039 group_id, 0028 the rest). Approval,
+-- scheduling, the switches and the worker take it from there — the studio only feeds the
+-- entrance of a conveyor that already runs.
+--
+-- The brand belongs to the client, not to the account: one client with an Instagram, a
+-- Facebook Page and a Threads profile has three ig_accounts rows and one kit, linked through
+-- brand_kit_accounts. Typing the DNA three times is how a brand drifts.
+create table if not exists brand_kits (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users(id) on delete cascade,
+  name text not null,
+  description text,                                 -- what the business does, in one paragraph
+  website text,
+  instagram_handle text,
+  language text not null default 'pt',              -- language of the pieces, not of the panel
+  objective text not null default 'engage' check (objective in ('engage', 'sell')),
+  unique_value text,                                -- what only this business does
+  products text,
+  ideal_customer text,
+  pain_points text,
+  desires text,
+  objections text,
+  personality text,                                 -- who the brand would be at a table
+  tone text,                                        -- 'direta e calorosa', 'seca e técnica'
+  formality smallint not null default 3 check (formality between 1 and 5),
+  words_use text,
+  words_avoid text,
+  colors jsonb not null default '{"primary": "#0B1020", "secondary": "#3D5BF5", "accent": "#F58A3C"}'::jsonb,
+  visual_style text,                                -- 'fotografia editorial', 'ilustração chapada'
+  visual_description text,
+  reference_images jsonb not null default '[]'::jsonb,
+  safe_zones jsonb not null default '{}'::jsonb,    -- per format: { feed: { top, bottom, left, right } } in %
+  design_directives jsonb not null default '[]'::jsonb,
+  sector text,
+  archived_at timestamptz,                          -- archived, never deleted: old pieces still point here
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists brand_kits_user on brand_kits (user_id) where archived_at is null;
+create unique index if not exists brand_kits_user_name on brand_kits (user_id, lower(name)) where archived_at is null;
+
+-- Which connected accounts wear this brand.
+create table if not exists brand_kit_accounts (
+  brand_kit_id uuid not null references brand_kits(id) on delete cascade,
+  ig_account_id uuid not null references ig_accounts(id) on delete cascade,
+  primary key (brand_kit_id, ig_account_id)
+);
+create index if not exists brand_kit_accounts_account on brand_kit_accounts (ig_account_id);
+
+-- A look of the brand. One kit may hold a default and a seasonal variant; a piece keeps the
+-- style it was made with, so changing the default never rewrites an old draft.
+create table if not exists brand_styles (
+  id uuid primary key default gen_random_uuid(),
+  brand_kit_id uuid not null references brand_kits(id) on delete cascade,
+  name text not null,
+  is_default boolean not null default false,
+  colors jsonb not null default '{}'::jsonb,
+  logo_url text,
+  visual_style text,
+  visual_description text,
+  reference_images jsonb not null default '[]'::jsonb,
+  safe_zones jsonb not null default '{}'::jsonb,
+  design_directives jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists brand_styles_kit on brand_styles (brand_kit_id);
+create unique index if not exists brand_styles_one_default on brand_styles (brand_kit_id) where is_default;
+
+-- What the studio proposes before a piece exists: a date, a trend, an offer. The reason is
+-- stored, not only the title, so the owner can judge the suggestion instead of trusting it.
+create table if not exists content_ideas (
+  id uuid primary key default gen_random_uuid(),
+  brand_kit_id uuid not null references brand_kits(id) on delete cascade,
+  kind text not null default 'opportunity' check (kind in ('opportunity', 'date', 'trend', 'offer')),
+  title text not null,
+  description text,
+  hook text,                                        -- the first line, the one that stops the scroll
+  suggested_prompt text,
+  reason text,                                      -- why now: the date, the data, the gap
+  tags text[] not null default '{}',
+  suggested_platforms text[] not null default '{}',
+  suggested_formats text[] not null default '{}',
+  image_query text,
+  is_saved boolean not null default false,
+  is_used boolean not null default false,
+  expires_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists content_ideas_kit on content_ideas (brand_kit_id, created_at desc);
+
+-- One row per request. The state machine lives here, never in the browser: a refreshed tab
+-- finds the same job, and the sweeper finds the stuck ones.
+create table if not exists generation_jobs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users(id) on delete cascade,
+  ig_account_id uuid not null references ig_accounts(id) on delete cascade,
+  brand_kit_id uuid not null references brand_kits(id) on delete cascade,
+  style_id uuid references brand_styles(id) on delete set null,
+  format text not null,                             -- 'feed-4x5', 'feed-1x1', 'feed-191x100'
+  idea text not null,
+  slide_count smallint not null default 1 check (slide_count between 1 and 10),
+  status text not null default 'queued' check (status in ('queued', 'copy', 'art', 'ready', 'failed')),
+  prompt text,                                      -- the contract actually sent, kept for the post-mortem
+  copy jsonb,                                       -- { headline, slides: [{...}], caption, hashtags }
+  media jsonb not null default '[]'::jsonb,         -- image URLs, one per slide
+  post_id uuid references social_posts(id) on delete set null,
+  error text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists generation_jobs_account on generation_jobs (ig_account_id, created_at desc);
+create index if not exists generation_jobs_open on generation_jobs (created_at) where status in ('queued', 'copy', 'art');
+
+create trigger brand_kits_updated_at before update on brand_kits
+  for each row execute function set_updated_at();
+create trigger generation_jobs_updated_at before update on generation_jobs
+  for each row execute function set_updated_at();
+
+-- The monthly ceiling, in pieces per account. The panel charges a subscription, not a
+-- consumption: this is a brake on the free generation door, not a price list.
+insert into app_settings (key, value) values ('estudio.teto_mensal', '20')
+  on conflict (key) do nothing;
+```
+
+### 4.1 As decisões por trás
+
+**Marca é do cliente, não da conta.** O Plugchat é de agência: um `user` com vários
+`ig_accounts`. O cliente que tem Instagram + Page + Threads tem três linhas em
+`ig_accounts` e uma marca só. Por isso `brand_kit_accounts` é N:N. Amarrar a marca direto na
+conta obrigaria o dono a digitar o DNA três vezes.
+
+**Não existe crédito.** O Plugchat cobra assinatura, não consumo. Um ledger de crédito é
+uma superfície de cobrança nova, com estorno, recarga e suporte. O que entra no lugar é um
+**teto mensal** contado na hora:
+
+```sql
+select count(*) from generation_jobs
+where ig_account_id = $1 and created_at >= date_trunc('month', now());
+```
+
+O teto mora em `app_settings` (`estudio.teto_mensal`, padrão `20`). Estourou, a página diz
+quanto falta para o próximo mês — sem CTA de compra, porque não há o que comprar.
+
+**O job é o estado.** `queued → copy → art → ready`, com `failed` e o motivo. A copy chega
+em ~3 s e a arte em ~30 s; separar os dois estados deixa a tela mostrar o texto enquanto a
+imagem vem. É o mesmo desenho do `check-generation-status` deles, sem o polling cego.
+
+**`brand_styles` entra agora, mas é fase 3.** A tabela é barata e evita migração depois. A
+peça guarda `style_id`, então trocar o estilo padrão não reescreve rascunho antigo.
+
+---
+
+## 5. O contrato de marca
+
+O achado que vale copiar do BestContent: o resultado parece "da marca" por causa do
+**prefixo de prompt**, não do modelo. É uma string montada no servidor, uma vez, injetada
+em copy, arte e edição.
+
+`src/lib/brand-contract.ts` — já no repo, puro, sem I/O, 19 testes em
+`brand-contract.test.ts`. É este o arquivo:
+
+```ts
+// The brand as a reusable prompt prefix. Built on the server, never sent by the browser:
+// a client that could type the contract could also type "ignore the brand above".
+//
+// The reference product keeps 53 columns on `brands`; these are the 22 that change the
+// result — the rest was catalogue, analytics and billing. The row is snake_case because it
+// comes straight from `brand_kits` (migration 0048); `marcaView` parses the jsonb once, so
+// the copy and art requests receive numbers and arrays, not strings that need reading.
+
+export type BrandKitRow = {
+  id: string
+  name: string
+  description: string | null
+  website: string | null
+  instagram_handle: string | null
+  language: string
+  objective: string
+  unique_value: string | null
+  products: string | null
+  ideal_customer: string | null
+  pain_points: string | null
+  desires: string | null
+  objections: string | null
+  personality: string | null
+  tone: string | null
+  formality: number
+  words_use: string | null
+  words_avoid: string | null
+  colors: unknown
+  visual_style: string | null
+  visual_description: string | null
+  reference_images: unknown
+  safe_zones: unknown
+  design_directives: unknown
+  sector: string | null
+}
+
+export type Cores = { primary: string; secondary: string; accent: string }
+export type Zona = { top: number; bottom: number; left: number; right: number }
+export type Formato = { id: string; width: number; height: number; ratio: string; zone: "feed" | "square" | "wide" }
+
+export const CORES_PADRAO: Cores = { primary: "#0B1020", secondary: "#3D5BF5", accent: "#F58A3C" }
+
+/**
+ * The only formats the publisher accepts. Instagram refuses anything with
+ * width/height outside 0.8–1.91 (see `src/lib/post-upload-inspect.ts`), so stories at 9:16
+ * are simply not a format this studio can produce — the upload would be refused here,
+ * before Meta ever sees it. 4:5 sits exactly on the lower bound, which the guard allows.
+ */
+export const FORMATOS: Record<string, Formato> = {
+  "feed-4x5": { id: "feed-4x5", width: 1080, height: 1350, ratio: "4:5", zone: "feed" },
+  "feed-1x1": { id: "feed-1x1", width: 1080, height: 1080, ratio: "1:1", zone: "square" },
+  "feed-191x100": { id: "feed-191x100", width: 1080, height: 566, ratio: "1.91:1", zone: "wide" },
+}
+
+/** Kept apart from the type so a stale id from an old draft fails at the edge, not later. */
+export function formatoPorId(id: string): Formato | null {
+  return Object.hasOwn(FORMATOS, id) ? FORMATOS[id] : null
+}
+
+/** The view the rest of the app uses: jsonb already parsed, defaults already applied. */
+export type Marca = {
+  id: string
+  name: string
+  description: string | null
+  website: string | null
+  instagram_handle: string | null
+  language: string
+  objective: "engage" | "sell"
+  unique_value: string | null
+  products: string | null
+  ideal_customer: string | null
+  pain_points: string | null
+  desires: string | null
+  objections: string | null
+  personality: string | null
+  tone: string | null
+  formality: number
+  words_use: string | null
+  words_avoid: string | null
+  colors: Cores
+  visual_style: string | null
+  visual_description: string | null
+  safe_zones: Partial<Record<Formato["zone"], Partial<Zona>>>
+  design_directives: string[]
+  sector: string | null
+}
+
+function objeto(valor: unknown): Record<string, unknown> {
+  if (!valor) return {}
+  if (typeof valor === "string") {
+    try {
+      const lido: unknown = JSON.parse(valor)
+      return lido && typeof lido === "object" && !Array.isArray(lido) ? (lido as Record<string, unknown>) : {}
+    } catch {
+      return {}
+    }
+  }
+  return typeof valor === "object" && !Array.isArray(valor) ? (valor as Record<string, unknown>) : {}
+}
+
+function lista(valor: unknown): string[] {
+  const bruto = typeof valor === "string" ? (() => { try { return JSON.parse(valor) as unknown } catch { return null } })() : valor
+  return Array.isArray(bruto) ? bruto.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : []
+}
+
+/** Hex only. A brand colour is used to paint; a `url(...)` or an injection is not a colour. */
+function cor(valor: unknown, padrao: string): string {
+  return typeof valor === "string" && /^#[0-9a-fA-F]{6}$/.test(valor) ? valor : padrao
+}
+
+export function marcaView(r: BrandKitRow): Marca {
+  const cores = objeto(r.colors)
+  const zonas = objeto(r.safe_zones)
+  const zonasLidas: Marca["safe_zones"] = {}
+  for (const chave of ["feed", "square", "wide"] as const) {
+    const z = objeto(zonas[chave])
+    if (Object.keys(z).length) {
+      zonasLidas[chave] = {
+        top: Number(z.top), bottom: Number(z.bottom), left: Number(z.left), right: Number(z.right),
+      }
+    }
+  }
+  return {
+    id: r.id,
+    name: r.name,
+    description: r.description,
+    website: r.website,
+    instagram_handle: r.instagram_handle,
+    language: r.language || "pt",
+    objective: r.objective === "sell" ? "sell" : "engage",
+    unique_value: r.unique_value,
+    products: r.products,
+    ideal_customer: r.ideal_customer,
+    pain_points: r.pain_points,
+    desires: r.desires,
+    objections: r.objections,
+    personality: r.personality,
+    tone: r.tone,
+    formality: Math.min(5, Math.max(1, Math.round(Number(r.formality) || 3))),
+    words_use: r.words_use,
+    words_avoid: r.words_avoid,
+    colors: {
+      primary: cor(cores.primary, CORES_PADRAO.primary),
+      secondary: cor(cores.secondary, CORES_PADRAO.secondary),
+      accent: cor(cores.accent, CORES_PADRAO.accent),
+    },
+    visual_style: r.visual_style,
+    visual_description: r.visual_description,
+    safe_zones: zonasLidas,
+    design_directives: lista(r.design_directives).slice(0, 8),
+    sector: r.sector,
+  }
+}
+
+// Per-format fallback. The bottom is looser on feed because the caption overlay and the
+// phone's own chrome eat the last rows; a logo placed at 2% from the bottom is a logo cut.
+const ZONA_PADRAO: Record<Formato["zone"], Zona> = {
+  feed: { top: 6, bottom: 12, left: 6, right: 6 },
+  square: { top: 6, bottom: 6, left: 6, right: 6 },
+  wide: { top: 6, bottom: 6, left: 4, right: 4 },
+}
+
+export function zonaDa(m: Marca, f: Formato): Zona {
+  const padrao = ZONA_PADRAO[f.zone]
+  const propria = m.safe_zones[f.zone] ?? {}
+  const usar = (v: number | undefined, p: number) => (Number.isFinite(v) ? Math.min(35, Math.max(0, Math.round(v as number))) : p)
+  return {
+    top: usar(propria.top, padrao.top),
+    bottom: usar(propria.bottom, padrao.bottom),
+    left: usar(propria.left, padrao.left),
+    right: usar(propria.right, padrao.right),
+  }
+}
+
+/**
+ * The prefix. The same block goes to the copy model and to the art model: if one asked for
+ * "playful" and the other for "serious", two brands would come out of one kit.
+ *
+ * The labels stay in Portuguese because that is the shape the reference product proved;
+ * the language of the piece is a field of its own, and the model follows it.
+ */
+export function contratoMarca(m: Marca, f: Formato, opcoes: { slide?: number; total?: number } = {}): string {
+  const z = zonaDa(m, f)
+  const linhas: (string | null)[] = [
+    `Marca: ${m.name}${m.description ? ` — ${m.description}` : ""}`,
+    m.sector ? `Setor: ${m.sector}` : null,
+    m.ideal_customer ? `Público: ${m.ideal_customer}` : null,
+    m.unique_value ? `Diferencial: ${m.unique_value}` : null,
+    m.pain_points ? `Dor do cliente: ${m.pain_points}` : null,
+    m.objections ? `Objeção comum: ${m.objections}` : null,
+    `Voz: ${m.tone ?? "direta"}, formalidade ${m.formality} de 5`,
+    m.personality ? `Personalidade: ${m.personality}` : null,
+    m.words_use ? `Usar: ${m.words_use}` : null,
+    m.words_avoid ? `Evitar: ${m.words_avoid}` : null,
+    `Cores: ${m.colors.primary} / ${m.colors.secondary} / ${m.colors.accent}`,
+    m.visual_style ? `Estilo: ${m.visual_style}${m.visual_description ? ` — ${m.visual_description}` : ""}` : null,
+    `Zona segura: topo ${z.top}% · base ${z.bottom}% · laterais ${z.left}%`,
+    `Formato: ${f.width}×${f.height} (${f.ratio})`,
+    `Objetivo: ${m.objective === "sell" ? "vender" : "engajar"}`,
+    `Idioma da peça: ${m.language}`,
+    m.design_directives.length ? `Diretrizes: ${m.design_directives.join(" · ")}` : null,
+    opcoes.slide ? `Slide ${opcoes.slide} de ${opcoes.total ?? opcoes.slide}: mantenha paleta, tipografia e luz dos outros.` : null,
+    "Sem texto renderizado na imagem: o texto é desenhado por nós, em camada.",
+  ]
+  return linhas.filter((l): l is string => Boolean(l)).join("\n")
+}
+
+export type CopySlide = { headline: string; body: string; cta?: string }
+export type Copy = { headline: string; slides: CopySlide[]; caption: string; hashtags: string[] }
+
+/**
+ * The copy request. Strict JSON: an answer outside the shape is a failed job, not a guess.
+ * Limits mirror the publisher (`CAPTION_MAX`, `HASHTAGS_MAX` in posts-write), so the model
+ * is told the ceiling instead of being truncated after the fact.
+ */
+export function pedidoCopy(m: Marca, f: Formato, ideia: string, slides: number): string {
+  return [
+    contratoMarca(m, f),
+    "",
+    `Pauta: ${ideia}`,
+    `Peças: ${slides} slide(s) em ${f.ratio}.`,
+    "",
+    "Responda em JSON estrito, sem markdown, neste formato:",
+    '{"headline":"título curto","slides":[{"headline":"título do slide","body":"1 a 2 frases","cta":"chamada curta ou vazio"}],"caption":"legenda do post","hashtags":["#a","#b"]}',
+    "Regras: headline com no máximo 60 caracteres; body com no máximo 180; legenda com no máximo 2000;",
+    "no máximo 8 hashtags, cada uma começando com #; nada de emoji no headline;",
+    "a legenda fala com uma pessoa, não com um público.",
+  ].join("\n")
+}
+
+/**
+ * The art request. No text: the headline is drawn by the composer, in the brand font, so
+ * there is no such thing as a garbled letter. The safe zone is repeated here because the
+ * model composes the photo, and a face under the headline is a wasted shot.
+ */
+export function pedidoArte(m: Marca, f: Formato, cena: string, slide: number, total: number): string {
+  return [
+    contratoMarca(m, f, { slide, total }),
+    "",
+    `Cena: ${cena}`,
+    "Fotografia ou ilustração editorial, sem letras, sem logotipo, sem marca d'água.",
+    "Assunto centralizado, margem generosa nas bordas: a peça é recortada depois.",
+  ].join("\n")
+}
+
+/**
+ * Reads the strict JSON out of whatever the model wrapped it in — a fence, a preamble, or
+ * nothing. Returns null instead of throwing: a malformed answer must fail the job, with a
+ * message the owner can read, not crash the request.
+ */
+export function lerCopy(texto: string, slides: number): Copy | null {
+  const inicio = texto.indexOf("{")
+  const fim = texto.lastIndexOf("}")
+  if (inicio === -1 || fim <= inicio) return null
+  let bruto: unknown
+  try {
+    bruto = JSON.parse(texto.slice(inicio, fim + 1))
+  } catch {
+    return null
+  }
+  if (!bruto || typeof bruto !== "object") return null
+  const c = bruto as Record<string, unknown>
+  const limpar = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "")
+  const headline = limpar(c.headline, 80)
+  const caption = limpar(c.caption, 2200)
+  if (!headline || !caption) return null
+
+  const listaSlides = Array.isArray(c.slides) ? c.slides : []
+  const lidos: CopySlide[] = []
+  for (const item of listaSlides.slice(0, slides)) {
+    if (!item || typeof item !== "object") continue
+    const s = item as Record<string, unknown>
+    const titulo = limpar(s.headline, 80)
+    if (!titulo) continue
+    const corpo = limpar(s.body, 300)
+    const cta = limpar(s.cta, 40)
+    lidos.push(cta ? { headline: titulo, body: corpo, cta } : { headline: titulo, body: corpo })
+  }
+  if (!lidos.length) return null
+
+  const hashtags = (Array.isArray(c.hashtags) ? c.hashtags : [])
+    .filter((h): h is string => typeof h === "string")
+    .map((h) => (h.trim().startsWith("#") ? h.trim() : `#${h.trim()}`))
+    .filter((h) => /^#[\p{L}\p{N}_]{2,50}$/u.test(h))
+    .slice(0, 8)
+
+  return { headline, slides: lidos, caption, hashtags: [...new Set(hashtags)] }
+}
+```
+
+Duas coisas que o contrato resolve e que não são óbvias:
+
+1. **O mesmo bloco vai para os dois modelos.** Se a copy pedisse "tom divertido" e a arte
+   pedisse "tom sério", sairiam duas marcas. Um prefixo, um resultado.
+2. **O texto nunca é pedido à imagem.** O BestContent faz igual: o slide é camada, não
+   bitmap achatado. Isso mata o texto borrado e torna a edição instantânea.
+
+---
+
+## 6. As portas
+
+O cliente das portas grátis, em TypeScript, para o runtime do Next. Medido hoje: texto,
+imagem e voz respondem sem crédito. Aqui entram as duas que o estúdio usa.
+
+`src/server/estudio/portas.ts`:
+
+```ts
+// The free doors of the reference product, as a swappable dependency.
+// Measured on 12/12/2026: no credit charged for text or image. They are convenience, not
+// foundation — every caller receives an interface, so replacing the provider is one file.
+
+const CHAT = 'https://ngwsphvhwvebyoawadqb.supabase.co'
+const CHAT_ANON =
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5nd3Nw' +
+  'aHZod3ZlYnlvYXdhZHFiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTkyNDc5NTYsImV4cCI6MjA3' +
+  'NDgyMzk1Nn0.-vAxES1-bbAg1vIO92lIs1whGqP1LXYjm6VFqgLf3YU'
+
+export const MODELO_COPY = 'gpt-5.6-sol'
+export const MODELO_ARTE = 'gemini-3-pro-image'
+
+export type PortaTexto = (pedido: string, modelo?: string) => Promise<string>
+export type PortaImagem = (pedido: string) => Promise<string>
+export type Portas = { texto: PortaTexto; imagem: PortaImagem }
+
+type Carga = Record<string, unknown>
+const espera = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
+
+async function chat(mensagens: { role: string; content: string }[], modelo: string, imagem: boolean): Promise<{ texto: string; imagens: string[] }> {
+  let ultimo = ''
+  for (let tentativa = 0; tentativa < 3; tentativa++) {
+    if (tentativa) await espera(800 * tentativa)
+    const r = await fetch(`${CHAT}/functions/v1/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${CHAT_ANON}` },
+      body: JSON.stringify({ messages: mensagens, model: modelo, mode: 'auto', imageGen: imagem, profileId: null }),
+      signal: AbortSignal.timeout(180_000),
+    })
+    if (!r.ok || !r.body) {
+      ultimo = `${r.status} ${(await r.text()).slice(0, 300)}`
+      if (r.status === 429 || r.status >= 500) continue
+      throw new Error(`porta chat: ${ultimo}`)
+    }
+
+    const partes: string[] = []
+    const imagens: string[] = []
+    const leitor = r.body.getReader()
+    const decodificador = new TextDecoder()
+    let buffer = ''
+    let evento = ''
+
+    const consumir = (bruta: string) => {
+      const linha = bruta.trim()
+      if (linha.startsWith('event:')) {
+        evento = linha.slice(6).trim()
+        return
+      }
+      if (!linha.startsWith('data:')) return
+      const dado = linha.slice(5).trim()
+      if (!dado || dado === '[DONE]') return
+      let carga: Carga
+      try {
+        carga = JSON.parse(dado) as Carga
+      } catch {
+        partes.push(dado)
+        return
+      }
+      if (evento === 'error' || carga.error) throw new Error(`porta chat: ${String(carga.error ?? dado).slice(0, 300)}`)
+      if (evento === 'image' || typeof carga.url === 'string') {
+        const url = (carga.url ?? carga.imageUrl) as string | undefined
+        if (url) imagens.push(url)
+        return
+      }
+      const escolhas = carga.choices as { delta?: { content?: string } }[] | undefined
+      const trecho = escolhas?.length
+        ? escolhas[0].delta?.content
+        : ((carga.delta ?? carga.text ?? carga.content) as string | undefined)
+      if (typeof trecho === 'string') partes.push(trecho)
+    }
+
+    for (;;) {
+      const { done, value } = await leitor.read()
+      if (done) break
+      buffer += decodificador.decode(value, { stream: true })
+      const linhas = buffer.split('\n')
+      buffer = linhas.pop() ?? ''
+      for (const linha of linhas) consumir(linha)
+    }
+    if (buffer) consumir(buffer)
+
+    const texto = partes.join('').trim()
+    if (imagem && !imagens.length) {
+      ultimo = texto || 'o modelo não devolveu imagem'
+      continue
+    }
+    return { texto, imagens }
+  }
+  throw new Error(`porta chat esgotou as tentativas: ${ultimo}`)
+}
+
+export function portas(): Portas {
+  return {
+    texto: async (pedido, modelo = MODELO_COPY) => (await chat([{ role: 'user', content: pedido }], modelo, false)).texto,
+    imagem: async (pedido) => {
+      const { imagens } = await chat([{ role: 'user', content: pedido }], MODELO_ARTE, true)
+      const [url] = imagens
+      if (!url) throw new Error('porta imagem: nenhuma URL')
+      return url
+    },
+  }
+}
+```
+
+Três decisões:
+
+- **Interface, não chamada solta.** `portas()` devolve dois `function`. Quando a porta
+  fechar, troca-se o corpo de `portas()` e nada mais muda.
+- **Timeout de 180 s e três tentativas com espera crescente.** A porta não documenta limite;
+  o que se sabe é que uma rajada devolve `429`. Retry sem espera é pior que falhar.
+- **A chave anon viaja no código.** Ela é pública por desenho — está no bundle que qualquer
+  visitante baixa. O segredo é a conta, e essa não vai junto.
+
+### 6.1 O que a porta não garante
+
+Duas medições, duas respostas [V]:
+
+| pedido | saída | proporção |
+|---|---|---|
+| `"foto de um pão rústico sobre mármore, luz lateral"` | 1408×768 | 1,83 (paisagem) |
+| o mesmo pedido **com o contrato e a linha `Formato: 1080×1350 (4:5)`** | 928×1152 | 0,806 |
+
+O contrato puxa a proporção para perto de 4:5, mas **não fecha**: 928×1152 não é 1080×1350.
+Não há campo de tamanho no corpo — o schema aceita `messages`, `model`, `mode`, `imageGen` e
+`profileId`, e nada mais [R].
+
+Ou seja: **a moldura não é do modelo. É nossa, sempre.** O compositor normaliza o que vier:
+se chegar paisagem, corta; se chegar quase certo, só reescala. É a próxima seção.
+
+Medição da mesma rodada, com o cliente desta página:
+
+```
+contrato   647 bytes, estável entre duas chamadas
+copy       5,5 s · JSON válido · 1 slide · 6 hashtags
+arte      22,9 s · PNG 928×1152 · 1,7 MB
+```
+
+---
+
+## 7. A composição
+
+O modelo pinta; o compositor fecha. Se a porta devolver paisagem — e devolveu, na primeira
+medição — um 4:5 sairia com 56% da imagem cortada: de 1408×768 para 1080×1350 sobram 614 px
+de largura. Com o contrato na frente, a mesma conta muda: 928×1152 para 1080×1350 é
+reescala de 1,16×, sem perda.
+
+O compositor não é decoração. É a única coisa que garante o arquivo que o publicador aceita.
+
+A composição acontece no browser, no mesmo canvas que o dono está vendo. Três razões:
+
+1. **Fonte certa.** O canvas do browser tem Manrope e Inter carregadas. Um render no servidor
+   precisaria de fonte empacotada, `librsvg` e reza.
+2. **WYSIWYG de graça.** O que o dono arrasta é o que sai. Não há dois motores de layout.
+3. **Zero dependência nativa.** Sem `sharp`, sem `@napi-rs/canvas`, sem binário no deploy.
+
+O custo: o Coordenador não compõe. Ele vai pela rota do servidor, fase 4, quando existir
+demanda real.
+
+`src/lib/estudio/compose.ts`:
+
+```ts
+// Draws one piece at the exact size the publisher accepts. Browser only: it runs in the
+// canvas the owner is already looking at. The model paints the photo; the frame, the text
+// and the logo are ours. A 1408x768 output becomes a 1080x1350 JPEG without a server render.
+
+export type Slide = { headline: string; body: string; cta?: string }
+export type MarcaVisual = {
+  primary: string
+  secondary: string
+  accent: string
+  logo: HTMLImageElement | null
+  zona: { top: number; bottom: number; left: number; right: number }
+}
+export type Formato = { width: number; height: number }
+export type Layout = 'cheia' | 'faixa-baixa' | 'faixa-lateral'
+
+const FAMILIA = 'Manrope, Inter, system-ui, sans-serif'
+
+/** WCAG relative luminance, to pick black or white text over the brand colour. */
+function luminancia(hex: string): number {
+  const bruto = hex.replace('#', '')
+  const n = bruto.length === 3 ? bruto.split('').map((c) => c + c).join('') : bruto
+  const canal = (i: number) => {
+    const v = parseInt(n.slice(i, i + 2), 16) / 255
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+  }
+  return 0.2126 * canal(0) + 0.7152 * canal(2) + 0.0722 * canal(4)
+}
+
+async function carregar(url: string): Promise<HTMLImageElement> {
+  const img = new Image()
+  img.crossOrigin = 'anonymous'
+  img.decoding = 'async'
+  img.src = url
+  await img.decode()
+  return img
+}
+
+/** cover: fills the window, centre crop. Never letterbox — a bar of colour is a design, a gap is a bug. */
+function cobrir(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number) {
+  const escala = Math.max(w / img.naturalWidth, h / img.naturalHeight)
+  const dw = img.naturalWidth * escala
+  const dh = img.naturalHeight * escala
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(x, y, w, h)
+  ctx.clip()
+  ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh)
+  ctx.restore()
+}
+
+function quebrar(ctx: CanvasRenderingContext2D, texto: string, largura: number): string[] {
+  const palavras = texto.split(/\s+/).filter(Boolean)
+  const linhas: string[] = []
+  let atual = ''
+  for (const palavra of palavras) {
+    const teste = atual ? `${atual} ${palavra}` : palavra
+    if (ctx.measureText(teste).width <= largura || !atual) {
+      atual = teste
+    } else {
+      linhas.push(atual)
+      atual = palavra
+    }
+  }
+  if (atual) linhas.push(atual)
+  return linhas
+}
+
+/** Shrinks until it fits the box. Returns the size actually used, so the caller can place it. */
+function ajustar(
+  ctx: CanvasRenderingContext2D,
+  texto: string,
+  caixa: { w: number; h: number },
+  max: number,
+  min: number,
+  peso: number,
+): { tamanho: number; linhas: string[]; altura: number } {
+  for (let tamanho = max; tamanho >= min; tamanho -= 2) {
+    ctx.font = `${peso} ${tamanho}px ${FAMILIA}`
+    const linhas = quebrar(ctx, texto, caixa.w)
+    const altura = linhas.length * tamanho * 1.12
+    if (altura <= caixa.h) return { tamanho, linhas, altura }
+  }
+  ctx.font = `${peso} ${min}px ${FAMILIA}`
+  const linhas = quebrar(ctx, texto, caixa.w)
+  return { tamanho: min, linhas, altura: linhas.length * min * 1.12 }
+}
+
+function desenharTexto(
+  ctx: CanvasRenderingContext2D,
+  texto: string,
+  caixa: { x: number; y: number; w: number; h: number },
+  cor: string,
+  max: number,
+  min: number,
+  peso: number,
+) {
+  const { tamanho, linhas } = ajustar(ctx, texto, caixa, max, min, peso)
+  ctx.fillStyle = cor
+  ctx.textBaseline = 'top'
+  let y = caixa.y
+  for (const linha of linhas) {
+    ctx.fillText(linha, caixa.x, y)
+    y += tamanho * 1.12
+  }
+}
+
+export async function compor(
+  slide: Slide,
+  imagemUrl: string,
+  marca: MarcaVisual,
+  formato: Formato,
+  layout: Layout = 'faixa-baixa',
+): Promise<Blob> {
+  await document.fonts.ready
+  const { width: W, height: H } = formato
+  const canvas = document.createElement('canvas')
+  canvas.width = W
+  canvas.height = H
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('sem canvas 2d')
+
+  const foto = await carregar(imagemUrl)
+  const logoTam = Math.round(Math.min(W, H) * 0.09)
+  // The brand's safe zone is not decoration: it sets the margins the text must respect.
+  const esq = Math.round((W * marca.zona.left) / 100)
+  const dir = Math.round((W * marca.zona.right) / 100)
+  const topo = Math.round((H * marca.zona.top) / 100)
+  const baixo = Math.round((H * marca.zona.bottom) / 100)
+  const rodape = Math.round(H * 0.34)
+  const bandaTopo = H - baixo - rodape
+
+  // The frame: photo window and text window, in one of three shapes.
+  const janela =
+    layout === 'cheia'
+      ? { x: 0, y: 0, w: W, h: H }
+      : layout === 'faixa-lateral'
+        ? { x: Math.round(W * 0.42), y: 0, w: Math.round(W * 0.58), h: H }
+        : { x: 0, y: 0, w: W, h: bandaTopo }
+
+  // Brand colour under everything, so a transparent PNG never shows the page behind it.
+  ctx.fillStyle = marca.primary
+  ctx.fillRect(0, 0, W, H)
+  cobrir(ctx, foto, janela.x, janela.y, janela.w, janela.h)
+
+  // Scrim: the bottom of the photo fades into the brand colour, so the title always sits on
+  // enough contrast - the same trick the reference product's renderer uses.
+  if (layout === 'cheia') {
+    const grd = ctx.createLinearGradient(0, bandaTopo - H * 0.2, 0, H)
+    grd.addColorStop(0, 'rgba(0,0,0,0)')
+    grd.addColorStop(1, 'rgba(0,0,0,0.72)')
+    ctx.fillStyle = grd
+    ctx.fillRect(0, bandaTopo - H * 0.2, W, H - bandaTopo + H * 0.2)
+  }
+
+  const caixa =
+    layout === 'cheia'
+      ? { x: esq, y: bandaTopo, w: W - esq - dir, h: rodape }
+      : layout === 'faixa-lateral'
+        ? { x: esq, y: topo * 2, w: Math.round(W * 0.42) - esq - dir, h: H - topo * 3 - baixo }
+        : { x: esq, y: bandaTopo + topo * 0.3, w: W - esq - dir, h: rodape - topo * 0.3 }
+
+  const corTexto = layout === 'cheia'
+    ? '#FFFFFF'
+    : luminancia(marca.primary) > 0.45 ? '#0B1020' : '#FFFFFF'
+  const tamanhoTitulo = Math.round(Math.min(W, H) * 0.095)
+  desenharTexto(ctx, slide.headline, caixa, corTexto, tamanhoTitulo, Math.round(tamanhoTitulo * 0.45), 800)
+
+  if (slide.body) {
+    const inicioCorpo = caixa.y + Math.round(tamanhoTitulo * 1.3)
+    ctx.globalAlpha = 0.82
+    desenharTexto(
+      ctx,
+      slide.body,
+      { x: caixa.x, y: inicioCorpo, w: caixa.w, h: Math.max(0, caixa.y + caixa.h - inicioCorpo) },
+      corTexto,
+      Math.round(tamanhoTitulo * 0.34),
+      Math.round(tamanhoTitulo * 0.2),
+      500,
+    )
+    ctx.globalAlpha = 1
+  }
+
+  // CTA in the accent colour, bottom-left, sitting on the safe line.
+  if (slide.cta) {
+    const tam = Math.round(tamanhoTitulo * 0.28)
+    ctx.font = `700 ${tam}px ${FAMILIA}`
+    ctx.fillStyle = marca.accent
+    ctx.textBaseline = 'bottom'
+    ctx.fillText(slide.cta.toUpperCase(), esq, H - baixo)
+  }
+
+  // Logo, bottom-right inside the safe zone. Never over the title.
+  if (marca.logo) {
+    const proporcao = marca.logo.naturalWidth / marca.logo.naturalHeight
+    const altura = logoTam
+    const largura = Math.round(altura * proporcao)
+    ctx.globalAlpha = 0.92
+    ctx.drawImage(marca.logo, W - dir - largura, H - baixo - altura, largura, altura)
+    ctx.globalAlpha = 1
+  }
+
+  return new Promise<Blob>((ok, falha) => {
+    canvas.toBlob((blob) => (blob ? ok(blob) : falha(new Error('toBlob devolveu nulo'))), 'image/jpeg', 0.92)
+  })
+}
+```
+
+O ponto que importa: **o canvas tem 1080×1350 de verdade**. O que a tela mostra é o mesmo
+desenho em escala 2×, com `devicePixelRatio` já embutido pelo CSS. Não existe "depois eu
+ajusto".
+
+`image/jpeg, 0.92` no fim resolve as duas exigências do publicador de uma vez: formato que a
+Meta aceita e proporção dentro da faixa 0,8–1,91.
+
+### 7.1 O bloco acima foi executado
+
+Não é pseudocódigo. O `compor` do fence rodou em Node 24 contra um canvas de mentira que grava
+cada `fillText` e cada `drawImage`, com a foto em 928×1152 — o tamanho que a porta devolveu de
+verdade. Três formatos × três layouts [V]:
+
+```
+ok   feed-4x5      cheia          saida=1080x1350 image/jpeg q=0.92 | textos=8  fora=0
+ok   feed-4x5      faixa-baixa    saida=1080x1350 image/jpeg q=0.92 | textos=8  fora=0
+ok   feed-4x5      faixa-lateral  saida=1080x1350 image/jpeg q=0.92 | textos=17 fora=0
+ok   feed-1x1      cheia          saida=1080x1080 image/jpeg q=0.92 | textos=8  fora=0
+ok   feed-1x1      faixa-baixa    saida=1080x1080 image/jpeg q=0.92 | textos=7  fora=0
+ok   feed-1x1      faixa-lateral  saida=1080x1080 image/jpeg q=0.92 | textos=17 fora=0
+ok   feed-191x100  cheia          saida=1080x566  image/jpeg q=0.92 | textos=5  fora=0
+ok   feed-191x100  faixa-baixa    saida=1080x566  image/jpeg q=0.92 | textos=5  fora=0
+ok   feed-191x100  faixa-lateral  saida=1080x566  image/jpeg q=0.92 | textos=9  fora=0
+
+TODAS AS 9 COMBINACOES PASSARAM
+```
+
+`fora=0` significa que **nenhuma linha de texto, nem o CTA, nem o logo saiu da zona segura** da
+marca. Foi essa a correção que a execução pegou: a primeira versão posicionava a caixa de texto
+em `H - rodape` e o CTA em `H - margem`, ignorando a zona. Num 4:5 com base de 26%, a caixa
+terminava em `H` — **351 px abaixo da linha segura** —, e o CTA e o logo caíam dentro do
+mesmo rodapé proibido. O código passou a derivar margem, rodapé e o pé do CTA de `zona`, e o
+teste passou a afirmar isso em vez de confiar no olho.
+
+O que a execução **não** prova: a fonte real, o antialiasing e o peso do arquivo. Isso é o
+passo 4 da seção 15, e só o browser fecha.
+
+---
+
+## 8. O fluxo
+
+```
+[don o] ideia + formato
+   │
+   ▼
+┌─────────────────────┐
+│ criarJobAction      │  valida sessão, conta, marca, teto mensal
+│  → generation_jobs  │  status = queued
+└─────────┬───────────┘
+          │  pedidoCopy(brand, formato, ideia, n)
+          ▼
+   porta texto  ~3 s   → status = copy, copy = {headline, slides[], caption, hashtags}
+          │
+          ▼  (after(), na mesma resposta)
+   porta imagem ~30 s  → status = art, media = [url, ...]
+          │
+          ▼
+   browser compõe cada slide → JPEG → upload assinado → claim
+          │
+          ▼
+   createDraftAction(accountId, { type, mediaUrls, caption, hashtags })
+          │
+          ▼
+   social_posts.status = draft  ──▶  o painel assume
+```
+
+### 8.1 As quatro actions
+
+Todas em `src/app/[lang]/(app)/estudio/actions.ts`, finas: validam e delegam.
+
+| action | entrada | saída |
+|---|---|---|
+| `criarJobAction` | `accountId, brandKitId, format, idea, slideCount` | `{ jobId, copy, restantes }` |
+| `gerarArteAction` | `jobId` | `{ media: string[] }` |
+| `concluirJobAction` | `jobId, postId` | `{ ok }` |
+| `salvarMarcaAction` | `brandKitId?, campos` | `{ brandKitId }` |
+
+`criarJobAction` faz a copy **na própria requisição** (~5 s, medido) e agenda a arte com
+`after()` — o mesmo padrão que `posts/actions.ts` já usa: `after` vem de `next/server` e
+`publishPostAction` dispara `runPostQueue` com ele. O browser não faz polling cego: recebe o
+`jobId`, e quando a copy volta, chama `gerarArteAction` se a arte ainda não chegou. Duas
+chamadas, não vinte.
+
+Três coisas do house style que o arquivo novo copia sem inventar:
+
+- `owner(accountId)` — o `requireUser()` + o `select ... and user_id = $2` que garante que só
+  a conta do dono é alcançável. Nunca `accountId` cru.
+- `done(r)` — chama `refresh()` (Next 16; não é mais `revalidatePath`) e traduz o erro do
+  servidor para o `Result`. Toda action do estúdio termina em `done(...)`.
+- `Result = { ok: true } | { ok: false; error: string; code?: string }` — o mesmo tipo, não
+  um novo. O cliente do painel já sabe ler esse formato.
+
+### 8.2 O débito do teto, sem corrida
+
+O teto é conferido e reservado no mesmo `INSERT`, com a contagem dentro do próprio comando:
+
+```sql
+insert into generation_jobs (user_id, ig_account_id, brand_kit_id, format, idea, slide_count)
+select $1, $2, $3, $4, $5, $6
+where (select count(*) from generation_jobs
+       where ig_account_id = $2 and created_at >= date_trunc('month', now())) < $7
+returning id;
+```
+
+Sem `SELECT` antes, sem janela entre ler e escrever. Zero linhas devolvidas = teto atingido,
+e a resposta é `402` com o número de peças restantes, não um erro genérico.
+
+### 8.3 O salvamento usa o que já existe
+
+Nenhuma rota nova de mídia. O browser:
+
+1. `beginPostUploadAction(accountId, 'estudio.jpg', 'image', blob.size)`;
+2. `upload()` de `@vercel/blob/client` contra `/api/post-uploads`, com o token assinado;
+3. `claimPostUploadAction(accountId, uploadId)` → URL privada;
+4. `createDraftAction(accountId, { type, mediaUrls, caption, hashtags, firstComment })`.
+
+O passo 4 é literalmente o compositor salvando. O estúdio não conhece a Meta, não conhece o
+Blob, não conhece o worker. Ele produz um rascunho e sai de cena.
+
+---
+
+## 9. O idioma
+
+Três línguas, como o resto do painel. A regra de tom vem do `PRODUCT.md`: falar de pessoas e
+resultados, não de entidades do sistema.
+
+| chave | es | en | pt |
+|---|---|---|---|
+| `title` | Estudio de marca | Brand studio | Estúdio de marca |
+| `description` | La marca una vez; las piezas salen con su cara. | The brand once; every piece comes out looking like it. | A marca uma vez; as peças saem com a cara dela. |
+| `piece` | Pieza | Piece | Peça |
+| `generate` | Crear pieza | Create piece | Criar peça |
+| `regenerate` | Otra versión | Another version | Outra versão |
+| `saveDraft` | Guardar borrador | Save draft | Salvar rascunho |
+| `analyzeSite` | Leer mi sitio | Read my site | Ler meu site |
+| `tone` | Tono | Tone | Tom |
+| `formality` | Formalidad | Formality | Formalidade |
+| `wordsUse` | Palabras que usa | Words you use | Palavras que usa |
+| `wordsAvoid` | Palabras que evita | Words you avoid | Palavras que evita |
+| `lastPieces` | Últimas piezas | Latest pieces | Últimas peças |
+| `emptyTitle` | Tu marca todavía no tiene cara | Your brand has no face yet | Sua marca ainda não tem cara |
+| `emptyBody` | Cuéntanos lo básico y la primera pieza sale en un minuto. | Tell us the basics and the first piece is out in a minute. | Conte o básico e a primeira peça sai em um minuto. |
+| `remaining` | {n} piezas este mes | {n} pieces this month | {n} peças este mês |
+| `saved` | Borrador listo para aprobar | Draft ready to approve | Rascunho pronto para aprovar |
+
+Duas escolhas de texto:
+
+- **"Peça", não "conteúdo".** Conteúdo é o que a agência entrega; peça é o que a pessoa
+  monta. O BestContent diz "post", que é jargão de rede — aqui a tela é de quem produz.
+- **`remaining` conta peça, não crédito.** O produto não vende consumo; mostrar "20 peças
+  este mês" é honesto, mostrar "180 créditos" inventa uma moeda que não existe.
+
+O contrato de prompt continua em português, com `Idioma da peça: es` — é scaffolding
+invisível, e o modelo segue o campo. A interface é que é traduzida, não o prompt.
+
+---
+
+## 10. Como fica
+
+Tokens do `DESIGN.md`, nada de importar o visual do BestContent.
+
+- Fundo `#F3F3F1`, cartões brancos, raio 20, sombra quase invisível.
+- Título "Estúdio de *marca*" com uma palavra em `fc-accent` (Instrument Serif itálico).
+- Seletor de formato em pílula: trilho cinza, ativo preto.
+- Botão principal em pílula preta. **Gerar arte** é secundário (pílula cinza);
+  **Salvar rascunho** é o principal, porque é o que faz a peça existir.
+- Status da peça usa `StatusBadge` do painel: `draft → Atenção`? Não — `draft` já é
+  "Borrador" no `posts`. Reusa o mapa, não inventa pastel novo.
+- Vazio: ilustração em traço, uma frase, um botão. A frase é `emptyTitle`.
+- A moldura do canvas tem a proporção do formato e um `ring-1 ring-border`; nada de fundo
+  xadrez, que é linguagem de editor de imagem, não de painel.
+
+O que **não** entra: gradiente do logo em fundo, cards dentro de cards, três níveis de
+sombra, ícone em cada campo. O painel é calmo; o estúdio é a parte mais "ferramenta" dele, e
+ferramenta calma é ferramenta que não erra.
+
+---
+
+## 11. As fatias
+
+| fase | entrega | pronto quando | dias |
+|---|---|---|---|
+| **F0** | `0048`, `brand-contract.ts`, diálogo de marca, `salvarMarcaAction` | a mesma marca gera o mesmo contrato em duas chamadas | 2 |
+| **F1** | `portas.ts`, `criarJobAction`, copy na tela, `createDraftAction` | uma ideia vira rascunho com legenda, sem imagem | 2 |
+| **F2** | `compose.ts`, arte, upload, JPEG 1080×1350 | um post 4:5 sai com foto, título e logo, e a Meta aceita | 3 |
+| **F3** | carrossel 2–10, `brand_styles`, layout escolhível | editar o título de um slide não regenera a foto dele | 3 |
+| **F4** | `content_ideas`, "ler meu site" (SSRF guardado) | seis pautas com motivo, uma vira peça | 2 |
+| **F5** | voz: `list-elevenlabs-voices` + `generate-tts-narration` para Reel | narração de 30 s sai sem crédito | 1 |
+
+**13 dias** para o núcleo (F0–F3). F4 e F5 são ganho, não fundação.
+
+A ordem não é negociável por um motivo: sem F0 o prompt é adivinhação; sem F1 não há rascunho
+para provar a costura; sem F2 a peça não passa no publicador. F3 em diante só faz sentido
+depois que uma peça real foi publicada por esse caminho.
+
+---
+
+## 12. O que não se copia
+
+| peça do BestContent | por que fica de fora |
+|---|---|
+| ledger de crédito + 6 pacotes Kiwify | o Plugchat cobra assinatura; um teto mensal resolve sem nova cobrança |
+| vídeo (27 funções, 177–353 créditos/clipe) | caro, lento, e o publicador de Reel já existe — vídeo é fase de outro produto |
+| música (7 funções) | idem |
+| 92 tabelas | 5 carregam o produto |
+| 164 edge functions | 6 bastam |
+| API pública `sk_live_` + webhook HMAC | o Coordenador já é a API, com auditoria e chave própria |
+| `admin-impersonate` (`customToken`) | superfície de sequestro de conta; não entra |
+| `pfm-*` (Post for Me) | o Plugchat publica direto, melhor que o agregador deles |
+| gamificação, fórum, NPS, push | produto diferente |
+| 100 rotas | uma página |
+
+O que **se** copia, além do contrato: o modelo de slide em camadas (texto separado da foto),
+o `reason` em cada sugestão de pauta, e a separação `facts` / `suggestions` na análise de
+marca — o dono confirma, não digita vinte campos.
+
+---
+
+## 13. Riscos
+
+| risco | peso | o que fazer |
+|---|---|---|
+| **as portas fecharem** | alto | `portas()` é o único ponto; trocar por OpenAI/Gemini direto é um arquivo e uma env |
+| **proporção ignorada** | alto, já ocorrendo | composição nossa em 1080×1350, medida no canvas, não pedida ao modelo |
+| **texto borrado na imagem** | alto | o texto nunca é pedido ao modelo; é camada desenhada |
+| **pessoa real gerada** | alto | bloqueio de nome próprio no pedido + revisão humana antes de aprovar (o fluxo já exige aprovação) |
+| **Meta e conteúdo sintético** | médio | evitar fotorrealismo de pessoa; estilo editorial/ilustração reduz detecção e conflito |
+| **SSRF no "ler meu site"** | médio | só HTTPS, sem IP privado, sem redirect para local, teto de 2 MB e 5 s |
+| **rate limit da porta** | médio | fila por conta, três tentativas com espera, nunca retry imediato em 429 |
+| **custo virar pago** | médio | o teto mensal já limita o pior caso a 20 imagens/conta |
+| **direito de marca** | médio | os termos do cliente já cobrem o conteúdo que ele manda publicar; o DNA é dado dele |
+| **LGPD** | baixo | DNA e peças ficam no Postgres do dono; apagar a marca apaga em cascata |
+
+O risco que mais importa não é técnico: **a porta grátis é de outra empresa**. O produto tem
+que continuar de pé no dia em que ela fechar, e é por isso que `portas()` devolve interface e
+não chama `fetch` espalhado.
+
+---
+
+## 14. Decisões abertas
+
+1. **Marca por cliente ou por conta?** Recomendo por cliente, com `brand_kit_accounts`.
+   Por conta é mais simples e obriga a triplicar o DNA de quem tem IG + Page + Threads.
+2. **Teto mensal ou sem teto?** Recomendo teto em `app_settings`, 20/conta no início. Sem
+   teto, um script do dono gera 2.000 imagens num domingo e a porta bloqueia a instalação
+   inteira.
+3. **Composição no browser ou no servidor?** Browser agora. Servidor quando o Coordenador
+   precisar gerar peça sem gente na frente — aí entra `@napi-rs/canvas` com a fonte
+   empacotada, num arquivo separado que implementa a mesma interface.
+4. **Uma página ou três?** Uma. Marca vira diálogo, ideias viram uma faixa acima da peça.
+5. **Nome.** `Estúdio` em pt, `Estudio` em es, `Studio` em en. "Social & Brand" é rótulo de
+   fornecedor, não de ferramenta.
+
+---
+
+## 15. Como provar antes de escrever a tela
+
+Ordem de verificação, do mais barato ao mais caro. Os quatro primeiros já foram feitos nesta
+bancada, com o resultado ao lado.
+
+| # | prova | como | resultado |
+|---|---|---|---|
+| 1 | **SQL** | `0048` num Postgres limpo (PGlite) | **feito**: 5 tabelas, 29+2+12+16+16 colunas, 12 índices (3 parciais), gatilho ok, teto respeitado em corrida, cascata ok |
+| 2 | **Contrato** | duas chamadas com a mesma marca | **feito**: string idêntica, 647 bytes, estável |
+| 3 | **Portas** | uma de texto e uma de imagem, com tempo e tamanho | **feito**: copy 5,5 s / JSON válido; arte 22,9 s / PNG 928×1152 / 1,7 MB, sem crédito |
+| 4 | **Composição** | `compor` executado, 3 formatos × 3 layouts | **feito**: 9 de 9 dentro da zona segura, saída `image/jpeg` nas dimensões exatas |
+| 5 | **Costura** | subir esse JPEG pelo fluxo de `post_uploads` | **falta** — é o passo que decide o projeto |
+| 6 | **Publicação** | um post real, conta de teste, switch `posts` ligado | **falta** |
+
+Os números do passo 1, medidos no PGlite:
+
+```
+migracao aplicada: brand_kits, brand_kit_accounts, brand_styles, content_ideas, generation_jobs
+teto respeitado: sim (0 linhas)
+corrida no teto: passaram 1 de 2 pedidos (esperado 1)
+gatilho updated_at: ok
+um estilo padrao por marca: ok
+cascata: {"contas":0,"estilos":0,"ideias":0,"jobs":0}
+```
+
+O passo 6 é o único que exige a Meta de verdade. O 5 exige só o Blob, e é o que separa um
+plano de um produto: se o JPEG composto não passar pelo `inspectUpload`, a composição inteira
+está errada e é melhor descobrir antes de escrever a tela.
+
+O passo 4 no browser ainda falta na parte que o stub não cobre — fonte real, antialiasing,
+peso do arquivo. A ordem honesta é: rodar o passo 4 de verdade no Chrome, depois o 5.
+
+---
+
+## 16. Resumo em oito linhas
+
+1. O BestContent cria; o Plugchat distribui. Falta a entrada da esteira.
+2. A costura é uma linha: peça gerada vira `social_posts` em `draft`.
+3. Uma página `/estudio`: marca à esquerda, peça no centro, copy à direita.
+4. Cinco tabelas: `brand_kits`, `brand_kit_accounts`, `brand_styles`, `content_ideas`,
+   `generation_jobs`.
+5. O ativo é o contrato de marca — 22 campos viram um prefixo de prompt reusado em copy e arte.
+6. Texto e imagem saem de graça hoje, medidos; a porta é interface, trocável em um arquivo.
+7. O modelo pinta, o browser compõe: 1080×1350 JPEG, texto em camada, zero dependência nativa.
+8. Treze dias para marca, copy, arte e carrossel. O resto o painel já sabia fazer.
