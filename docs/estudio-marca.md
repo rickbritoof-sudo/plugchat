@@ -1598,3 +1598,25 @@ estúdio já as conhece.
 [?] O caminho com `BLOB_*` continua sem número: sem `BLOB_READ_WRITE_TOKEN`,
 `BLOB_STORE_ID` e `BLOB_WEBHOOK_PUBLIC_KEY`, `postUploadsEnabled()` é falso, a arte aparece no
 canvas e o botão de salvar fica em `imageOnly`. É o passo 5 da seção 15.
+
+### 17.10.4 "Nova marca" recusava o mapa de zonas vazio
+
+Primeiro clique em produção, e ele achou o próximo degrau: criar marca com só o nome devolvia
+`safe zones must be 0 to 35 percent`. O diálogo nasce com as três proporções em `0/0/0/0` e
+tira do payload os formatos zerados, então o que chega é `safeZones: {}` — vazio de verdade, não
+valor inválido. `zonas()` devolvia `null` para um mapa sem chave, e o ramo de criação lia `null`
+como erro de digitação.
+
+[V] Correção em `e66cfe3`: `zonas()` devolve o mapa como veio, inclusive vazio, e continua
+devolvendo `null` para o que não é objeto ou para um lado acima de 35. Mapa vazio guardado quer
+dizer "usa o padrão do contrato". Teste novo em `brand-kits.test.ts` com `safeZones: {}`, e o
+teste da zona de 90% segue verde (13/13).
+
+[V] Clicado de novo na 3010 com o mesmo código: `Nova marca` → só o nome → `Salvar` →
+toast **"Marca salva"**, contador `1 marcas` → `2 marcas`, cartão "Teste Zona Vazia" na lista,
+nenhum erro na tela. Na Vercel, `e66cfe3` buildou **Ready** em 35s.
+
+[V] O que produção tem hoje em Environment Variables: `BLOB_WEBHOOK_PUBLIC_KEY` e
+`BLOB_STORE_ID` — `postUploadsEnabled()` só precisa desses dois mais o token do store, que a
+integração injeta. O caminho de upload não está desligado por falta de variável; o que falta é
+a medição de ponta a ponta, que só o clique com uma peça dá.
