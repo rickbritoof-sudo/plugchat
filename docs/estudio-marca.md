@@ -1198,7 +1198,7 @@ ferramenta calma é ferramenta que não erra.
 | fase | entrega | pronto quando | dias |
 |---|---|---|---|
 | **F0** | `0048`, `brand-contract.ts`, diálogo de marca, `salvarMarcaAction` | a mesma marca gera o mesmo contrato em duas chamadas | 2 |
-| **F1** | `portas.ts`, `criarJobAction`, copy na tela, `createDraftAction` | uma ideia vira rascunho com legenda, sem imagem | 2 |
+| **F1** | `portas.ts`, `criarJobAction`, copy na tela, `createDraftAction` | uma ideia vira rascunho com legenda, sem imagem | 2 — **metade entregue**: texto, teto e rascunho de texto; a arte é F2 |
 | **F2** | `compose.ts`, arte, upload, JPEG 1080×1350 | um post 4:5 sai com foto, título e logo, e a Meta aceita | 3 |
 | **F3** | carrossel 2–10, `brand_styles`, layout escolhível | editar o título de um slide não regenera a foto dele | 3 |
 | **F4** | `content_ideas`, "ler meu site" (SSRF guardado) | seis pautas com motivo, uma vira peça | 2 |
@@ -1315,3 +1315,92 @@ peso do arquivo. A ordem honesta é: rodar o passo 4 de verdade no Chrome, depoi
 6. Texto e imagem saem de graça hoje, medidos; a porta é interface, trocável em um arquivo.
 7. O modelo pinta, o browser compõe: 1080×1350 JPEG, texto em camada, zero dependência nativa.
 8. Treze dias para marca, copy, arte e carrossel. O resto o painel já sabia fazer.
+
+---
+
+## 17. O que já está em pé [V]
+
+O plano acima não é mais plano: F0 fechou inteiro e F1 fechou a metade que não
+depende do Blob. O que segue foi medido no repo, não desenhado.
+
+### 17.1 Os arquivos que existem
+
+| arquivo | o que faz | prova |
+|---|---|---|
+| `db/migrations/0048_estudio.sql` | 5 tabelas, 13 índices, gatilho | 51 de 51 migrações num PGlite limpo |
+| `src/lib/brand-contract.ts` | 22 campos → contrato de prompt, formatos, zona segura, parser de copy | 19 testes |
+| `src/server/brand-kits.ts` | CRUD da marca sempre escopado por `user_id` | 12 testes |
+| `src/server/estudio/portas.ts` | as duas portas grátis atrás de `PortaTexto`/`PortaImagem` | — callsite único |
+| `src/server/estudio/jobs.ts` | job, teto sem corrida, copy, vínculo com o rascunho | 10 testes |
+| `src/app/[lang]/(app)/estudio/page.tsx` | lista de marcas, swatches, contas, diálogo | build |
+| `src/app/[lang]/(app)/estudio/marca-dialogo.tsx` | a marca em 4 abas | build |
+| `src/app/[lang]/(app)/estudio/[id]/page.tsx` | marca · peça · copy | build, 3 idiomas |
+| `src/app/[lang]/(app)/estudio/[id]/estudio-peca.tsx` | o cliente: formato, ideia, edição, salvar | build |
+| `src/app/[lang]/(app)/estudio/[id]/acoes.ts` | `criarPecaAction`, `salvarRascunhoAction` | build |
+
+### 17.2 O que a execução ensinou
+
+Três coisas que o plano não previa, todas descobertas por ferramenta e não por leitura:
+
+1. **`params` fora do `<Suspense>` mata a rota.** A primeira versão da página lia
+   `const { id } = await params` no corpo. Com `cacheComponents: true` isso é dado não
+   cacheado fora da fronteira, e o `next build` recusa a rota inteira com *"encountered
+   uncached or runtime data during prerendering"*. A correção é a que `automations/[id]`
+   já usava: `params` desce como prop, é lido dentro da fronteira. Depois disso a rota
+   vira partial prerender nos três idiomas.
+2. **Uma edição que só toca as chaves enviadas é obrigatória, não elegante.** O teste de
+   `brand-kits` pegou: reconstruir a linha inteira apagava os campos que o formulário não
+   mandou. `campos(input, "criar" | "editar")` existe por causa disso.
+3. **Conta de imagem não aceita rascunho de texto.** `createDraft` de `text` numa conta
+   `instagram` seria uma linha que o publicador nunca aceita. A action devolve
+   `needs_image` e a tela desabilita o botão. Página e Threads salvam.
+
+### 17.3 O teto, sem número mágico
+
+O débito está no mesmo `INSERT` que cria o job:
+
+```sql
+insert into generation_jobs (user_id, ig_account_id, brand_kit_id, format, idea, slide_count)
+select $1, $2, $3, $4, $5, $6
+where (select count(*) from generation_jobs
+       where ig_account_id = $2 and created_at >= date_trunc('month', now())) < $7
+returning id
+```
+
+Sem `SELECT` antes, sem janela entre ler e gravar. O teto vem de
+`app_settings['estudio.teto_mensal']`, padrão 20. Falha da porta também debita — uma
+chamada que estourou ainda custou uma chamada.
+
+### 17.4 O que foi medido
+
+```
+tsc --noEmit       0 erro
+eslint             0 aviso
+vitest             813 testes, 99 arquivos, todos passando
+next build         ok
+  /[lang]/estudio          ◐   /en · /es · /pt
+  /[lang]/estudio/[id]     ◐   /en · /es · /pt
+```
+
+Rotas em partial prerender: a casca é estática, os dados correm no streaming.
+
+### 17.5 O que ainda não existe
+
+| falta | por que | onde entra |
+|---|---|---|
+| `src/lib/estudio/compose.ts` | desenhar a foto, o texto e a logo no canvas | F2 |
+| `portas.imagem` ligado | o job para no texto de propósito: o dono lê antes de gastar 30 s | F2 |
+| upload do JPEG | precisa de `BLOB_*` no `.env`; só existe `.env.example` | F2, passo 5 |
+| peça de Instagram | depende do JPEG composto | F2 |
+| clique humano | sem sessão no PGlite local, nenhuma tela foi aberta por dedo | — |
+
+O passo 5 da seção 15 continua sendo a dobradiça: se o JPEG composto não passar pelo
+`inspectUpload`, a composição inteira está errada. Ele não foi rodado porque o Blob não
+está configurado nesta máquina, e inventar o resultado não é prova.
+
+### 17.6 O que a tela faz hoje, em uma frase
+
+Uma marca cadastrada gera uma peça com texto no tom dela, na proporção exata que o
+publicador aceita, e essa peça vira um rascunho em Posts — em Página ou Threads. Para
+Instagram, a tela mostra a peça e espera a arte.
+
