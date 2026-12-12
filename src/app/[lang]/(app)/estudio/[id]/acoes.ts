@@ -81,22 +81,27 @@ export async function descartarUploadAction(accountId: string, uploadId: string)
 }
 
 /**
- * The image draft: the composed JPEG has already been uploaded and claimed, so this only
- * writes the post that points at it. Instagram refuses anything that is not an image here;
- * the claim is what proves the file belongs to this account, not a pasted link.
+ * The image draft: the composed JPEGs have already been uploaded and claimed, so this only
+ * writes the post that points at them. Instagram refuses anything that is not an image here;
+ * the claim is what proves the files belong to this account, not pasted links.
  */
 export async function salvarImagemAction(input: {
   accountId: string
   jobId: string
   caption: string
   hashtags: string
-  mediaUrl: string
+  mediaUrls: string[]
 }): Promise<Result & { postId?: string }> {
   const { db, actor } = await dono()
 
+  const urls = Array.isArray(input.mediaUrls)
+    ? input.mediaUrls.filter((u): u is string => typeof u === "string" && u.length > 0).slice(0, 10)
+    : []
+  if (!urls.length) return { ok: false, error: "the piece has no media", code: "no_media" }
+
   const r = await createDraft(db, actor, String(input.accountId ?? "").slice(0, 40), {
-    type: "image",
-    mediaUrls: [String(input.mediaUrl ?? "").slice(0, 2000)],
+    type: urls.length > 1 ? "carousel" : "image",
+    mediaUrls: urls.map((u) => u.slice(0, 2000)),
     caption: String(input.caption ?? "").slice(0, 5000),
     hashtags: String(input.hashtags ?? "").slice(0, 2000),
     firstComment: "",

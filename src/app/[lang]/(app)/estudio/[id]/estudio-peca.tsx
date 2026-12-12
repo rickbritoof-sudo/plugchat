@@ -50,16 +50,13 @@ function Preview({ marca, copy, formatoId, indice }: { marca: Marca; copy: Copy 
  * is only a placeholder until a photo exists: once it does, this replaces it, because a
  * preview that looks different from the file is a lie the owner finds out at publish time.
  */
-function PecaCanvas({ marca, copy, formatoId, indice, foto, onBlob }: {
+function PecaCanvas({ marca, copy, formatoId, indice, foto }: {
   marca: Marca; copy: Copy; formatoId: string; indice: number; foto: string
-  onBlob?: (blob: Blob) => void
 }) {
   const { t } = useT()
   const [url, setUrl] = useState<string | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const anterior = useRef<string | null>(null)
-  const aoCompor = useRef(onBlob)
-  useEffect(() => { aoCompor.current = onBlob }, [onBlob])
 
   const formato = FORMATOS[formatoId] ?? FORMATOS["feed-4x5"]
   const slide = copy.slides[Math.min(indice, copy.slides.length - 1)]
@@ -71,7 +68,6 @@ function PecaCanvas({ marca, copy, formatoId, indice, foto, onBlob }: {
       compor({ slide, foto, marca, formato })
         .then((blob) => {
           if (!vivo) return
-          aoCompor.current?.(blob)
           const novo = URL.createObjectURL(blob)
           if (anterior.current) URL.revokeObjectURL(anterior.current)
           anterior.current = novo
@@ -128,7 +124,6 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload }: {
   const [pending, start] = useTransition()
   const [salvando, startSalvar] = useTransition()
   const [desenhando, startArte] = useTransition()
-  const desenhado = useRef<Blob | null>(null)
 
   const formato = FORMATOS[formatoId]
   const conta = contas.find((c) => c.id === contaId)
@@ -146,7 +141,6 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload }: {
       setCopy(r.job.copy)
       setJobId(r.job.id)
       setMedia([])
-      desenhado.current = null
       setRestantes(r.job.restantes)
       setIndice(0)
       toast.success(t.estudio.copyReady)
@@ -173,30 +167,54 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload }: {
       if (!copy || !jobId) return
       const texto = { caption: copy.caption, hashtags: copy.hashtags.join(" ") }
 
-      // Instagram: the bytes go to the same signed path the Posts composer uses. The claim
-      // checks what storage actually holds, so a lost PUT response is not a failure yet.
+      // Instagram: the same photo under every slide, one JPEG per slide, all uploaded and
+      // claimed before the draft. The claim checks storage, so a lost PUT response is not a
+      // failure yet.
       if (publicaImagem) {
-        const blob = desenhado.current
-        if (!blob) { toast.error(t.estudio.artRequired); return }
-        const iniciado = await iniciarUploadAction(contaId, `peca-${jobId}.jpg`, blob.size)
-        if (!iniciado.ok) { toast.error(iniciado.code === "unavailable" ? t.estudio.imageOnly : iniciado.code); return }
+        const { comporTodas } = await import("@/lib/estudio/compose")
+        let arquivos: File[]
         try {
-          const { uploadPresigned } = await import("@vercel/blob/client")
-          await uploadPresigned(iniciado.pathname, new File([blob], "peca.jpg", { type: "image/jpeg" }), {
-            access: "private",
-            handleUploadUrl: "/api/post-uploads",
-            clientPayload: `${contaId}:${iniciado.id}`,
-            contentType: iniciado.contentType,
-            abortSignal: AbortSignal.timeout(120_000),
-          })
+          arquivos = await comporTodas(copy.slides, { foto: media[0], marca: kit, formato })
         } catch {
-          /* the claim below is the judge: the bytes may have landed without the response */
+          toast.error(t.estudio.artError)
+          return
         }
-        const reivindicado = await reivindicarUploadAction(contaId, iniciado.id)
-        if (!reivindicado.ok) { toast.error(t.estudio.uploadFailed); return }
-        const r = await salvarImagemAction({ accountId: contaId, jobId, ...texto, mediaUrl: reivindicado.url })
+        const { uploadPresigned } = await import("@vercel/blob/client")
+        const enviados: string[] = []
+        const urls: string[] = []
+        const desfazer = async () => {
+          for (const id of enviados) await descartarUploadAction(contaId, id)
+        }
+        for (const arquivo of arquivos) {
+          const iniciado = await iniciarUploadAction(contaId, arquivo.name, arquivo.size)
+          if (!iniciado.ok) {
+            await desfazer()
+            toast.error(iniciado.code === "unavailable" ? t.estudio.imageOnly : iniciado.code)
+            return
+          }
+          enviados.push(iniciado.id)
+          try {
+            await uploadPresigned(iniciado.pathname, arquivo, {
+              access: "private",
+              handleUploadUrl: "/api/post-uploads",
+              clientPayload: `${contaId}:${iniciado.id}`,
+              contentType: iniciado.contentType,
+              abortSignal: AbortSignal.timeout(120_000),
+            })
+          } catch {
+            /* the claim below is the judge: the bytes may have landed without the response */
+          }
+          const reivindicado = await reivindicarUploadAction(contaId, iniciado.id)
+          if (!reivindicado.ok) {
+            await desfazer()
+            toast.error(t.estudio.uploadFailed)
+            return
+          }
+          urls.push(reivindicado.url)
+        }
+        const r = await salvarImagemAction({ accountId: contaId, jobId, ...texto, mediaUrls: urls })
         if (!r.ok) {
-          await descartarUploadAction(contaId, iniciado.id)
+          await desfazer()
           toast.error(r.error)
           return
         }
@@ -264,7 +282,7 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload }: {
       {/* The piece: the JPEG once it exists, the CSS stand-in until then. */}
       <section className="grid content-start justify-items-center gap-3">
         {copy && media.length ? (
-          <PecaCanvas marca={kit} copy={copy} formatoId={formatoId} indice={indice} foto={media[0]} onBlob={(blob) => { desenhado.current = blob }} />
+          <PecaCanvas marca={kit} copy={copy} formatoId={formatoId} indice={indice} foto={media[0]} />
         ) : (
           <Preview marca={kit} copy={copy} formatoId={formatoId} indice={indice} />
         )}

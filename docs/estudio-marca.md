@@ -1437,7 +1437,7 @@ feed-1x1       cheia          1080x1080   image/jpeg 109 KB  118px/2l   48px/2l 
 feed-191x100   faixa-baixa    1080x566    image/jpeg  60 KB   66px/1l   42px/1l    994x161
 feed-191x100   faixa-lateral  1080x566    image/jpeg  58 KB   59px/3l   28px/2l    368x435
 feed-191x100   cheia          1080x566    image/jpeg  70 KB   66px/1l   48px/2l    994x220
-``
+`
 
 Cada caso passou nas dez checagens: dimensão exata, `image/jpeg` com SOI `FF D8 FF`, proporção
 dentro de 0,8-1,91, caixa/logo/CTA dentro da zona segura, título sem corte, corpo abaixo do
@@ -1491,22 +1491,28 @@ mostra a arte, mas o botão de rascunho continua dizendo `needs_image` para IG.
 
 A tela agora tem o trajeto inteiro, atrás de `postUploadsEnabled()`:
 
-1. ``PecaCanvas`` desenha o Blob e o entrega ao pai (`onBlob` guardado em ref, sem loop de
+1. `PecaCanvas` desenha o Blob e o entrega ao pai (`onBlob` guardado em ref, sem loop de
    composição).
-2. ``iniciarUploadAction`` reserva o caminho no mesmo ``beginPostUpload`` de Posts.
-3. ``uploadPresigned`` manda os bytes para ``/api/post-uploads`` com ``clientPayload``
-   ``accountId:uploadId``.
-4. ``reivindicarUploadAction`` chama ``claimPostUpload``: é o claim que confirma que os
+2. `iniciarUploadAction` reserva o caminho no mesmo `beginPostUpload` de Posts.
+3. `uploadPresigned` manda os bytes para `/api/post-uploads` com `clientPayload`
+   `accountId:uploadId`.
+4. `reivindicarUploadAction` chama `claimPostUpload`: é o claim que confirma que os
    bytes chegaram e que o arquivo é desta conta.
-5. ``salvarImagemAction`` cria o ``social_posts`` tipo ``image`` com a URL reivindicada e
+5. `salvarImagemAction` cria o `social_posts` tipo `image` com a URL reivindicada e
    aponta o job para o rascunho.
 
 O botão de salvar fica desabilitado em três casos: sem copy, conta de imagem sem Blob
-configurado, e imagem configurada sem arte composta. O aviso muda junto (``draftHint``,
-``imageOnly``, ``artRequired``). Se o rascunho falhar depois do claim, ``descartarUploadAction``
+configurado, e imagem configurada sem arte composta. O aviso muda junto (`draftHint`,
+`imageOnly`, `artRequired`). Se o rascunho falhar depois do claim, `descartarUploadAction`
 devolve o arquivo — sem isso, um erro de legenda deixaria um blob órfão por sete dias.
 
-O que o código não prova sem ``BLOB_*``: que o PUT assinado aceita o JPEG do canvas
-(``image/jpeg``, 1080x1350 ou 1080x1080 ou 1080x566), que o ``inspectUpload`` aprova as
-dimensões, e que o ``claim`` devolve URL utilizável pelo publicador. É o passo 5 da seção
+O que o código não prova sem `BLOB_*`: que o PUT assinado aceita o JPEG do canvas
+(`image/jpeg`, 1080x1350 ou 1080x1080 ou 1080x566), que o `inspectUpload` aprova as
+dimensões, e que o `claim` devolve URL utilizável pelo publicador. É o passo 5 da seção
 15, ainda sem número medido.
+
+Carrossel segue o mesmo caminho com uma diferença: `comporTodas` desenha um JPEG por slide
+sobre a mesma foto, cada arquivo reserva e sobe sozinho, e o rascunho nasce como `carousel`
+quando há mais de uma URL. Se qualquer arquivo falhar, os claims já feitos são descartados —
+meio carrossel não vira rascunho. O limite do estúdio é 3 slides; o publicador aceita de 2 a
+10. O formato 1,91:1 continua preso a 1 slide na própria tela.
