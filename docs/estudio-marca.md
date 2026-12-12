@@ -1376,7 +1376,7 @@ chamada que estourou ainda custou uma chamada.
 ```
 tsc --noEmit       0 erro
 eslint             0 aviso
-vitest             813 testes, 99 arquivos, todos passando
+vitest             840 testes, 100 arquivos, todos passando
 next build         ok
   /[lang]/estudio          ◐   /en · /es · /pt
   /[lang]/estudio/[id]     ◐   /en · /es · /pt
@@ -1388,7 +1388,7 @@ Rotas em partial prerender: a casca é estática, os dados correm no streaming.
 
 | falta | por que | onde entra |
 |---|---|---|
-| `src/lib/estudio/compose.ts` | desenhar a foto, o texto e a logo no canvas | F2 |
+| `compose` ligado na tela | o módulo desenha e exporta JPEG; a tela ainda não o chama | F2 |
 | `portas.imagem` ligado | o job para no texto de propósito: o dono lê antes de gastar 30 s | F2 |
 | upload do JPEG | precisa de `BLOB_*` no `.env`; só existe `.env.example` | F2, passo 5 |
 | peça de Instagram | depende do JPEG composto | F2 |
@@ -1404,3 +1404,50 @@ Uma marca cadastrada gera uma peça com texto no tom dela, na proporção exata 
 publicador aceita, e essa peça vira um rascunho em Posts — em Página ou Threads. Para
 Instagram, a tela mostra a peça e espera a arte.
 
+### 17.7 O compositor, medido no Chrome
+
+`src/lib/estudio/compose.ts` divide o trabalho em duas funções: `planejar` decide onde cada
+elemento cai; `compor` só pinta o plano. A separação existe para o teste poder afirmar
+"o corpo não invade o título" sem ler pixels.
+
+O desenho, em números:
+
+| elemento | regra | por que |
+|---|---|---|
+| janela da foto | `cover`, corte central | faixa de cor é desenho, vão vazio é defeito |
+| caixa de texto | começa abaixo da foto (ou em 44% da altura, no `cheia`) e termina acima do rodapé | o CTA e a logo vivem na linha segura |
+| título | `w * 0,16`, mínimo 42% disso, teto de 140 px | 108 px no 1080x1350; 66 px no 1,91:1 |
+| corpo | `w * 0,075`, 18-48 px | escala própria; amarrar ao título deixava a coluna estreita ilegível |
+| rodapé | `max(CTA, logo) + 2,2% da altura` | o texto nunca pisa no CTA |
+| texto que não cabe | corta linhas inteiras e marca a última com reticências | cortar é feio, vazar por cima do CTA é defeito |
+| cor do texto | WCAG: fundo claro vira `#0B1020`, escuro vira `#FFFFFF`; `cheia` força branco sobre o scrim | contraste não é gosto |
+
+O harness roda no Chrome real, com o woff2 que o app embarca copiado de `.next/dev/static/media`
+(script descartável em `.next/harness`, fora do git) e uma foto sintética de 928x1152 - o tamanho
+que a porta de imagem devolveu. Nove combinações, todas verificadas por medida, não por olho:
+
+```
+formato        layout         saída       tipo       peso    título      corpo      caixa
+feed-4x5       faixa-baixa    1080x1350   image/jpeg  94 KB  108px/2l   48px/2l    950x385
+feed-4x5       faixa-lateral  1080x1350   image/jpeg  73 KB   52px/3l   24px/2l    324x764
+feed-4x5       cheia          1080x1350   image/jpeg  96 KB   78px/2l   40px/1l    950x278
+feed-1x1       faixa-baixa    1080x1080   image/jpeg  86 KB   86px/2l   40px/1l    950x308
+feed-1x1       faixa-lateral  1080x1080   image/jpeg  68 KB   52px/3l   24px/2l    324x829
+feed-1x1       cheia          1080x1080   image/jpeg 109 KB  118px/2l   48px/2l    950x419
+feed-191x100   faixa-baixa    1080x566    image/jpeg  60 KB   66px/1l   42px/1l    994x161
+feed-191x100   faixa-lateral  1080x566    image/jpeg  58 KB   59px/3l   28px/2l    368x435
+feed-191x100   cheia          1080x566    image/jpeg  70 KB   66px/1l   48px/2l    994x220
+``
+
+Cada caso passou nas dez checagens: dimensão exata, `image/jpeg` com SOI `FF D8 FF`, proporção
+dentro de 0,8-1,91, caixa/logo/CTA dentro da zona segura, título sem corte, corpo abaixo do
+título, corpo dentro da caixa, corpo acima do CTA. Tempo por peça depois do primeiro decode:
+11-66 ms; o primeiro caso paga cerca de 1 s de carregamento de fonte e bitmap.
+
+O que o harness não prova: que o JPEG passe no `inspectUpload` de verdade (passo 5, Blob sem
+`.env`) e que uma foto real com CORS atravesse o `crossOrigin="anonymous"` - a foto sintética
+é local e não contamina o canvas. A primeira foto assinada do Blob é o teste que falta.
+
+`src/lib/estudio/compose.test.ts` prende as invariantes em 27 testes com um contexto falso:
+zona segura nos 9 pares, título/corpo sem sobreposição, reticências quando o texto não cabe,
+contraste. É o que roda no CI; o harness é o que se olha.

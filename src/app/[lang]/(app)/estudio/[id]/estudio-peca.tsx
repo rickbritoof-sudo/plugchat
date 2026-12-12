@@ -9,23 +9,13 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { useT } from "@/components/i18n"
 import { FORMATOS, type Copy, type Marca } from "@/lib/brand-contract"
+import { contraste } from "@/lib/estudio/compose"
 import { fmt } from "@/lib/i18n/locale"
 import { criarPecaAction, salvarRascunhoAction } from "./acoes"
 
 export type Conta = { id: string; username: string; platform: string }
 
 const pretas = new Set(["instagram", "instagram_fb"])
-
-/** Text drawn over the brand colour: black or white, whichever the background supports. */
-function contraste(hex: string): string {
-  const n = hex.replace("#", "")
-  const canal = (i: number) => {
-    const v = parseInt(n.slice(i, i + 2), 16) / 255
-    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
-  }
-  const luminancia = 0.2126 * canal(0) + 0.7152 * canal(2) + 0.0722 * canal(4)
-  return luminancia > 0.45 ? "#0B1020" : "#FFFFFF"
-}
 
 function Preview({ marca, copy, formatoId, indice }: { marca: Marca; copy: Copy | null; formatoId: string; indice: number }) {
   const f = FORMATOS[formatoId] ?? FORMATOS["feed-4x5"]
