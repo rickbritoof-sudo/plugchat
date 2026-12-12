@@ -1335,8 +1335,8 @@ depende do Blob. O que segue foi medido no repo, não desenhado.
 | `src/app/[lang]/(app)/estudio/page.tsx` | lista de marcas, swatches, contas, diálogo | build |
 | `src/app/[lang]/(app)/estudio/marca-dialogo.tsx` | a marca em 4 abas | build |
 | `src/app/[lang]/(app)/estudio/[id]/page.tsx` | marca · peça · copy | build, 3 idiomas |
-| `src/app/[lang]/(app)/estudio/[id]/estudio-peca.tsx` | o cliente: formato, ideia, edição, arte, salvar | build |
-| `src/app/[lang]/(app)/estudio/[id]/acoes.ts` | `criarPecaAction`, `gerarArteAction`, `salvarRascunhoAction` | build |
+| `src/app/[lang]/(app)/estudio/[id]/estudio-peca.tsx` | o cliente: formato, ideia, edição, arte, upload, salvar | build |
+| `src/app/[lang]/(app)/estudio/[id]/acoes.ts` | `criarPecaAction`, `gerarArteAction`, `iniciarUploadAction`, `reivindicarUploadAction`, `salvarImagemAction`, `salvarRascunhoAction` | build |
 | `src/lib/estudio/compose.ts` | `planejar` + `compor`: o JPEG de 1080 px | 27 testes + harness |
 
 ### 17.2 O que a execução ensinou
@@ -1389,19 +1389,20 @@ Rotas em partial prerender: a casca é estática, os dados correm no streaming.
 
 | falta | por que | onde entra |
 |---|---|---|
-| upload do JPEG | precisa de `BLOB_*` no `.env`; só existe `.env.example` | F2, passo 5 |
-| peça de Instagram | depende do JPEG composto | F2 |
+| upload do JPEG, medido | o caminho está ligado, mas precisa de `BLOB_*` no `.env`; só existe `.env.example` | F2, passo 5 |
 | clique humano | sem sessão no PGlite local, nenhuma tela foi aberta por dedo | — |
 
 O passo 5 da seção 15 continua sendo a dobradiça: se o JPEG composto não passar pelo
-`inspectUpload`, a composição inteira está errada. Ele não foi rodado porque o Blob não
-está configurado nesta máquina, e inventar o resultado não é prova.
+`inspectUpload`, a composição inteira está errada. O upload já chama o mesmo caminho
+assinado de Posts, mas nunca rodou contra o Blob porque não há `BLOB_*` nesta máquina, e
+inventar o resultado não é prova.
 
 ### 17.6 O que a tela faz hoje, em uma frase
 
 Uma marca cadastrada gera uma peça com texto no tom dela, na proporção exata que o
-publicador aceita, e essa peça vira um rascunho em Posts — em Página ou Threads. Para
-Instagram, a tela mostra a peça e espera a arte.
+publicador aceita, e essa peça vira um rascunho em Posts — em Página ou Threads por texto;
+no Instagram, pelo JPEG composto que sobe assinado e é reivindicado antes de virar rascunho.
+Sem `BLOB_*`, o Instagram para na arte.
 
 ### 17.7 O compositor, medido no Chrome
 
@@ -1485,3 +1486,27 @@ dono, e `art_running`. Com os 27 do compositor e 19 do contrato, são 62 provas 
 O que ainda não fecha é só o passo 5: o JPEG composto precisa passar pelo upload assinado do
 Blob para virar `media_urls` de um rascunho de Instagram. Sem `BLOB_*` no `.env`, a tela
 mostra a arte, mas o botão de rascunho continua dizendo `needs_image` para IG.
+
+### 17.9 O caminho do JPEG até o rascunho
+
+A tela agora tem o trajeto inteiro, atrás de `postUploadsEnabled()`:
+
+1. ``PecaCanvas`` desenha o Blob e o entrega ao pai (`onBlob` guardado em ref, sem loop de
+   composição).
+2. ``iniciarUploadAction`` reserva o caminho no mesmo ``beginPostUpload`` de Posts.
+3. ``uploadPresigned`` manda os bytes para ``/api/post-uploads`` com ``clientPayload``
+   ``accountId:uploadId``.
+4. ``reivindicarUploadAction`` chama ``claimPostUpload``: é o claim que confirma que os
+   bytes chegaram e que o arquivo é desta conta.
+5. ``salvarImagemAction`` cria o ``social_posts`` tipo ``image`` com a URL reivindicada e
+   aponta o job para o rascunho.
+
+O botão de salvar fica desabilitado em três casos: sem copy, conta de imagem sem Blob
+configurado, e imagem configurada sem arte composta. O aviso muda junto (``draftHint``,
+``imageOnly``, ``artRequired``). Se o rascunho falhar depois do claim, ``descartarUploadAction``
+devolve o arquivo — sem isso, um erro de legenda deixaria um blob órfão por sete dias.
+
+O que o código não prova sem ``BLOB_*``: que o PUT assinado aceita o JPEG do canvas
+(``image/jpeg``, 1080x1350 ou 1080x1080 ou 1080x566), que o ``inspectUpload`` aprova as
+dimensões, e que o ``claim`` devolve URL utilizável pelo publicador. É o passo 5 da seção
+15, ainda sem número medido.

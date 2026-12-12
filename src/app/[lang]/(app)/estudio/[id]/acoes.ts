@@ -6,6 +6,7 @@ import { requireUser } from "@/server/session"
 import type { Actor } from "@/server/coordinator-agents"
 import { createDraft } from "@/server/posts-write"
 import { criarJob, gerarArte, marcarRascunho, type JobCriado } from "@/server/estudio/jobs"
+import { beginPostUpload, claimPostUpload, discardPostUpload } from "@/server/post-uploads"
 
 export type Result = { ok: true } | { ok: false; error: string; code?: string }
 export type PecaResult = { ok: true; job: JobCriado } | { ok: false; error: string; code?: string }
@@ -60,9 +61,57 @@ export async function gerarArteAction(input: { jobId: string }): Promise<ArteRes
 }
 
 /**
- * The draft is the only thing the studio writes to the conveyor. A text draft is what a
- * Facebook Page and a Threads profile accept without media; an Instagram feed needs a JPEG,
- * and that is the next slice (canvas + signed upload), not this one.
+ * The composed JPEG takes the same signed-upload path as any post image: reserve, PUT to the
+ * handle route, then claim. Kept here so the studio never imports another route's actions.
+ */
+export async function iniciarUploadAction(accountId: string, name: string, size: number) {
+  const { db, actor } = await dono()
+  return beginPostUpload(db, actor, String(accountId ?? "").slice(0, 40), String(name ?? "peca.jpg").slice(-16), "image", Number(size))
+}
+
+export async function reivindicarUploadAction(accountId: string, uploadId: string) {
+  const { db, actor } = await dono()
+  return claimPostUpload(db, actor, String(accountId ?? "").slice(0, 40), String(uploadId ?? "").slice(0, 40))
+}
+
+/** A claim that never became a draft is taken back out, so the blob does not sit for a week. */
+export async function descartarUploadAction(accountId: string, uploadId: string) {
+  const { db, actor } = await dono()
+  return discardPostUpload(db, actor, String(accountId ?? "").slice(0, 40), String(uploadId ?? "").slice(0, 40))
+}
+
+/**
+ * The image draft: the composed JPEG has already been uploaded and claimed, so this only
+ * writes the post that points at it. Instagram refuses anything that is not an image here;
+ * the claim is what proves the file belongs to this account, not a pasted link.
+ */
+export async function salvarImagemAction(input: {
+  accountId: string
+  jobId: string
+  caption: string
+  hashtags: string
+  mediaUrl: string
+}): Promise<Result & { postId?: string }> {
+  const { db, actor } = await dono()
+
+  const r = await createDraft(db, actor, String(input.accountId ?? "").slice(0, 40), {
+    type: "image",
+    mediaUrls: [String(input.mediaUrl ?? "").slice(0, 2000)],
+    caption: String(input.caption ?? "").slice(0, 5000),
+    hashtags: String(input.hashtags ?? "").slice(0, 2000),
+    firstComment: "",
+  }, { createdBy: "panel" })
+
+  if (!r.ok) return { ok: false, error: r.message, code: r.code }
+
+  await marcarRascunho(db, actor, String(input.jobId ?? "").slice(0, 40), r.post.id)
+  refresh()
+  return { ok: true, postId: r.post.id }
+}
+
+/**
+ * The text draft. A Facebook Page and a Threads profile accept it without media; Instagram
+ * takes the image path above, after the upload is claimed.
  */
 export async function salvarRascunhoAction(input: {
   accountId: string

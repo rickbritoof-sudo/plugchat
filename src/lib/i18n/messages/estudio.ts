@@ -125,6 +125,8 @@ export const estudio = defineMessages({
     artReady: "Arte lista",
     artRunning: "La foto ya se está dibujando.",
     artError: "La foto no salió.",
+    artRequired: "Genera el arte para publicar en Instagram.",
+    uploadFailed: "La foto no llegó al almacenamiento.",
     composing: "Componiendo la pieza",
   },
   en: {
@@ -251,6 +253,8 @@ export const estudio = defineMessages({
     artReady: "Art ready",
     artRunning: "The photo is already being drawn.",
     artError: "The photo did not come out.",
+    artRequired: "Generate the art to publish on Instagram.",
+    uploadFailed: "The photo did not reach storage.",
     composing: "Composing the piece",
   },
   pt: {
@@ -377,6 +381,8 @@ export const estudio = defineMessages({
     artReady: "Arte pronta",
     artRunning: "A foto já está sendo desenhada.",
     artError: "A foto não saiu.",
+    artRequired: "Gere a arte para publicar no Instagram.",
+    uploadFailed: "A foto não chegou ao armazenamento.",
     composing: "Compondo a peça",
   },
 })

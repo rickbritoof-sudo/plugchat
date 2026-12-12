@@ -9,6 +9,7 @@ import { getT, pageTitle } from "@/server/i18n"
 import { requireUser } from "@/server/session"
 import { getBrandKit } from "@/server/brand-kits"
 import { restantes } from "@/server/estudio/jobs"
+import { postUploadsEnabled } from "@/server/post-uploads"
 import { EstudioPeca, type Conta } from "./estudio-peca"
 
 export const generateMetadata = pageTitle((t) => t.estudio.title)
@@ -41,7 +42,7 @@ async function Estudio({ params }: { params: PageProps<"/[lang]/estudio/[id]">["
         <ArrowLeftIcon className="size-3.5" />
         {t.estudio.title}
       </Link>
-      <EstudioPeca kit={kit} contas={contas} restantesIniciais={restam} />
+      <EstudioPeca kit={kit} contas={contas} restantesIniciais={restam} canUpload={postUploadsEnabled()} />
     </>
   )
 }
