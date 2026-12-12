@@ -1708,8 +1708,13 @@ tela, com `<caption>`.
 - [V] Semana toda em zero desenhava sete traços de 6px na base — lia como gráfico quebrado.
   Zero eventos agora é uma caixa tracejada com `weekEmpty`, e a tabela `sr-only` continua no
   lugar. Com evento, as sete colunas aparecem normalmente.
-- [V] A 390×844 (`mobile: true`) a página não estoura: `scrollWidth 390`, `innerWidth 390`,
-  `overflow false`. Banner, quatro atalhos em pilha, KPIs em duas colunas.
+- [V] A 390×844 (`mobile: true`) o título do passo 5 quebrava em três linhas com o botão
+  espremido ao lado. Cada `li` virou grid de duas colunas e o link pula para a linha de baixo
+  até `sm`, onde volta a ficar à direita. Os rótulos dos KPIs, em caixa alta e 0.6875rem,
+  cortavam no meio da palavra; agora usam duas linhas no celular e uma com reticências a partir
+  de `sm`.
+- [V] A 390×844 a página não estoura: `scrollWidth 390`, `innerWidth 390`, `overflow false`.
+  Banner, quatro atalhos em pilha, KPIs em duas colunas, gráfico com sete colunas de ~40px.
 - [V] Nenhum efeito novo em CSS. `fc-aurora`, `fc-glow`, `fc-float` e `fc-accent` já estavam em
   `globals.css`, e todos respeitam `prefers-reduced-motion` — não adicionei keyframe.
 

@@ -149,7 +149,7 @@ async function Overview() {
             {steps.map((step, index) => (
               <li
                 key={step.title}
-                className="flex items-start gap-3 border-b border-border py-2.5 first:pt-0 last:border-0 last:pb-0"
+                className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 border-b border-border py-2.5 first:pt-0 last:border-0 last:pb-0 sm:grid-cols-[auto_minmax(0,1fr)_auto]"
               >
                 <span
                   className={cn(
@@ -166,7 +166,7 @@ async function Overview() {
                 {!step.done && step.href && (
                   <Link
                     href={step.href}
-                    className="ml-auto inline-flex min-h-9 shrink-0 items-center gap-1 rounded-pill px-2 text-xs font-semibold text-link hover:bg-brand-subtle/60"
+                    className="col-start-2 inline-flex min-h-9 w-fit items-center gap-1 rounded-pill px-2 text-xs font-semibold text-link hover:bg-brand-subtle/60 sm:col-start-3 sm:row-start-1 sm:self-center"
                   >
                     {step.action}
                     <ArrowRightIcon className="size-3.5" aria-hidden />

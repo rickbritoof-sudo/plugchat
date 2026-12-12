@@ -161,7 +161,7 @@ export function MetricTile({
   return (
     <div className="grid min-w-0 gap-2 rounded-xl border border-border bg-card p-4 transition-colors duration-200 hover:border-brand/25">
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-[0.6875rem] leading-none font-medium tracking-wide text-muted-foreground uppercase">{label}</span>
+        <span className="min-w-0 text-[0.6875rem] leading-4 font-medium tracking-wide text-muted-foreground uppercase line-clamp-2 sm:line-clamp-1">{label}</span>
         <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       </div>
       <span className="font-heading text-[1.75rem] leading-none font-bold tabular-nums">{value}</span>
