@@ -103,6 +103,14 @@ describe("brand kits", () => {
     expect(quase.ok && quase.kit.colors.primary).toBe("#123456")
   })
 
+  it("aceita o mapa de zonas vazio que a tela manda quando tudo está em zero", async () => {
+    // "Nova marca" nasce com 0/0/0/0 nas três proporções, e o diálogo tira os formatos zerados:
+    // o que chega é {}. Isso é "não defini nada", não "mandei lixo".
+    const r = await createBrandKit(db, actor, { ...base, name: "Sem zonas", safeZones: {} })
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(r.kit.safe_zones).toEqual({})
+  })
+
   it("não deixa outra instalação ler nem escrever a marca", async () => {
     const r = await createBrandKit(db, actor, base)
     if (!r.ok) throw new Error(r.message)

@@ -79,6 +79,8 @@ function cores(v: unknown): Cores | null {
 /**
  * Safe zones in percent, per format. A value above 35 would leave no room for the photo,
  * so it is refused instead of silently clamped — the owner typed a number they meant.
+ * An empty map is a real answer, not a mistake: the dialog sends `{}` when every format is
+ * still at zero, and that means "use the contract's default", not "you typed garbage".
  */
 function zonas(v: unknown): Record<string, { top: number; bottom: number; left: number; right: number }> | null {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null
@@ -93,7 +95,7 @@ function zonas(v: unknown): Record<string, { top: number; bottom: number; left: 
     if ([top, bottom, left, right].some((x) => x !== null && (x < 0 || x > 35))) return null
     saida[chave] = { top: top ?? 0, bottom: bottom ?? 0, left: left ?? 0, right: right ?? 0 }
   }
-  return Object.keys(saida).length ? saida : null
+  return saida
 }
 
 function url(v: unknown): string | null {
