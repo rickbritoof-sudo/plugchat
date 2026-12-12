@@ -1,6 +1,8 @@
+import Link from "next/link"
 import { Suspense } from "react"
-import { PaletteIcon } from "lucide-react"
+import { PaletteIcon, Wand2Icon } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
+import { buttonVariants } from "@/components/ui/button"
 import { Page, PageHeader } from "@/components/mc/page-header"
 import { EmptyState } from "@/components/mc/feedback"
 import { getDb } from "@/server/db"
@@ -52,7 +54,13 @@ function MarcaCard({ kit, contas, t }: { kit: KitView; contas: ContaLigavel[]; t
 
       <div className="flex items-center justify-between gap-2 pt-1">
         <span className="text-xs text-muted-foreground">{kit.language.toUpperCase()}</span>
-        <MarcaDialogo kit={kit} contas={contas} />
+        <div className="flex items-center gap-1.5">
+          <MarcaDialogo kit={kit} contas={contas} />
+          <Link href={`/estudio/${kit.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+            <Wand2Icon />
+            {t.estudio.piece}
+          </Link>
+        </div>
       </div>
     </article>
   )

@@ -1,0 +1,201 @@
+// The job that turns an idea into a piece. It owns the state machine and the monthly
+// ceiling; it never publishes and never touches the worker. The output is a copy + an
+// image URL list, which the browser composes into the final JPEG.
+//
+// The ceiling is debited in the same INSERT that counts the month: no SELECT before, no
+// window between reading and writing. Two tabs racing get one job and one 402.
+
+import type { Db } from "../db"
+import type { Actor } from "../coordinator-agents"
+import {
+  FORMATOS, formatoPorId, lerCopy, marcaView, pedidoCopy, type BrandKitRow, type Copy, type Marca,
+} from "@/lib/brand-contract"
+import { portas as portasReais, type Portas } from "./portas"
+
+export type EstudioError = { ok: false; status: number; code: string; message: string }
+export type Deps = { portas: Portas }
+
+const ROW = `id, name, description, website, instagram_handle, language, objective, unique_value,
+  products, ideal_customer, pain_points, desires, objections, personality, tone, formality,
+  words_use, words_avoid, colors, visual_style, visual_description, reference_images,
+  safe_zones, design_directives, sector`
+
+export const TETO_PADRAO = 20
+
+export async function tetoMensal(db: Db): Promise<number> {
+  const [linha] = await db.query<{ value: string }>(
+    `select value from app_settings where key = 'estudio.teto_mensal'`,
+  )
+  const n = Number(linha?.value)
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : TETO_PADRAO
+}
+
+export async function usadasNoMes(db: Db, accountId: string): Promise<number> {
+  const [linha] = await db.query<{ n: number }>(
+    `select count(*)::int as n from generation_jobs
+     where ig_account_id = $1 and created_at >= date_trunc('month', now())`,
+    [accountId],
+  )
+  return Number(linha?.n ?? 0)
+}
+
+/** How many pieces are left this month. The page shows this instead of a credit balance. */
+export async function restantes(db: Db, accountId: string): Promise<number> {
+  const [teto, usadas] = await Promise.all([tetoMensal(db), usadasNoMes(db, accountId)])
+  return Math.max(0, teto - usadas)
+}
+
+async function kitDaMarca(db: Db, actor: Actor, brandKitId: string): Promise<BrandKitRow | null> {
+  const [kit] = await db.query<BrandKitRow>(
+    `select ${ROW} from brand_kits
+     where id = $1 and user_id = $2 and archived_at is null`,
+    [brandKitId, actor.userId],
+  )
+  return kit ?? null
+}
+
+/** The kit must dress the account that will carry the piece, otherwise a draft lands on the wrong client. */
+async function contaVesteMarca(db: Db, actor: Actor, accountId: string, brandKitId: string): Promise<boolean> {
+  const [linha] = await db.query<{ id: string }>(
+    `select a.id from ig_accounts a
+     join brand_kit_accounts l on l.ig_account_id = a.id
+     where a.id = $1 and a.user_id = $2 and l.brand_kit_id = $3`,
+    [accountId, actor.userId, brandKitId],
+  )
+  return Boolean(linha)
+}
+
+export type JobCriado = {
+  id: string
+  status: string
+  format: string
+  idea: string
+  slide_count: number
+  copy: Copy | null
+  media: string[]
+  error: string | null
+  restantes: number
+}
+
+export type JobView = Omit<JobCriado, "restantes"> & { brand_kit_id: string; post_id: string | null }
+
+const view = (r: {
+  id: string; status: string; format: string; idea: string; slide_count: number
+  copy: unknown; media: unknown; error: string | null; brand_kit_id: string; post_id: string | null
+}): JobView => ({
+  id: r.id,
+  status: r.status,
+  format: r.format,
+  idea: r.idea,
+  slide_count: Number(r.slide_count),
+  copy: (r.copy as Copy | null) ?? null,
+  media: Array.isArray(r.media) ? (r.media as string[]) : [],
+  error: r.error,
+  brand_kit_id: r.brand_kit_id,
+  post_id: r.post_id,
+})
+
+/**
+ * Creates the job, debits the ceiling, and asks the copy door in the same request (~5 s).
+ * The art is a second call on purpose: the owner sees the text first and decides whether
+ * the idea is worth a 30 s image.
+ */
+export async function criarJob(
+  db: Db,
+  actor: Actor,
+  input: { accountId: string; brandKitId: string; format: string; idea: string; slideCount: number },
+  deps: Deps = { portas: portasReais() },
+): Promise<{ ok: true; job: JobCriado } | EstudioError> {
+  const formato = formatoPorId(String(input.format))
+  if (!formato) return { ok: false, status: 400, code: "bad_format", message: "format not supported" }
+
+  const ideia = String(input.idea ?? "").trim().slice(0, 600)
+  if (ideia.length < 3) return { ok: false, status: 400, code: "idea_required", message: "write the idea" }
+
+  const slides = Math.min(10, Math.max(1, Math.round(Number(input.slideCount) || 1)))
+  if (slides > 1 && formato.ratio === "1.91:1") {
+    return { ok: false, status: 400, code: "bad_slides", message: "a wide piece holds one slide" }
+  }
+
+  const contaId = String(input.accountId ?? "").slice(0, 40)
+  const kitId = String(input.brandKitId ?? "").slice(0, 40)
+
+  if (!(await contaVesteMarca(db, actor, contaId, kitId))) {
+    return { ok: false, status: 404, code: "not_found", message: "account or brand not found" }
+  }
+
+  const kit = await kitDaMarca(db, actor, kitId)
+  if (!kit) return { ok: false, status: 404, code: "not_found", message: "brand not found" }
+
+  const teto = await tetoMensal(db)
+
+  const criado = await db.query<{ id: string }>(
+    `insert into generation_jobs (user_id, ig_account_id, brand_kit_id, format, idea, slide_count)
+     select $1, $2, $3, $4, $5, $6
+     where (select count(*) from generation_jobs
+            where ig_account_id = $2 and created_at >= date_trunc('month', now())) < $7
+     returning id`,
+    [actor.userId, contaId, kitId, formato.id, ideia, slides, teto],
+  )
+  if (!criado.length) {
+    return { ok: false, status: 402, code: "limit", message: "monthly ceiling reached" }
+  }
+
+  const jobId = criado[0].id
+  const marca: Marca = marcaView(kit)
+  const pedido = pedidoCopy(marca, formato, ideia, slides)
+
+  try {
+    const texto = await deps.portas.texto(pedido)
+    const copy = lerCopy(texto, slides)
+    if (!copy) {
+      await db.query(
+        `update generation_jobs set status = 'failed', prompt = $2, error = $3 where id = $1`,
+        [jobId, pedido, "the model did not answer in the expected shape"],
+      )
+      return { ok: false, status: 502, code: "bad_answer", message: "the model did not answer in the expected shape" }
+    }
+    await db.query(
+      `update generation_jobs set status = 'copy', prompt = $2, copy = $3 where id = $1`,
+      [jobId, pedido, JSON.stringify(copy)],
+    )
+    return {
+      ok: true,
+      job: {
+        id: jobId, status: "copy", format: formato.id, idea: ideia, slide_count: slides,
+        copy, media: [], error: null, restantes: await restantes(db, contaId),
+      },
+    }
+  } catch (e) {
+    const mensagem = String((e as Error).message ?? e).slice(0, 500)
+    await db.query(`update generation_jobs set status = 'failed', prompt = $2, error = $3 where id = $1`, [jobId, pedido, mensagem])
+    return { ok: false, status: 502, code: "door_failed", message: mensagem }
+  }
+}
+
+export async function lerJob(db: Db, actor: Actor, id: string): Promise<JobView | null> {
+  const [linha] = await db.query<{
+    id: string; status: string; format: string; idea: string; slide_count: number
+    copy: unknown; media: unknown; error: string | null; brand_kit_id: string; post_id: string | null
+    ig_account_id: string
+  }>(
+    `select id, status, format, idea, slide_count, copy, media, error, brand_kit_id, post_id, ig_account_id
+     from generation_jobs where id = $1 and user_id = $2`,
+    [id, actor.userId],
+  )
+  if (!linha) return null
+  return view(linha)
+}
+
+/** The draft exists: the job points at it, so the panel can trace a post back to the idea. */
+export async function marcarRascunho(db: Db, actor: Actor, id: string, postId: string): Promise<boolean> {
+  const linhas = await db.query<{ id: string }>(
+    `update generation_jobs set post_id = $3, status = 'ready'
+     where id = $1 and user_id = $2 returning id`,
+    [id, actor.userId, postId],
+  )
+  return linhas.length > 0
+}
+
+/** The formats the studio offers, in the order the pill selector shows them. */
+export const FORMATOS_ESTUDIO = Object.values(FORMATOS)

@@ -1,0 +1,272 @@
+"use client"
+
+import { useState, useTransition } from "react"
+import { toast } from "sonner"
+import { ArrowRightIcon, ImagePlusIcon, SparklesIcon, Wand2Icon } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { useT } from "@/components/i18n"
+import { FORMATOS, type Copy, type Marca } from "@/lib/brand-contract"
+import { fmt } from "@/lib/i18n/locale"
+import { criarPecaAction, salvarRascunhoAction } from "./acoes"
+
+export type Conta = { id: string; username: string; platform: string }
+
+const pretas = new Set(["instagram", "instagram_fb"])
+
+/** Text drawn over the brand colour: black or white, whichever the background supports. */
+function contraste(hex: string): string {
+  const n = hex.replace("#", "")
+  const canal = (i: number) => {
+    const v = parseInt(n.slice(i, i + 2), 16) / 255
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+  }
+  const luminancia = 0.2126 * canal(0) + 0.7152 * canal(2) + 0.0722 * canal(4)
+  return luminancia > 0.45 ? "#0B1020" : "#FFFFFF"
+}
+
+function Preview({ marca, copy, formatoId, indice }: { marca: Marca; copy: Copy | null; formatoId: string; indice: number }) {
+  const f = FORMATOS[formatoId] ?? FORMATOS["feed-4x5"]
+  const slide = copy?.slides[Math.min(indice, Math.max(0, (copy?.slides.length ?? 1) - 1))]
+  const texto = contraste(marca.colors.primary)
+  const titulo = slide?.headline || copy?.headline || marca.name
+  return (
+    <div
+      className="relative grid w-full max-w-[420px] place-items-center overflow-hidden rounded-xl ring-1 ring-border"
+      style={{ aspectRatio: `${f.width} / ${f.height}`, backgroundColor: marca.colors.primary, color: texto }}
+    >
+      <div className="grid content-center gap-3 px-[8%] py-[10%] text-center">
+        <p className="text-[clamp(1rem,4.2cqw,2rem)] leading-[1.1] font-extrabold tracking-tight" style={{ textWrap: "balance" }}>
+          {titulo}
+        </p>
+        {slide?.body && <p className="text-[clamp(0.7rem,2cqw,0.95rem)] leading-snug opacity-80">{slide.body}</p>}
+      </div>
+      <div className="absolute inset-x-[8%] bottom-[10%] flex items-end justify-between gap-2">
+        {slide?.cta
+          ? <span className="text-[clamp(0.55rem,1.5cqw,0.72rem)] font-bold tracking-wide uppercase" style={{ color: marca.colors.accent }}>{slide.cta}</span>
+          : <span />}
+        <span className="size-6 rounded-full ring-1 ring-current/25" style={{ borderColor: marca.colors.secondary }} aria-hidden />
+      </div>
+    </div>
+  )
+}
+
+export function EstudioPeca({ kit, contas, restantesIniciais }: {
+  kit: Marca
+  contas: Conta[]
+  restantesIniciais: number
+}) {
+  const { t } = useT()
+  const [formatoId, setFormatoId] = useState("feed-4x5")
+  const [ideia, setIdeia] = useState("")
+  const [slides, setSlides] = useState(1)
+  const [contaId, setContaId] = useState(contas.find((c) => !pretas.has(c.platform))?.id ?? contas[0]?.id ?? "")
+  const [copy, setCopy] = useState<Copy | null>(null)
+  const [jobId, setJobId] = useState<string | null>(null)
+  const [restantes, setRestantes] = useState(restantesIniciais)
+  const [indice, setIndice] = useState(0)
+  const [pending, start] = useTransition()
+  const [salvando, startSalvar] = useTransition()
+
+  const formato = FORMATOS[formatoId]
+  const conta = contas.find((c) => c.id === contaId)
+  const aceitaTexto = conta ? !pretas.has(conta.platform) : false
+
+  const gerar = () =>
+    start(async () => {
+      const r = await criarPecaAction({ accountId: contaId, brandKitId: kit.id, format: formatoId, idea: ideia, slideCount: slides })
+      if (!r.ok) {
+        toast.error(r.code === "limit" ? t.estudio.limitReached : r.error)
+        return
+      }
+      setCopy(r.job.copy)
+      setJobId(r.job.id)
+      setRestantes(r.job.restantes)
+      setIndice(0)
+      toast.success(t.estudio.copyReady)
+    })
+
+  const salvar = () =>
+    startSalvar(async () => {
+      if (!copy || !jobId) return
+      const r = await salvarRascunhoAction({
+        accountId: contaId,
+        jobId,
+        caption: copy.caption,
+        hashtags: copy.hashtags.join(" "),
+      })
+      if (!r.ok) {
+        toast.error(r.code === "needs_image" ? t.estudio.needsImage : r.error)
+        return
+      }
+      toast.success(t.estudio.draftReady)
+    })
+
+  const setSlide = (i: number, campo: "headline" | "body" | "cta", valor: string) =>
+    setCopy((c) => {
+      if (!c) return c
+      const lista = [...c.slides]
+      lista[i] = { ...lista[i], [campo]: valor }
+      return { ...c, slides: lista }
+    })
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(200px,240px)_minmax(0,1fr)_minmax(280px,360px)]">
+      {/* Brand: what the model already knows. Read-only here; the dialog edits it. */}
+      <aside className="grid content-start gap-3">
+        <div className="workspace-surface grid gap-2 p-4">
+          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t.estudio.brandTitle}</p>
+          <p className="text-base font-semibold">{kit.name}</p>
+          {kit.sector && <p className="text-xs text-muted-foreground">{kit.sector}</p>}
+          {kit.description && <p className="text-sm text-muted-foreground">{kit.description}</p>}
+          <div className="flex items-center gap-1.5 pt-1" aria-hidden>
+            {[kit.colors.primary, kit.colors.secondary, kit.colors.accent].map((cor) => (
+              <span key={cor} className="size-4 rounded-full ring-1 ring-foreground/10" style={{ backgroundColor: cor }} />
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">{fmt(t.estudio.formalityValue, { n: kit.formality })}</p>
+          {kit.tone && <p className="text-sm">{kit.tone}</p>}
+        </div>
+
+        <div className="workspace-surface grid gap-2 p-4">
+          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t.estudio.accounts}</p>
+          <ul className="grid gap-1 text-sm">
+            {contas.map((c) => (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  onClick={() => setContaId(c.id)}
+                  className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-muted aria-[pressed=true]:bg-muted"
+                  aria-pressed={c.id === contaId}
+                >
+                  <span className="truncate">@{c.username}</span>
+                  <span className="text-xs text-muted-foreground">{c.platform}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {!aceitaTexto && <p className="text-xs text-muted-foreground">{t.estudio.imageOnly}</p>}
+        </div>
+
+        <p className="px-1 text-xs text-muted-foreground">{fmt(t.estudio.remaining, { n: restantes })}</p>
+      </aside>
+
+      {/* The piece: the same drawing the composer will produce, in CSS scale. */}
+      <section className="grid content-start justify-items-center gap-3">
+        <Preview marca={kit} copy={copy} formatoId={formatoId} indice={indice} />
+
+        <div className="flex w-full max-w-[420px] flex-wrap items-center justify-center gap-1 rounded-full bg-muted p-1">
+          {Object.values(FORMATOS).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => { setFormatoId(f.id); if (f.ratio === "1.91:1") setSlides(1) }}
+              className="rounded-full px-3 py-1 text-xs font-medium text-muted-foreground data-[on=true]:bg-background data-[on=true]:text-foreground data-[on=true]:shadow-sm"
+              data-on={f.id === formatoId}
+              aria-pressed={f.id === formatoId}
+            >
+              {f.ratio}
+            </button>
+          ))}
+        </div>
+
+        {copy && copy.slides.length > 1 && (
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            {copy.slides.map((_, i) => (
+              <button key={i} type="button" onClick={() => setIndice(i)}
+                className="size-6 rounded-full data-[on=true]:bg-primary data-[on=true]:text-primary-foreground"
+                data-on={i === indice} aria-label={`${i + 1}`}>
+                {i + 1}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <p className="max-w-[420px] text-center text-xs text-muted-foreground">{t.estudio.previewHint}</p>
+      </section>
+
+      {/* Copy: the door's answer, editable, then the draft. */}
+      <section className="grid content-start gap-3">
+        <div className="grid gap-1.5">
+          <Label htmlFor="ideia">{t.estudio.idea}</Label>
+          <Textarea id="ideia" value={ideia} maxLength={600} placeholder={t.estudio.ideaPlaceholder}
+            onChange={(e) => setIdeia(e.target.value)} className="min-h-20" />
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1">
+              {[1, 2, 3].map((n) => (
+                <Button key={n} type="button" size="sm" variant={slides === n ? "default" : "outline"}
+                  onClick={() => setSlides(n)} aria-pressed={slides === n}
+                  disabled={formato.ratio === "1.91:1" && n > 1}>
+                  {n}
+                </Button>
+              ))}
+            </div>
+            <Button size="sm" loading={pending} disabled={pending || ideia.trim().length < 3 || !contaId} onClick={gerar}>
+              <Wand2Icon />
+              {pending ? t.estudio.generating : copy ? t.estudio.regenerate : t.estudio.generate}
+            </Button>
+          </div>
+        </div>
+
+        {!copy ? (
+          <div className="workspace-surface grid justify-items-center gap-2 px-4 py-8 text-center">
+            <SparklesIcon className="size-7 text-muted-foreground" aria-hidden />
+            <p className="text-sm font-medium">{t.estudio.noCopyYet}</p>
+            <p className="max-w-[30ch] text-xs text-muted-foreground">{t.estudio.noCopyHint}</p>
+          </div>
+        ) : (
+          <div className="grid gap-3">
+            {copy.slides.map((s, i) => (
+              <div key={i} className="workspace-surface grid gap-2 p-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-semibold text-muted-foreground">
+                    {fmt(t.estudio.slideOf, { n: i + 1, total: copy.slides.length })}
+                  </p>
+                  <button type="button" onClick={() => setIndice(i)} className="text-xs underline underline-offset-2">
+                    {t.estudio.show}
+                  </button>
+                </div>
+                <Input value={s.headline} maxLength={80} onChange={(e) => setSlide(i, "headline", e.target.value)} />
+                <Textarea value={s.body} maxLength={300} onChange={(e) => setSlide(i, "body", e.target.value)} className="min-h-14" />
+                <Input value={s.cta ?? ""} maxLength={40} placeholder={t.estudio.cta}
+                  onChange={(e) => setSlide(i, "cta", e.target.value)} />
+              </div>
+            ))}
+
+            <div className="grid gap-1.5">
+              <Label htmlFor="legenda">{t.estudio.caption}</Label>
+              <Textarea id="legenda" value={copy.caption} maxLength={2200}
+                onChange={(e) => setCopy({ ...copy, caption: e.target.value })} className="min-h-28" />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="tags">{t.estudio.hashtags}</Label>
+              <Input id="tags" value={copy.hashtags.join(" ")} maxLength={400}
+                onChange={(e) => setCopy({ ...copy, hashtags: e.target.value.split(/\s+/).filter(Boolean).slice(0, 30) })} />
+            </div>
+
+            <Button loading={salvando} disabled={salvando || !aceitaTexto} onClick={salvar}>
+              <ArrowRightIcon />
+              {salvando ? t.estudio.saving : t.estudio.saveDraft}
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              {aceitaTexto ? t.estudio.draftHint : t.estudio.imageOnly}
+            </p>
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}
+
+/** The empty state of a piece that has no photo yet: the studio still works, the art comes next. */
+export function SemArte() {
+  const { t } = useT()
+  return (
+    <div className="grid justify-items-center gap-2 py-6 text-center">
+      <ImagePlusIcon className="size-6 text-muted-foreground" aria-hidden />
+      <p className="text-xs text-muted-foreground">{t.estudio.previewHint}</p>
+    </div>
+  )
+}
