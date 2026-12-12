@@ -1,6 +1,6 @@
 // Dashboard reads. All of them filter by the logged-in user's accounts.
 
-import { getDb } from "./db"
+import { getDb, type Db } from "./db"
 
 export type AccountRow = {
   id: string
@@ -132,8 +132,8 @@ export type HomeSummary = {
 }
 
 /** Numbers for the home page and its next steps. */
-export async function homeSummary(userId: string): Promise<HomeSummary> {
-  const db = await getDb()
+export async function homeSummary(userId: string, dbArg?: Db): Promise<HomeSummary> {
+  const db = dbArg ?? (await getDb())
   const [r] = await db.query<HomeSummary>(
     `select
        (select count(*)::int from ig_accounts where user_id = $1) accounts,
@@ -147,4 +147,31 @@ export async function homeSummary(userId: string): Promise<HomeSummary> {
     [userId],
   )
   return r
+}
+
+export type DayCount = { day: string; n: number }
+
+/**
+ * Events per calendar day for the last seven days, one row per day including the
+ * empty ones. `generate_series` is the spine: a day with no event must still be a
+ * column in the chart, so the counts are joined onto the calendar, never the reverse —
+ * filtering the join by user would drop the empty days and squeeze the chart.
+ */
+export async function homeWeek(userId: string, dbArg?: Db): Promise<DayCount[]> {
+  const db = dbArg ?? (await getDb())
+  return db.query<DayCount>(
+    `select to_char(d, 'YYYY-MM-DD') as "day", coalesce(c.n, 0)::int n
+       from generate_series(current_date - 6, current_date, interval '1 day') d
+       left join (
+         select date_trunc('day', e.created_at)::date as "day", count(*)::int n
+           from automation_events e
+           join automations a on a.id = e.automation_id
+           join ig_accounts acc on acc.id = a.ig_account_id
+          where acc.user_id = $1
+            and e.created_at >= current_date - 6
+          group by 1
+       ) c on c.day = d::date
+      order by d`,
+    [userId],
+  )
 }

@@ -1620,3 +1620,98 @@ nenhum erro na tela. Na Vercel, `e66cfe3` buildou **Ready** em 35s.
 `BLOB_STORE_ID` — `postUploadsEnabled()` só precisa desses dois mais o token do store, que a
 integração injeta. O caminho de upload não está desligado por falta de variável; o que falta é
 a medição de ponta a ponta, que só o clique com uma peça dá.
+
+---
+
+## 17.11 A home, refeita com banner e números de verdade
+
+A home era uma lista de passos e quatro contadores. Funcionava e não dizia nada: nenhuma tela
+do painel mostrava o que aconteceu na semana, e o primeiro pedido do dono — "quero ver se a
+coisa está andando" — não tinha onde cair. A versão nova mantém a mesma gramática hairline e
+ganha três coisas: um banner que respira, atalhos com ícone e o gráfico dos sete dias.
+
+### 17.11.1 O banner é o único lugar com fundo animado
+
+`HomeHero` segue a linguagem de `ops.tsx`: borda de 1px, `bg-card`, tipografia na superfície.
+O movimento vem do `Aurora` que já existia, e só ele. Duas decisões vieram do primeiro print:
+
+- [V] `Aurora strong` por trás de texto de 13px deixava o título ilegível. Trocado por
+  `Aurora` normal mais um véu `from-card/55 via-card/30 to-card/65`: o blob aparece nas bordas
+  e o miolo onde o texto mora fica chapado. Medido no print a 1690×710 — "Olá, padaria_teste!"
+  sai com contraste de superfície, não com gradiente por baixo.
+- O anel de progresso é SVG com `strokeDasharray`, não uma imagem: `radius 52`, comprimento
+  `2πr`, e `motion-reduce:transition-none` no `transition-[stroke-dasharray]` para quem desligou
+  animação no sistema. O número dentro do anel é o mesmo `done/total` que o painel de passos
+  mostra — uma fonte, dois desenhos.
+
+### 17.11.2 Os sete dias são medidos, não decorados
+
+O gráfico lê `automation_events` — a única tabela que já registra cada passo de automação com
+data. A query monta o calendário e pendura as contagens nele:
+
+```sql
+select to_char(d, 'YYYY-MM-DD') as "day", coalesce(c.n, 0)::int n
+  from generate_series(current_date - 6, current_date, interval '1 day') d
+  left join (
+    select date_trunc('day', e.created_at)::date as "day", count(*)::int n
+      from automation_events e
+      join automations a on a.id = e.automation_id
+      join ig_accounts acc on acc.id = a.ig_account_id
+     where acc.user_id = $1 and e.created_at >= current_date - 6
+     group by 1
+  ) c on c.day = d::date
+ order by d
+```
+
+O `generate_series` é a espinha e o `left join` é de propósito: filtrar pelo dono depois do
+join apagaria os dias vazios e o gráfico encolheria para as colunas que têm evento. Dia sem
+evento tem que aparecer como coluna, senão o eixo mente sobre o intervalo.
+
+- [V] **Bug que só o banco pega:** `day` como alias solto é palavra reservada em alguns
+  contextos e o Postgres devolveu `syntax error at or near "day"` (`42601`, posição 33) em
+  tempo de execução — `tsc` limpo, `eslint` limpo, `next build` limpo, e a home caía com
+  "Esta página não conseguiu carregar", `digest 567357638`. Corrigido com aspas nos dois
+  aliases. `src/server/home-queries.test.ts` roda o SQL real contra PGlite e tranca o caso:
+  sete linhas, zero preservado, evento de outro dono fora da conta.
+- [V] `homeWeek(userId, dbArg?)` e `homeSummary(userId, dbArg?)` aceitam o `Db` opcional. Não é
+  enfeite: os testes abrem um banco em memória próprio, e sem o parâmetro a função pegava o
+  singleton do processo — o teste batia no banco do dev.
+
+### 17.11.3 A altura da barra, isolada
+
+`src/lib/home-week.ts` não toca em banco nem em React: recebe `{ day, n }[]`, devolve
+`{ day, n, height, today }[]`. `height` é percentual contra o dia mais cheio, com piso de 6 e
+teto de 100; semana toda em zero vira sete barras no piso em vez de divisão por zero.
+`weekPeak` devolve o dia mais movimentado ou `null` quando a semana está vazia — o `null` é a
+resposta, não um erro. Seis testes em `home-week.test.ts`.
+
+O desenho no Chrome, com eventos semeados `[2,5,0,7,3,9,4]` num balde de 96px:
+
+```
+21.11  53.75  5.75  74.875  31.67  96.00  42.24   (px)
+```
+
+96 é o dia cheio, 5.75 é o piso do dia zerado, e a proporção bate com a série. O número
+aparece no `hover` de cada coluna; a tabela `sr-only` carrega dia e contagem para leitor de
+tela, com `<caption>`.
+
+### 17.11.4 O que mudou depois de olhar
+
+- [V] O rótulo do dia da semana estava dentro da coluna, abaixo da barra. Como as colunas têm
+  alturas diferentes, os rótulos ficavam em alturas diferentes. Separado em duas fileiras: as
+  barras com um `border-b` de base, e os rótulos numa linha própria logo abaixo, alinhados.
+- [V] A 390×844 (`mobile: true`) a página não estoura: `scrollWidth 390`, `innerWidth 390`,
+  `overflow false`. Banner, quatro atalhos em pilha, KPIs em duas colunas, gráfico com sete
+  colunas de ~40px.
+- [V] Nenhum efeito novo em CSS. `fc-aurora`, `fc-glow`, `fc-float` e `fc-accent` já estavam em
+  `globals.css`, e todos respeitam `prefers-reduced-motion` — não adicionei keyframe.
+
+### 17.11.5 O que ainda não existe na home
+
+- [T] O gráfico conta eventos de automação. Peça criada no estúdio, rascunho aprovado e post
+  publicado não entram nessas barras; seriam outra query e outro eixo.
+- [T] `weekEmpty` só aparece quando a soma é zero. Semana com um evento mostra seis colunas
+  no piso e nenhum aviso — é o desenho, não um erro.
+- [V] A prova foi na 3010 com o PGlite do dev, usando um seed temporário de `automation_events`
+  (`src/app/api/dev-seed/route.ts`), apagado em seguida. Produção continua sem histórico
+  próprio até alguém ligar uma automação e receber comentário.

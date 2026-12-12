@@ -1,24 +1,38 @@
 import Link from "next/link"
 import { Suspense } from "react"
-import { ArrowRightIcon, ImageIcon, InboxIcon, WorkflowIcon } from "lucide-react"
+import {
+  ArrowRightIcon,
+  CheckIcon,
+  ImageIcon,
+  InboxIcon,
+  LinkIcon,
+  MessageSquareIcon,
+  MousePointerClickIcon,
+  PaletteIcon,
+  SendIcon,
+  WorkflowIcon,
+} from "lucide-react"
 import { Banner } from "@/components/mc/feedback"
-import { OpsPanel, OpsSection } from "@/components/mc/ops"
+import { ActionTile, HomeHero, MetricTile, WeekChart } from "@/components/mc/home"
+import { OpsPanel } from "@/components/mc/ops"
 import { Page } from "@/components/mc/page-header"
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { weekBars } from "@/lib/home-week"
 import { daysLeft, num } from "@/lib/format"
 import { fmt } from "@/lib/i18n/locale"
 import { rich } from "@/lib/i18n/rich"
+import { cn } from "@/lib/utils"
 import { getT, pageTitle } from "@/server/i18n"
-import { funnel, homeSummary, listAccounts, unreadTotal } from "@/server/queries"
+import { funnel, homeSummary, homeWeek, listAccounts, unreadTotal } from "@/server/queries"
 import { requireUser } from "@/server/session"
 
 export const generateMetadata = pageTitle((t) => t.home.title)
 
 async function Overview() {
   const [user, { locale, t: all }] = await Promise.all([requireUser(), getT()])
-  const [summary, accounts, activity, unread] = await Promise.all([
-    homeSummary(user.id), listAccounts(user.id), funnel(user.id), unreadTotal(user.id),
+  const [summary, accounts, activity, unread, week] = await Promise.all([
+    homeSummary(user.id), listAccounts(user.id), funnel(user.id), unreadTotal(user.id), homeWeek(user.id),
   ])
   const t = all.home
   const firstName = user.name?.trim().split(/\s+/)[0] || accounts[0]?.username || user.email.split("@")[0]
@@ -31,45 +45,61 @@ async function Overview() {
     { done: summary.comments > 0, title: t.stepComment, text: t.stepCommentText },
     { done: summary.humanReplies > 0, title: t.stepInbox, text: t.stepInboxText, href: "/inbox", action: t.stepInboxCta },
   ]
+  const done = steps.filter((step) => step.done).length
   const next = steps.find((step) => !step.done)
+  const progressLabel = fmt(done === steps.length ? t.stepsAllDone : t.stepsProgress, { done: metric(done), total: metric(steps.length) })
   const shortcuts = [
-    { href: "/inbox", title: all.common.navInbox, icon: InboxIcon, count: unread },
-    { href: "/posts", title: all.common.navPosts, icon: ImageIcon },
-    { href: "/automations", title: all.common.navAutomations, icon: WorkflowIcon },
+    { href: "/inbox", title: all.common.navInbox, text: t.tileInboxText, icon: InboxIcon, count: unread },
+    { href: "/posts", title: all.common.navPosts, text: t.tilePostsText, icon: ImageIcon },
+    { href: "/estudio", title: all.common.navStudio, text: t.tileStudioText, icon: PaletteIcon },
+    { href: "/automations", title: all.common.navAutomations, text: t.tileAutomationsText, icon: WorkflowIcon },
   ]
   const stats = [
-    { label: t.statTriggered, count: activity.triggered },
-    { label: t.statDmSent, count: activity.dm_sent },
-    { label: t.statOpened, count: activity.opened },
-    { label: t.statLinkSent, count: activity.link_sent },
+    { label: t.statTriggered, count: activity.triggered, icon: MessageSquareIcon },
+    { label: t.statDmSent, count: activity.dm_sent, icon: SendIcon },
+    { label: t.statOpened, count: activity.opened, icon: MousePointerClickIcon },
+    { label: t.statLinkSent, count: activity.link_sent, icon: LinkIcon },
   ]
+  const busiest = Math.max(1, ...stats.map((stat) => stat.count ?? 0))
+  const lead = summary.accounts === 0
+    ? { href: "/conectar", label: t.connect }
+    : { href: "/estudio", label: t.createPiece }
 
   return (
     <>
-      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
-        <h1 className="text-display min-w-0 leading-tight wrap-anywhere">
-          {rich(fmt(t.hello, { name: firstName }), { name: (name) => <span className="fc-accent">{name}</span> })}
-        </h1>
-        <div className="flex flex-wrap items-center gap-x-4 text-sm text-muted-foreground">
-          <Link href="/conectar" className="inline-flex min-h-11 items-center hover:text-foreground hover:underline">
+      <HomeHero
+        badge={t.startHere}
+        title={rich(fmt(t.hello, { name: firstName }), { name: (name) => <span className="fc-accent">{name}</span> })}
+        intro={t.heroText}
+        channels={
+          <Link href="/conectar" className="inline-flex min-h-11 items-center gap-1.5 hover:text-foreground hover:underline">
             {fmt(summary.accounts === 1 ? t.channelsOne : t.channelsOther, { n: metric(summary.accounts) })}
           </Link>
-          <Link href="/contacts" className="inline-flex min-h-11 items-center hover:text-foreground hover:underline">
+        }
+        contacts={
+          <Link href="/contacts" className="inline-flex min-h-11 items-center gap-1.5 hover:text-foreground hover:underline">
             {fmt(summary.contacts === 1 ? t.contactsOne : t.contactsOther, { n: metric(summary.contacts) })}
           </Link>
-        </div>
-      </header>
-
-      <nav aria-label={t.shortcuts} className="grid gap-2 sm:grid-cols-3">
-        {shortcuts.map(({ href, title, icon: Icon, count }) => (
-          <Link key={href} href={href} className="flex min-h-12 items-center gap-3 rounded-xl border border-border bg-card px-3 py-2 text-sm font-semibold hover:border-brand/40 hover:bg-brand-subtle/25 sm:px-4">
-            <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-            <span className="min-w-0 flex-1">{title}</span>
-            {!!count && <span className="rounded-pill bg-brand-subtle px-2 py-0.5 text-xs tabular-nums">{metric(count)}<span className="sr-only">{all.common.unreadSr}</span></span>}
-            <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+        }
+        primary={
+          <Link href={lead.href} className={buttonVariants({ size: "lg" })}>
+            {lead.label}
+            <ArrowRightIcon aria-hidden />
           </Link>
-        ))}
-      </nav>
+        }
+        secondary={
+          next?.href ? (
+            <Link href={next.href} className={buttonVariants({ variant: "outline", size: "lg" })}>
+              {next.action}
+            </Link>
+          ) : (
+            <Link href="/painel" className={buttonVariants({ variant: "outline", size: "lg" })}>
+              {t.openDashboard}
+            </Link>
+          )
+        }
+        progress={{ done, total: steps.length, label: progressLabel, caption: t.stepsTitle }}
+      />
 
       {attention > 0 && (
         <Banner
@@ -79,30 +109,91 @@ async function Overview() {
         />
       )}
 
-      <OpsSection
-        id="home-week"
-        title={t.weekTitle}
-        action={<Link href="/painel" className="inline-flex min-h-11 items-center text-xs font-medium text-link hover:underline">{t.openDashboard}</Link>}
-      >
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border lg:grid-cols-4">
-          {stats.map(({ label, count }) => (
-            <div key={label} className="flex min-w-0 flex-col gap-1.5 bg-card px-4 py-3.5">
-              <dt className="text-[0.6875rem] leading-none tracking-wide text-muted-foreground uppercase">{label}</dt>
-              <dd className="font-heading text-xl leading-tight font-semibold tabular-nums">{metric(count ?? 0)}</dd>
-            </div>
-          ))}
-        </dl>
-      </OpsSection>
+      <section aria-label={t.shortcuts} className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+        {shortcuts.map(({ href, title, text, icon, count }) => (
+          <ActionTile
+            key={href}
+            href={href}
+            icon={icon}
+            title={title}
+            text={text}
+            badge={
+              count ? (
+                <span className="rounded-pill bg-brand-subtle px-2 py-0.5 text-[0.6875rem] leading-normal font-semibold text-on-brand-subtle tabular-nums">
+                  {metric(count)}
+                  <span className="sr-only">{all.common.unreadSr}</span>
+                </span>
+              ) : undefined
+            }
+          />
+        ))}
+      </section>
 
-      {next && (
-        <OpsPanel
-          id="home-next"
-          title={next.title}
-          action={next.href && <Link href={next.href} className={buttonVariants({ size: "sm" })}>{next.action}<ArrowRightIcon aria-hidden /></Link>}
-        >
-          <p className="text-sm text-muted-foreground">{next.text}</p>
+      <section aria-label={t.weekTitle} className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        {stats.map(({ label, count, icon }) => (
+          <MetricTile
+            key={label}
+            icon={icon}
+            label={label}
+            value={metric(count ?? 0)}
+            share={Math.round(((count ?? 0) / busiest) * 100)}
+          />
+        ))}
+      </section>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <OpsPanel id="home-next" title={t.stepsTitle} meta={progressLabel}>
+          <ol className="grid">
+            {steps.map((step, index) => (
+              <li
+                key={step.title}
+                className="flex items-start gap-3 border-b border-border py-2.5 first:pt-0 last:border-0 last:pb-0"
+              >
+                <span
+                  className={cn(
+                    "mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border text-[0.625rem] leading-none font-semibold tabular-nums",
+                    step.done ? "border-success/30 bg-success-subtle text-success" : "border-border text-muted-foreground",
+                  )}
+                >
+                  {step.done ? <CheckIcon className="size-3" aria-hidden /> : index + 1}
+                </span>
+                <div className="grid min-w-0 gap-0.5">
+                  <span className={cn("text-sm font-medium", step.done && "text-muted-foreground")}>{step.title}</span>
+                  {!step.done && <span className="text-xs leading-snug text-muted-foreground">{step.text}</span>}
+                </div>
+                {!step.done && step.href && (
+                  <Link
+                    href={step.href}
+                    className="ml-auto inline-flex min-h-9 shrink-0 items-center gap-1 rounded-pill px-2 text-xs font-semibold text-link hover:bg-brand-subtle/60"
+                  >
+                    {step.action}
+                    <ArrowRightIcon className="size-3.5" aria-hidden />
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ol>
         </OpsPanel>
-      )}
+
+        <OpsPanel
+          id="home-week"
+          title={t.weekTitle}
+          action={
+            <Link href="/painel" className="inline-flex min-h-9 items-center text-xs font-medium text-link hover:underline">
+              {t.openDashboard}
+            </Link>
+          }
+        >
+          <WeekChart
+            bars={weekBars(week)}
+            locale={locale}
+            dayLabel={t.today}
+            eventsLabel={t.events}
+            empty={t.weekEmpty}
+            caption={t.weekTitle}
+          />
+        </OpsPanel>
+      </div>
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-border">
         <Link href="/automations/plantillas" className="inline-flex min-h-11 items-center text-sm font-semibold text-link hover:underline">{t.allTemplates}</Link>
