@@ -13,9 +13,9 @@ import { listBrandKits, type KitView } from "@/server/brand-kits"
 import { accountChannel, accountLabel } from "@/lib/account-label"
 import { fmt } from "@/lib/i18n/locale"
 import {
-  estaPronto,
+  abreFluxo,
   itemPorId,
-  linkDaPeca,
+  rotaDoItem,
   tipoDoFiltro,
   type ItemCatalogo,
 } from "@/lib/estudio/catalogo"
@@ -51,7 +51,7 @@ function MarcaCard({
 }) {
   const porId = new Map(contas.map((c) => [c.id, c]))
   const ligadas = kit.accounts.map((id) => porId.get(id)).filter((c): c is ContaLigavel => Boolean(c))
-  const criar = alvo && estaPronto(alvo) ? alvo : null
+  const criar = alvo && abreFluxo(alvo) ? alvo : null
   return (
     <article className="workspace-surface flex flex-col gap-3 p-4 wrap-anywhere">
       <Swatches cores={kit.colors} />
@@ -92,7 +92,7 @@ function MarcaCard({
         <div className="flex flex-wrap items-center gap-1.5">
           <MarcaDialogo kit={kit} contas={contas} />
           <Link
-            href={criar ? linkDaPeca(kit.id, criar, ideia) : `/estudio/${kit.id}`}
+            href={criar ? rotaDoItem(kit.id, criar, ideia) : `/estudio/${kit.id}`}
             className={buttonVariants({ size: "sm" })}
           >
             <Wand2Icon />

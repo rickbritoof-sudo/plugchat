@@ -21,7 +21,7 @@ export type Conta = { id: string; username: string; platform: string }
 const pretas = new Set(["instagram", "instagram_fb"])
 
 /** A file name a printer accepts: no accents, no spaces, no path characters. */
-function nomeDoArquivo(marca: string, formato: string): string {
+export function nomeDoArquivo(marca: string, formato: string): string {
   const limpo = marca
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -31,7 +31,7 @@ function nomeDoArquivo(marca: string, formato: string): string {
   return `${limpo || "peca"}-${formato}.jpg`
 }
 
-function Preview({ marca, copy, formatoId, indice }: { marca: Marca; copy: Copy | null; formatoId: string; indice: number }) {
+export function Preview({ marca, copy, formatoId, indice }: { marca: Marca; copy: Copy | null; formatoId: string; indice: number }) {
   const f = FORMATOS[formatoId] ?? FORMATOS["feed-4x5"]
   const slide = copy?.slides[Math.min(indice, Math.max(0, (copy?.slides.length ?? 1) - 1))]
   const texto = contraste(marca.colors.primary)
@@ -62,7 +62,7 @@ function Preview({ marca, copy, formatoId, indice }: { marca: Marca; copy: Copy 
  * is only a placeholder until a photo exists: once it does, this replaces it, because a
  * preview that looks different from the file is a lie the owner finds out at publish time.
  */
-function PecaCanvas({ marca, copy, formatoId, indice, foto }: {
+export function PecaCanvas({ marca, copy, formatoId, indice, foto }: {
   marca: Marca; copy: Copy; formatoId: string; indice: number; foto: string
 }) {
   const { t } = useT()

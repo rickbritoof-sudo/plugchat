@@ -6,6 +6,7 @@ import { requireUser } from "@/server/session"
 import type { Actor } from "@/server/coordinator-agents"
 import { createDraft } from "@/server/posts-write"
 import { criarJob, gerarArte, marcarRascunho, type JobCriado } from "@/server/estudio/jobs"
+import { criarCampanha, type CampanhaCriada } from "@/server/estudio/jobs"
 import { gerarFotos, type FotosCriadas } from "@/server/estudio/fotos"
 import { beginPostUpload, claimPostUpload, discardPostUpload } from "@/server/post-uploads"
 
@@ -84,6 +85,30 @@ export async function descartarUploadAction(accountId: string, uploadId: string)
 export type FotosResult =
   | { ok: true; fotos: FotosCriadas }
   | { ok: false; error: string; code?: string }
+
+export type CampanhaResult =
+  | { ok: true; campanha: CampanhaCriada }
+  | { ok: false; error: string; code?: string }
+
+/**
+ * One idea, three formats, in one request. The campaign is paid upfront, so a refusal comes
+ * before any row exists; each job then asks its own copy door in parallel (~5 s for all three).
+ */
+export async function criarCampanhaAction(input: {
+  accountId: string
+  brandKitId: string
+  ideia: string
+}): Promise<CampanhaResult> {
+  const { db, actor } = await dono()
+  const r = await criarCampanha(db, actor, {
+    accountId: String(input.accountId ?? "").slice(0, 40),
+    brandKitId: String(input.brandKitId ?? "").slice(0, 40),
+    idea: String(input.ideia ?? "").slice(0, 600),
+  })
+  refresh()
+  if (!r.ok) return { ok: false, error: r.message, code: r.code }
+  return { ok: true, campanha: r.campanha }
+}
 
 /**
  * The scene photo. The image travels as a data URL already downscaled in the browser: the

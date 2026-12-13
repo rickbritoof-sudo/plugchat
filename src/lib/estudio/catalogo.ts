@@ -93,6 +93,24 @@ export function itensDoFiltro(filtro: Filtro): readonly ItemCatalogo[] {
 /** A card only opens the piece when the format exists for the publisher. */
 export const estaPronto = (i: ItemCatalogo): boolean => i.formato !== null
 
+/**
+ * A card opens a flow when it has a format — or when it has a screen of its own. Campaign is
+ * the second case: one idea, three formats, so there is no single `formato` to name it.
+ */
+export const abreFluxo = (i: ItemCatalogo): boolean => estaPronto(i) || i.id === "campanha"
+
+/** The URL a card opens. A campaign has its own screen; the rest go to the piece. */
+export function rotaDoItem(brandId: string, i: ItemCatalogo, ideia: string): string {
+  const limpa = ideia.trim().slice(0, 240)
+  if (i.id === "campanha") {
+    const q = new URLSearchParams()
+    if (limpa) q.set("ideia", limpa)
+    const s = q.toString()
+    return `/estudio/${brandId}/campanha${s ? `?${s}` : ""}`
+  }
+  return linkDaPeca(brandId, i, limpa)
+}
+
 /** Formats come from the contract, never from the URL. */
 export function formatoDoItem(i: ItemCatalogo): FormatoId {
   return i.formato && Object.hasOwn(FORMATOS, i.formato) ? i.formato : "feed-4x5"

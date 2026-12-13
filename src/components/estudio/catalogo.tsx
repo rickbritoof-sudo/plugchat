@@ -21,9 +21,9 @@ import { cn } from "@/lib/utils"
 import type { Messages } from "@/lib/i18n"
 import {
   FILTROS,
-  estaPronto,
+  abreFluxo,
   itensDoFiltro,
-  linkDaPeca,
+  rotaDoItem,
   type Filtro,
   type ItemCatalogo,
   type ItemId,
@@ -181,10 +181,10 @@ export function Catalogo({
         {itens.map((i) => {
           const [nome, desc] = rotulos(t, i.id)
           const Icone = ICONE[i.id]
-          const pronto = estaPronto(i)
+          const pronto = abreFluxo(i)
           const destino = pronto
             ? unica
-              ? linkDaPeca(unica.id, i, q)
+              ? rotaDoItem(unica.id, i, q)
               : linkDoFiltro(filtro, q, i.id)
             : null
 

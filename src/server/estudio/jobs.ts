@@ -8,8 +8,8 @@
 import type { Db } from "../db"
 import type { Actor } from "../coordinator-agents"
 import {
-  FORMATOS, componivel, formatoPorId, geraImagem, lerCopy, lerFio, marcaView, pedidoArte, pedidoCopy, pedidoFio, publicavel,
-  type BrandKitRow, type Copy, type Marca,
+  CAMPANHA, CAMPANHA_PECAS, FORMATOS, componivel, formatoPorId, geraImagem, lerCopy, lerFio, marcaView, pedidoArte, pedidoCopy, pedidoFio, publicavel,
+  type BrandKitRow, type Copy, type Formato, type Marca,
 } from "@/lib/brand-contract"
 import { portas as portasReais, type Portas } from "./portas"
 
@@ -96,17 +96,25 @@ const view = (r: {
   post_id: r.post_id,
 })
 
+/** What a job needs after the row exists, so the copy door can be asked. */
+type JobAberto = {
+  jobId: string
+  contaId: string
+  formato: Formato
+  marca: Marca
+  ideia: string
+  slides: number
+}
+
 /**
- * Creates the job, debits the ceiling, and asks the copy door in the same request (~5 s).
- * The art is a second call on purpose: the owner sees the text first and decides whether
- * the idea is worth a 30 s image.
+ * Validates and opens the row. The ceiling is debited by this INSERT — before any door is
+ * called — so copy and campaign cannot spend a piece that was not counted.
  */
-export async function criarJob(
+async function abrirJob(
   db: Db,
   actor: Actor,
   input: { accountId: string; brandKitId: string; format: string; idea: string; slideCount: number },
-  deps: Deps = { portas: portasReais() },
-): Promise<{ ok: true; job: JobCriado } | EstudioError> {
+): Promise<{ ok: true; aberto: JobAberto } | EstudioError> {
   const formato = formatoPorId(String(input.format))
   if (!formato) return { ok: false, status: 400, code: "bad_format", message: "format not supported" }
   // A photo piece has no headline and no draft: it is built by `gerarFotos`, which asks the
@@ -152,8 +160,20 @@ export async function criarJob(
     return { ok: false, status: 402, code: "limit", message: "monthly ceiling reached" }
   }
 
-  const jobId = criado[0].id
-  const marca: Marca = marcaView(kit)
+  return { ok: true, aberto: { jobId: criado[0].id, contaId, formato, marca: marcaView(kit), ideia, slides } }
+}
+
+/**
+ * Asks the copy door (~5 s) and writes the answer. A failure marks the job failed and keeps
+ * the debit: the piece was spent on the attempt, and hiding that would let one owner retry
+ * past the ceiling forever.
+ */
+async function escreverCopy(
+  db: Db,
+  aberto: JobAberto,
+  deps: Deps,
+): Promise<{ ok: true; copy: Copy } | EstudioError> {
+  const { jobId, formato, marca, ideia, slides } = aberto
   // A thread has no photo and no caption: the copy door gets a different contract and a
   // different reader. Everything else — ceiling, ownership, status — is the same machine.
   const ehFio = !geraImagem(formato)
@@ -173,17 +193,113 @@ export async function criarJob(
       `update generation_jobs set status = 'copy', prompt = $2, copy = $3 where id = $1`,
       [jobId, pedido, JSON.stringify(copy)],
     )
-    return {
-      ok: true,
-      job: {
-        id: jobId, status: "copy", format: formato.id, idea: ideia, slide_count: slides,
-        copy, media: [], error: null, restantes: await restantes(db, contaId),
-      },
-    }
+    return { ok: true, copy }
   } catch (e) {
     const mensagem = String((e as Error).message ?? e).slice(0, 500)
     await db.query(`update generation_jobs set status = 'failed', prompt = $2, error = $3 where id = $1`, [jobId, pedido, mensagem])
     return { ok: false, status: 502, code: "door_failed", message: mensagem }
+  }
+}
+
+/**
+ * Creates the job, debits the ceiling, and asks the copy door in the same request (~5 s).
+ * The art is a second call on purpose: the owner sees the text first and decides whether
+ * the idea is worth a 30 s image.
+ */
+export async function criarJob(
+  db: Db,
+  actor: Actor,
+  input: { accountId: string; brandKitId: string; format: string; idea: string; slideCount: number },
+  deps: Deps = { portas: portasReais() },
+): Promise<{ ok: true; job: JobCriado } | EstudioError> {
+  const aberto = await abrirJob(db, actor, input)
+  if (!aberto.ok) return aberto
+
+  const { jobId, contaId, formato, ideia, slides } = aberto.aberto
+  const escrito = await escreverCopy(db, aberto.aberto, deps)
+  if (!escrito.ok) return escrito
+
+  return {
+    ok: true,
+    job: {
+      id: jobId, status: "copy", format: formato.id, idea: ideia, slide_count: slides,
+      copy: escrito.copy, media: [], error: null, restantes: await restantes(db, contaId),
+    },
+  }
+}
+
+export type CampanhaCriada = { jobs: JobCriado[]; falhas: string[]; restantes: number }
+
+/**
+ * One idea, three formats, three pieces off the ceiling. Each format is its own job on
+ * purpose: its own copy (a 1:1 headline cannot be the 4:5 headline), its own art, its own
+ * draft. Nothing about the campaign is stored — the set is the rows it created.
+ *
+ * The campaign is paid upfront. A campaign that stops in the middle is a broken set, so the
+ * ceiling is checked before the first row; each INSERT still counts, so a race cannot pass it.
+ */
+export async function criarCampanha(
+  db: Db,
+  actor: Actor,
+  input: { accountId: string; brandKitId: string; idea: string },
+  deps: Deps = { portas: portasReais() },
+): Promise<{ ok: true; campanha: CampanhaCriada } | EstudioError> {
+  const ideia = String(input.idea ?? "").trim().slice(0, 600)
+  if (ideia.length < 3) return { ok: false, status: 400, code: "idea_required", message: "write the idea" }
+
+  const contaId = String(input.accountId ?? "").slice(0, 40)
+  const kitId = String(input.brandKitId ?? "").slice(0, 40)
+
+  const livre = await restantes(db, contaId)
+  if (livre < CAMPANHA_PECAS) {
+    return {
+      ok: false, status: 402, code: "limit",
+      message: `a campaign needs ${CAMPANHA_PECAS} pieces, ${livre} left this month`,
+    }
+  }
+
+  const abertos: JobAberto[] = []
+  for (const formato of CAMPANHA) {
+    const aberto = await abrirJob(db, actor, {
+      accountId: contaId, brandKitId: kitId, format: formato, idea: ideia, slideCount: 1,
+    })
+    if (!aberto.ok) {
+      // Take back the rows this campaign opened. None has copy yet, so deleting them is
+      // enough to give the ceiling back — a half set is worse than a refusal.
+      const ids = abertos.map((a) => a.jobId)
+      if (ids.length) {
+        await db.query(`delete from generation_jobs where id = any($1::uuid[]) and status = 'queued'`, [ids])
+      }
+      return aberto
+    }
+    abertos.push(aberto.aberto)
+  }
+
+  const respostas = await Promise.allSettled(abertos.map((a) => escreverCopy(db, a, deps)))
+  const jobs: JobCriado[] = []
+  const falhas: string[] = []
+  respostas.forEach((r, i) => {
+    const a = abertos[i]
+    const valor = r.status === "fulfilled" ? r.value : null
+    if (valor?.ok) {
+      jobs.push({
+        id: a.jobId, status: "copy", format: a.formato.id, idea: a.ideia, slide_count: a.slides,
+        copy: valor.copy, media: [], error: null, restantes: 0,
+      })
+      return
+    }
+    const motivo = valor ? valor.message : String((r as PromiseRejectedResult).reason ?? "")
+    falhas.push(`${a.formato.id}: ${motivo.slice(0, 160)}`)
+  })
+
+  if (!jobs.length) {
+    return { ok: false, status: 502, code: "door_failed", message: falhas.join(" · ").slice(0, 500) }
+  }
+
+  const livreFinal = await restantes(db, contaId)
+  return {
+    ok: true,
+    campanha: { jobs: jobs.map((j) => ({ ...j, restantes: livreFinal })), falhas, restantes: livreFinal },
   }
 }
 

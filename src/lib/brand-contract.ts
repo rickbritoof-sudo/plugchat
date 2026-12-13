@@ -81,6 +81,16 @@ export const FORMATOS: Record<string, Formato> = {
 /** A print piece is downloaded; a feed piece is published. One predicate, used everywhere. */
 export const publicavel = (f: Formato): boolean => f.destino === "feed"
 
+/**
+ * One idea, three widths. A campaign is not a format: it is the same pauta answered for the
+ * three feed shapes the publisher accepts, one job each. 1.91:1 goes last because it is the
+ * one that drops to a single slide.
+ */
+export const CAMPANHA = ["feed-4x5", "feed-1x1", "feed-191x100"] as const
+
+/** How many pieces a campaign spends. The screen says this before the click, not after. */
+export const CAMPANHA_PECAS = CAMPANHA.length
+
 /** The composer draws text over a photo. A thread and a photo piece have neither. */
 export const componivel = (f: Formato): boolean => f.destino === "feed" || f.destino === "impresso"
 

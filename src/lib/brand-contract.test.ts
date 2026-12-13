@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
-  FIO_MAX, FORMATOS, componivel, contratoMarca, formatoPorId, geraImagem, lerCopy, lerFio, marcaView, pedidoArte,
+  CAMPANHA, CAMPANHA_PECAS, FIO_MAX, FORMATOS, componivel, contratoMarca, formatoPorId, geraImagem, lerCopy, lerFio, marcaView, pedidoArte,
   pedidoCena, pedidoCopy, pedidoFio, publicavel, zonaDa,
   type BrandKitRow, type Marca,
 } from "./brand-contract"
@@ -286,5 +286,22 @@ describe("fotos", () => {
     // Junk index falls back to a valid framing instead of leaving a hole.
     expect(pedidoCena(marca(), "xícara branca", "jardim", 99)).toBe(c)
     expect(pedidoCena(marca(), "xícara branca", "jardim", -3)).toBe(a)
+  })
+})
+
+describe("campanha", () => {
+  it("são três formatos de feed que o Instagram aceita", () => {
+    expect(CAMPANHA).toHaveLength(3)
+    expect(new Set(CAMPANHA).size).toBe(3)
+    for (const id of CAMPANHA) {
+      const f = FORMATOS[id]
+      expect(f, id).toBeDefined()
+      expect(f.destino).toBe("feed")
+      expect(publicavel(f)).toBe(true)
+      expect(f.ratio === "1.91:1" ? f.id : id).toBe(f.id)
+    }
+    // The wide shape goes last: it is the one that drops to a single slide.
+    expect(CAMPANHA[CAMPANHA.length - 1]).toBe("feed-191x100")
+    expect(CAMPANHA_PECAS).toBe(CAMPANHA.length)
   })
 })

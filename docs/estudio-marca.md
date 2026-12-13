@@ -2078,3 +2078,93 @@ acento e sem espaço (`padaria-do-bairro-foto-1.jpg`); o `URL.revokeObjectURL` �
 - Prova visual: `docs/estudio-fotos-ref.png` (bule de cerâmica em forma de polvo, turquesa)
   e `docs/estudio-fotos-cena.png` (o mesmo produto numa cena nova, gerada só pela descrição).
 
+## 17.16 Campanha não é um formato
+
+O card "Campanha" do BestContent promete "uma ideia em todos os formatos de uma vez". Copiar
+isso como um formato novo seria errado: não existe um arquivo de campanha, existe um conjunto.
+E o conjunto tem uma consequência que o resto do Estúdio não tinha — **custa mais de uma peça**.
+
+### 17.16.1 Três jobs, não um
+
+`CAMPANHA` no contrato é uma lista de três ids, não um formato:
+
+| ordem | id | px | por quê |
+|---|---|---|---|
+| 1 | `feed-4x5` | 1080×1350 | o retrato padrão do feed |
+| 2 | `feed-1x1` | 1080×1080 | o quadrado que nunca é recortado |
+| 3 | `feed-191x100` | 1080×566 | o largo, último porque cai para um slide só |
+
+Cada formato vira uma linha de `generation_jobs`, com copy própria. Um headline de 4:5 não
+cabe num 1:1 — a copy tem que ser reescrita por formato, e é isso que o BestContent faz
+quando gera uma campanha. Guardar `formats jsonb` numa linha só quebraria `media: string[]`,
+que o publicador lê como lista de imagens. Três linhas não quebram nada que já existe.
+
+`abreFluxo` é o predicado novo: um card abre um fluxo quando tem formato **ou** quando tem
+tela própria. `estaPronto` continua significando "tem formato", porque é o que o teste do
+catálogo mede. Os dois nomes são diferentes de propósito — campanha não é uma peça.
+
+### 17.16.2 O débito é adiantado, e o rollback é real
+
+Uma campanha de três peças que para na segunda é um conjunto quebrado. Então:
+
+1. **Antes do primeiro INSERT**, `criarCampanha` lê `restantes`. Se não cobre as três, devolve
+   `402 limit` com quantas sobraram, sem criar nada.
+2. Cada `abrirJob` ainda faz o `INSERT ... WHERE count < teto`. A leitura antes é cortesia; a
+   contagem dentro do INSERT é a garantia. Duas abas ao mesmo tempo não passam do teto.
+3. Se um INSERT falhar no meio (corrida perdida), as linhas que a campanha já abriu são
+   **apagadas** — `delete ... where id = any($1) and status = 'queued'`. Nenhuma tem copy, nada
+   aponta para elas, então o teto volta inteiro.
+4. Só depois de as três linhas existirem é que as portas de texto são chamadas, em paralelo.
+
+### 17.16.3 Uma porta que falha não derruba o conjunto
+
+`Promise.allSettled`, não `all`. Cada formato é uma chamada independente:
+
+- uma copy que falha marca aquele job `failed` e mantém o débito (a peça foi tentada);
+- as outras duas seguem e viram `copy`;
+- a tela mostra as que deram certo e lista as falhas por formato.
+
+Se **todas** falharem, a ação devolve `door_failed` e as três linhas ficam `failed` — o débito
+fica, como em qualquer peça que gastou a porta. O teste mede `usadasNoMes === 3` nesse caso.
+
+### 17.16.4 A tela
+
+`/estudio/{marca}/campanha` é rota própria, dentro do mesmo segmento `[id]`:
+
+- campo de ideia (vem da URL `?ideia=`), botão único;
+- **o custo escrito antes do clique**: "Custa 3 peças do teto. Restam 17."
+- depois dos jobs: um card por formato, com headline e corpo, `Preview` em CSS antes da arte
+  e `PecaCanvas` (o JPEG real) depois;
+- botão "Gerar as três artes" dispara `gerarArteAction` por job em paralelo — cada job tem seu
+  próprio claim, então não há corrida entre formatos;
+- cada card baixa o JPEG com o nome `{marca}-{formato}.jpg`.
+
+O que a campanha **não** faz: publicar. O publicador do Plugchat aceita um post por vez e não
+guarda formato no rascunho; a campanha termina em JPEG, como o impresso. Quem quiser rascunho
+abre a peça individual daquele formato.
+
+### 17.16.5 O que fica de fora
+
+- **Formatos escolhíveis.** Hoje são os três de feed, fixos. Deixar escolher exige uma tela de
+  seleção e um custo que muda com a escolha — outro dia de trabalho.
+- **Impresso na campanha.** `destino` diferente, fim de fluxo diferente (download), e o custo
+  por peça não muda. Misturar dobraria a superfície sem mudar o produto.
+- **Publicar o conjunto.** Cada formato vira um rascunho separado, e isso é uma fatia própria.
+- **Editar a copy na tela de campanha.** A peça individual já faz; a campanha é para ver o
+  conjunto, não para reescrever três textos.
+
+### 17.16.6 Provas desta fatia
+
+- `brand-contract.test.ts` — 30 testes: `CAMPANHA` tem três ids válidos, todos de feed e
+  publicáveis, com o 1.91:1 por último.
+- `catalogo.test.ts` — 16 testes: campanha não tem formato, `estaPronto` é falso e `abreFluxo`
+  é verdadeiro; `rotaDoItem` leva a `/estudio/{id}/campanha` com e sem ideia, e as outras
+  rotas continuam sendo a peça.
+- `campanha.test.ts` — 6 testes: três jobs e três peças; sem teto para as três, nenhum job;
+  um formato que falha deixa os outros dois e marca o dele `failed`; porta fora do ar deixa
+  três `failed` e o débito; ideia vazia não gasta; marca de outra pessoa é `not_found`.
+- `jobs.test.ts` / `fotos.test.ts` — 30 testes, verdes depois da extração de `abrirJob` e
+  `escreverCopy`.
+- `tsc --noEmit` limpo, `eslint` limpo, `next build` compilado com a rota
+  `/[lang]/(app)/estudio/[id]/campanha/page` no manifesto.
+

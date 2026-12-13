@@ -3,10 +3,13 @@ import { FORMATOS } from "@/lib/brand-contract"
 import {
   CATALOGO,
   FILTROS,
+  abreFluxo,
+  estaPronto,
   inicialDaPeca,
   itemPorId,
   itensDoFiltro,
   linkDaPeca,
+  rotaDoItem,
   slidesDoItem,
   tipoDoFiltro,
 } from "./catalogo"
@@ -102,6 +105,27 @@ describe("catálogo do estúdio", () => {
     const post = itemPorId("post")!
     const url = new URL(linkDaPeca("abc", post, "   "), "https://x.test")
     expect(url.searchParams.has("ideia")).toBe(false)
+  })
+
+  it("campanha abre fluxo sem formato e tem tela própria", () => {
+    const campanha = itemPorId("campanha")!
+    expect(campanha.formato).toBeNull()
+    // It has no format, so it is not a piece — but it is not "em breve" either.
+    expect(estaPronto(campanha)).toBe(false)
+    expect(abreFluxo(campanha)).toBe(true)
+    expect(estaPronto(itemPorId("post")!)).toBe(true)
+
+    const url = new URL(rotaDoItem("abc", campanha, "sexta, pão quente"), "https://x.test")
+    expect(url.pathname).toBe("/estudio/abc/campanha")
+    expect(url.searchParams.get("ideia")).toBe("sexta, pão quente")
+  })
+
+  it("campanha sem ideia abre limpa, e as outras rotas continuam sendo a peça", () => {
+    const campanha = itemPorId("campanha")!
+    expect(rotaDoItem("abc", campanha, "   ")).toBe("/estudio/abc/campanha")
+
+    const post = itemPorId("post")!
+    expect(rotaDoItem("abc", post, "promo")).toBe(linkDaPeca("abc", post, "promo"))
   })
 
   it("a peça abre com o que veio da URL, e o resto cai no padrão", () => {
