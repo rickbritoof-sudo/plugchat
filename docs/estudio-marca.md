@@ -2167,4 +2167,6 @@ abre a peça individual daquele formato.
   `escreverCopy`.
 - `tsc --noEmit` limpo, `eslint` limpo, `next build` compilado com a rota
   `/[lang]/(app)/estudio/[id]/campanha/page` no manifesto.
+- Prova visual: `docs/estudio-campanha.png` — a tela com a marca, a ideia vinda da URL e o
+  preço escrito antes do clique.
 
