@@ -3,6 +3,7 @@ import type { ComponentType } from "react"
 import { BarChart3Icon, ClockIcon, ListOrderedIcon, MousePointerClickIcon, SendIcon, TimerIcon } from "lucide-react"
 import { buttonVariants } from "@/components/ui/button"
 import { Banner } from "@/components/mc/feedback"
+import { OpsPill } from "@/components/mc/ops"
 import { Page, PageHeader } from "@/components/mc/page-header"
 import { cn } from "@/lib/utils"
 import { fmt, intlLocale, type Locale } from "@/lib/i18n/locale"
@@ -33,7 +34,7 @@ function Timeline({ items }: { items: Item[] }) {
   return (
     <ol className="relative grid gap-3 before:absolute before:top-4 before:bottom-4 before:left-[1.0625rem] before:w-0.5 before:bg-border">
       {items.map((it, i) => (
-        <li key={i} className="relative flex gap-3">
+        <li key={i} className="relative flex gap-2 sm:gap-3">
           <span
             className={cn(
               "z-10 grid size-9 shrink-0 place-items-center rounded-full border-2 border-card",
@@ -54,7 +55,7 @@ function Timeline({ items }: { items: Item[] }) {
           {it.kind === "wait" ? (
             <span className="self-center text-sm font-medium text-muted-foreground">{it.title}</span>
           ) : (
-            <span className="grid min-w-0 flex-1 gap-1 workspace-surface p-3">
+            <span className="workspace-surface grid min-w-0 flex-1 gap-1 p-3">
               <span className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <span className="text-sm font-semibold">{it.title}</span>
                 {it.when && <span className="text-xs text-muted-foreground">{it.when}</span>}
@@ -82,16 +83,18 @@ export default async function SequencesPage() {
       <PageHeader title={t.title} description={t.description} />
       <AutomationTabs current="/automations/secuencias" />
 
-      <section className="relative grid gap-8 overflow-hidden workspace-surface p-5 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="grid content-start gap-5">
+      <section className="grid min-w-0 items-start gap-6 wrap-anywhere lg:grid-cols-2 lg:gap-8">
+        <div className="grid content-start gap-6 lg:pt-4">
           <div className="grid gap-3">
-            <span className="w-fit rounded-pill bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">{all.common.comingSoon}</span>
-            <h2 className="text-display leading-tight">
-              {rich(t.seqHeading, { g: (c) => <span className="fc-gradient-text">{c}</span> })}
-            </h2>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <h2 className="text-2xl leading-tight font-semibold text-balance">
+                {rich(t.seqHeading, { g: (c) => <em className="fc-accent">{c}</em> })}
+              </h2>
+              <OpsPill className="bg-card">{all.common.comingSoon}</OpsPill>
+            </div>
             <p className="text-muted-foreground">{t.seqIntro}</p>
           </div>
-          <ol className="grid gap-3">
+          <ol className="grid gap-4">
             {HOW.map((h, i) => (
               <li key={h.title} className="flex items-start gap-3">
                 <span className="grid size-9 shrink-0 place-items-center rounded-md bg-brand-subtle text-on-brand-subtle">
@@ -107,10 +110,10 @@ export default async function SequencesPage() {
             ))}
           </ol>
         </div>
-        <div className="grid content-start gap-3 rounded-lg bg-subtle p-4 sm:p-5">
-          <p className="flex items-center justify-between gap-2 text-xs font-semibold text-muted-foreground">
+        <div className="grid min-w-0 content-start gap-3 rounded-xl border border-border bg-subtle p-3 sm:p-5">
+          <p className="flex flex-wrap items-center justify-between gap-2 font-medium">
             {t.seqLooks}
-            <span className="rounded-pill bg-card px-2 py-0.5 font-medium">{t.seqExample}</span>
+            <OpsPill className="bg-card">{t.seqExample}</OpsPill>
           </p>
           <Timeline items={example(t, locale)} />
         </div>
@@ -128,7 +131,7 @@ export default async function SequencesPage() {
             <span className="text-sm text-muted-foreground">{t.seqMeanwhileText}</span>
           </span>
         </span>
-        <Link href="/automations/plantillas" className={buttonVariants()}>
+        <Link href="/automations/plantillas" className={buttonVariants({ className: "max-sm:min-h-11 max-sm:w-full" })}>
           {t.seqSeeTemplates}
         </Link>
       </section>

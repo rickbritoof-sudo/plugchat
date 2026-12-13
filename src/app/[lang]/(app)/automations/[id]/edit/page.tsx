@@ -8,7 +8,6 @@ import { listAccounts } from "@/server/queries"
 import { requireUser } from "@/server/session"
 import { pageTitle } from "@/server/i18n"
 import { WizardForm } from "../../wizard-form"
-import { ModeSwitch } from "@/components/flow/mode-switch"
 import { getT } from "@/server/i18n"
 import { loadFlow } from "@/server/flow-draft"
 import { graphPreview } from "@/lib/flow/preview"
@@ -21,7 +20,6 @@ async function Form({ params }: { params: PageProps<"/[lang]/automations/[id]/ed
   const { locale } = await getT()
   const loaded = await loadWizard(await getDb(), user.id, id)
   if (!loaded) notFound()
-  const f = (await getT()).t.flow
   const accounts0 = await listAccounts(user.id)
   if (loaded.kind === "flow") {
     // drawn in the visual editor: only the trigger is edited here, the messages are drawn there
@@ -39,15 +37,12 @@ async function Form({ params }: { params: PageProps<"/[lang]/automations/[id]/ed
   }
   const accounts = await listAccounts(user.id)
   return (
-    <div className="grid gap-4">
-      <ModeSwitch id={id} current="form" t={f} />
-      <WizardForm
-        id={id}
-        initial={loaded.wizard}
-        status={loaded.status as "draft" | "live" | "stopped"}
-        accounts={accounts.map((a) => ({ id: a.id, username: a.username }))}
-      />
-    </div>
+    <WizardForm
+      id={id}
+      initial={loaded.wizard}
+      status={loaded.status as "draft" | "live" | "stopped"}
+      accounts={accounts.map((a) => ({ id: a.id, username: a.username }))}
+    />
   )
 }
 

@@ -9,6 +9,8 @@ import { useMemo } from "react"
 import { FlagIcon, GitBranchIcon, MessageCircleIcon, ListChecksIcon, TagIcon, UserCheckIcon, ZapIcon } from "lucide-react"
 import type { GraphNode } from "@/server/engine/graph"
 import type { FlowView } from "@/lib/flow/layout"
+import { StepSymbol as Step } from "./step-symbol"
+import { FlowControls, useFlowControlLabels } from "./flow-controls"
 
 export type FlowLabels = {
   trigger: string
@@ -40,17 +42,7 @@ type Data = {
   stat?: NodeStat
 }
 
-const cardBase = "w-[260px] rounded-2xl bg-card p-4 text-sm shadow-card"
-
-// Icon in a pastel circle, color by step kind (see DESIGN.md): trigger blue, condition yellow, action green
-const TONE = {
-  trigger: "bg-[#E6EBFE] text-[#1F34B0]",
-  condition: "bg-[#FBF0C4] text-[#6B5200]",
-  action: "bg-[#DDF3E8] text-[#0F5C38]",
-}
-function Step({ tone, children }: { tone: keyof typeof TONE; children: React.ReactNode }) {
-  return <span className={`grid size-7 shrink-0 place-items-center rounded-full [&_svg]:size-4 ${TONE[tone]}`}>{children}</span>
-}
+const cardBase = "w-[260px] rounded-lg border border-border bg-card p-4 text-sm wrap-anywhere"
 
 /** "120 reached · 8 stuck" over a step, when the page passes numbers. */
 function FlowNode(props: NodeProps<Node<Data>>) {
@@ -61,7 +53,7 @@ function FlowNode(props: NodeProps<Node<Data>>) {
       {stat && (
         <div className="absolute -top-3 right-3 flex gap-1 text-[11px] font-medium">
           <span className="rounded-full bg-foreground px-2 py-0.5 text-background">{stat.reached}</span>
-          {stat.stuck > 0 && <span className="rounded-full bg-[#FBF0C4] px-2 py-0.5 text-[#6B5200]">{stat.stuck}</span>}
+          {stat.stuck > 0 && <span className="rounded-full bg-warning-subtle px-2 py-0.5 text-warning">{stat.stuck}</span>}
         </div>
       )}
     </div>
@@ -95,7 +87,7 @@ function FlowNodeCard({ data }: NodeProps<Node<Data>>) {
           </Step>{" "}
           {labels.trigger}
         </div>
-        <p className="mt-2 font-medium">{labels.triggerText}</p>
+        <p className="mt-2 line-clamp-4 font-medium" title={labels.triggerText}>{labels.triggerText}</p>
       </div>
     )
   }
@@ -119,7 +111,7 @@ function FlowNodeCard({ data }: NodeProps<Node<Data>>) {
           {labels.followCheck}
         </div>
         <div className="mt-3 flex justify-center gap-2 text-xs font-medium">
-          <span className="rounded-full bg-[#DDF3E8] px-3 py-1 text-[#0F5C38]">{labels.yes}</span>
+          <span className="rounded-full bg-success-subtle px-3 py-1 text-success">{labels.yes}</span>
           <span className="rounded-full bg-muted px-3 py-1">{labels.no}</span>
         </div>
       </div>
@@ -139,11 +131,11 @@ function FlowNodeCard({ data }: NodeProps<Node<Data>>) {
       <div className={cardBase}>
         {handles}
         <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-          <GitBranchIcon className="size-4" aria-hidden /> {labels.conditionKinds[c.kind] ?? c.kind}
+          <Step tone="condition"><GitBranchIcon aria-hidden /></Step> {labels.conditionKinds[c.kind] ?? c.kind}
         </div>
         <p className="mt-2 font-medium">{value}</p>
         <div className="mt-3 flex gap-2 text-xs font-medium">
-          <span className="rounded-full bg-emerald-100 px-3 py-1 text-emerald-800">{labels.yes}</span>
+          <span className="rounded-full bg-success-subtle px-3 py-1 text-success">{labels.yes}</span>
           <span className="rounded-full bg-muted px-3 py-1">{labels.no}</span>
         </div>
       </div>
@@ -217,6 +209,7 @@ function FlowNodeCard({ data }: NodeProps<Node<Data>>) {
 const nodeTypes = { flow: FlowNode }
 
 export function FlowCanvas({ view, labels, height = 520, stats }: { view: FlowView; labels: FlowLabels; height?: number; stats?: Record<string, NodeStat> }) {
+  const controlLabels = useFlowControlLabels()
   const { nodes, edges } = useMemo(() => {
     const nodes: Node<Data>[] = view.nodes.map((n) => ({
       id: n.id,
@@ -256,19 +249,23 @@ export function FlowCanvas({ view, labels, height = 520, stats }: { view: FlowVi
   }, [view, labels, stats])
 
   return (
-    <div className="overflow-hidden rounded-2xl bg-muted/60" style={{ height }}>
+    <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-subtle/40" style={{ height }}>
       <ReactFlow
+        className="light"
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        ariaLabelConfig={controlLabels}
         fitView
         fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
+        minZoom={0.1}
         nodesDraggable={false}
         nodesConnectable={false}
         elementsSelectable={false}
         proOptions={{ hideAttribution: true }}
       >
         <Background gap={22} size={1} color="#d3d3ce" />
+        <FlowControls />
       </ReactFlow>
     </div>
   )

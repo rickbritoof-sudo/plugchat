@@ -47,7 +47,7 @@ async function Detail({ params, searchParams }: { params: PageProps<"/[lang]/aut
           scope: scopeText(a.post_scope, a.media_ids, locale),
         })}`}
         action={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:[&_a]:min-h-11 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11">
             <StatusBadge status={a.status} locale={locale} />
             <DeleteAutomationButton id={a.id} name={a.name} />
             <Link href={`/automations/${a.id}/edit`} className={buttonVariants({ variant: "outline" })}>
@@ -112,15 +112,15 @@ async function Detail({ params, searchParams }: { params: PageProps<"/[lang]/aut
       )}
       {graph && steps && <FlowStepsPanel id={a.id} graph={graph} steps={steps} people={stuck ?? []} labels={t} nodeNames={NODE_LABEL} />}
       <OpsSection id="mensajes" title={t.messages}>
-        <ol className="grid gap-3 md:grid-cols-3">
+        <ol className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-3">
           {messages.map((m) => (
-            <li key={m.id} className="grid content-start gap-2 workspace-surface p-4">
+            <li key={m.id} className="workspace-surface grid grid-cols-[minmax(0,1fr)] content-start gap-2 p-4 wrap-anywhere">
               <span className="text-xs font-medium text-muted-foreground">{NODE_LABEL[m.id] ?? m.id}</span>
               <p className="whitespace-pre-wrap">{m.text}</p>
               {m.buttons?.length ? (
-                <ul className="grid gap-1.5">
+                <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
                   {m.buttons.map((b) => (
-                    <li key={b.id} className="rounded-sm bg-muted px-3 py-1.5 text-center text-sm font-medium">
+                    <li key={b.id} className="rounded-lg bg-brand-subtle px-3 py-2 text-center text-sm font-medium text-on-brand-subtle">
                       {b.title}
                       {b.type === "url" && <span className="block truncate text-xs font-normal text-muted-foreground">{b.url}</span>}
                     </li>
@@ -139,7 +139,7 @@ export default async function AutomationPage({ params, searchParams }: PageProps
   const t = (await getT()).t.automations
   return (
     <Page>
-      <Link href="/automations" className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+      <Link href="/automations" className="inline-flex min-h-11 w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground sm:min-h-8">
         <ArrowLeftIcon className="size-4" aria-hidden /> {t.title}
       </Link>
       <Suspense fallback={<Skeleton className="h-96 bg-muted" />}>

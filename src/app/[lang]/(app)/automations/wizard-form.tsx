@@ -15,6 +15,7 @@ import { OpsPanel } from "@/components/mc/ops"
 import { PhonePreview } from "@/components/mc/phone-preview"
 import { PostPicker } from "@/components/mc/post-picker"
 import { StatusBadge } from "@/components/mc/status-badge"
+import { ModeSwitch } from "@/components/flow/mode-switch"
 import { LIMITS, type Message } from "@/lib/message"
 import { askDataOn, hasNextStep, LEAD_FIELDS, linkOn, MAX_EXTRA_BUTTONS, MAX_POSTS, MAX_PUBLIC_REPLIES, previewMessages, validateWizard, type ExtraButton, type LeadField, type Wizard, type WizardIssue } from "@/lib/wizard"
 import { getMessages } from "@/lib/i18n"
@@ -28,9 +29,9 @@ type Account = { id: string; username: string }
 function Section({ id, title, hint, issues, aside, children }: { id: string; title: string; hint?: string; issues: WizardIssue[]; aside?: ReactNode; children: ReactNode }) {
   const mine = issues.filter((i) => i.field === id)
   return (
-    <OpsPanel id={`s-${id}`} title={title} action={aside}>
-      {hint && <p className="mb-2 text-xs text-muted-foreground">{hint}</p>}
-      <div className="grid gap-3">
+    <OpsPanel id={`s-${id}`} title={title} tone={mine.length ? "red" : undefined} action={aside} className="min-w-0 scroll-mt-24">
+      {hint && <p className="mb-2.5 text-sm text-muted-foreground">{hint}</p>}
+      <div className="grid min-w-0 gap-3">
         {children}
         {mine.length > 0 && (
           <ul className="grid gap-1" aria-live="polite">
@@ -54,7 +55,7 @@ const DATA_LABEL: Record<LeadField, (t: { dataName: string; dataPhone: string; d
 
 function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
-    <label className="grid gap-1.5 text-sm font-medium">
+    <label className="grid min-w-0 content-start gap-1.5 text-sm font-medium">
       {label}
       {children}
       {hint && <span className="text-xs font-normal text-muted-foreground">{hint}</span>}
@@ -154,30 +155,33 @@ export function WizardForm({
   const firstComment = w.match === "words" && w.include[0] ? fmt(t.sampleComment, { word: w.include[0] }) : t.sampleCommentAny
 
   return (
-    <div className="grid gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <Link href={triggerOnly ? `/automations/${id}/flow` : id ? `/automations/${id}` : "/automations"} className="grid size-10 place-items-center rounded-sm hover:bg-muted" aria-label={all.common.back}>
-            <ArrowLeftIcon className="size-4" />
-          </Link>
-          <h1 className="truncate text-xl">{triggerOnly ? all.flow.triggerOnlyTitle : id ? t.editTitle : t.newTitle}</h1>
+    <div className="grid min-w-0 gap-5">
+      <header className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-border bg-background pb-4 xl:sticky xl:top-0 xl:z-10 xl:pt-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <Link href={triggerOnly ? `/automations/${id}/flow` : id ? `/automations/${id}` : "/automations"} className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-muted" aria-label={all.common.back}>
+              <ArrowLeftIcon className="size-4" aria-hidden />
+            </Link>
+            <h1 className="text-xl leading-tight">{triggerOnly ? all.flow.triggerOnlyTitle : id ? t.editTitle : t.newTitle}</h1>
+          </div>
           {id && <StatusBadge status={status} locale={locale} />}
+          {!triggerOnly && <ModeSwitch id={id ?? undefined} current="form" t={all.flow} />}
         </div>
         {triggerOnly ? (
-          <Button onClick={saveTrigger} loading={pending} disabled={pending}>
+          <Button className="min-h-11" onClick={saveTrigger} loading={pending} disabled={pending}>
             {all.flow.saveTrigger}
           </Button>
         ) : (
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => save(false)} loading={pending && which === "draft"} disabled={pending}>
+          <div className="flex min-w-0 flex-wrap gap-2 max-sm:w-full">
+            <Button className="h-auto min-h-11 shrink py-2 whitespace-normal max-sm:flex-1" variant="outline" onClick={() => save(false)} loading={pending && which === "draft"} disabled={pending}>
               {t.saveDraft}
             </Button>
-            <Button onClick={() => save(true)} loading={pending && which === "publish"} disabled={pending}>
+            <Button className="h-auto min-h-11 shrink py-2 whitespace-normal max-sm:flex-1" onClick={() => save(true)} loading={pending && which === "publish"} disabled={pending}>
               {status === "live" ? t.publishChanges : t.publish}
             </Button>
           </div>
         )}
-      </div>
+      </header>
       {triggerOnly && <p className="-mt-3 text-sm text-muted-foreground">{all.flow.triggerOnlyHint}</p>}
       {status === "live" && !triggerOnly && (
         <p className="-mt-3 text-xs text-muted-foreground">
@@ -185,17 +189,17 @@ export function WizardForm({
         </p>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="grid content-start gap-4">
+      <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_320px] xl:gap-8">
+        <div className="grid min-w-0 content-start gap-4 wrap-anywhere max-sm:[&_button[data-slot=button]]:h-auto max-sm:[&_button[data-slot=button]]:min-h-11 max-sm:[&_button[data-slot=button]]:max-w-full max-sm:[&_button[data-slot=button]]:whitespace-normal">
           <Section id="name" title={t.sName} issues={shown}>
-            <div className={cn("grid gap-3", accounts.length > 1 && "sm:grid-cols-2")}>
+            <div className={cn("grid min-w-0 gap-3", accounts.length > 1 && "sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2")}>
               <Field label={t.internalName} hint={t.internalNameHint}>
                 <Input value={w.name} maxLength={80} onChange={(e) => set("name", e.target.value)} placeholder={t.internalNamePlaceholder} />
               </Field>
               {accounts.length > 1 && (
                 <Field label={t.account}>
                   <select
-                    className="h-10 rounded-lg border border-input bg-card px-3 text-sm"
+                    className="h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm max-sm:h-11"
                     value={w.accountId}
                     onChange={(e) => {
                       setW((prev) => ({ ...prev, accountId: e.target.value, posts: [] }))
@@ -241,7 +245,7 @@ export function WizardForm({
                           type="button"
                           aria-label={p.caption ? fmt(t.removeNamed, { name: p.caption.slice(0, 30) }) : t.removeThisPost}
                           onClick={() => set("posts", w.posts.filter((x) => x.id !== p.id))}
-                          className="absolute -top-1.5 -right-1.5 grid size-6 place-items-center rounded-full border border-border bg-card hover:bg-muted"
+                          className="absolute -top-1.5 -right-1.5 grid size-7 place-items-center rounded-full border border-border bg-card hover:bg-muted max-sm:after:absolute max-sm:after:size-11"
                         >
                           <XIcon className="size-3.5" />
                         </button>
@@ -358,7 +362,7 @@ export function WizardForm({
                     hint={w.askFollow.maxAsks ? t.timesHintSome : t.timesHintUntil}
                   >
                     <select
-                      className="h-10 rounded-lg border border-input bg-card px-3 text-sm"
+                      className="h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm max-sm:h-11"
                       value={w.askFollow.maxAsks}
                       onChange={(e) => set("askFollow", { ...w.askFollow, maxAsks: Number(e.target.value) })}
                     >
@@ -388,7 +392,7 @@ export function WizardForm({
                   {t.dataAsk}
                   <div className="flex flex-wrap gap-4 font-normal">
                     {LEAD_FIELDS.map((f) => (
-                      <label key={f} className="flex items-center gap-2 text-sm">
+                      <label key={f} className="flex min-h-11 items-center gap-2 text-sm">
                         <input
                           type="checkbox"
                           className="size-4 accent-primary"
@@ -421,7 +425,7 @@ export function WizardForm({
             <CountedTextarea label={t.text} value={w.link.text} onChange={(text) => set("link", { ...w.link, text })} max={LIMITS.text} />
             <div className="grid gap-3">
               {w.link.links.map((l, i) => (
-                <div key={i} className="grid gap-2 rounded-sm border border-border p-3 sm:grid-cols-[1fr_2fr_auto] sm:items-end">
+                <div key={i} className="grid min-w-0 gap-2 rounded-lg bg-subtle/50 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] sm:items-end">
                   <Field label={fmt(t.buttonN, { n: i + 1 })}>
                     <Input value={l.title} onChange={(e) => set("link", { ...w.link, links: w.link.links.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) })} />
                   </Field>
@@ -458,7 +462,7 @@ export function WizardForm({
           )}
         </div>
 
-        <aside aria-label={t.preview} className="lg:sticky lg:top-6 lg:self-start">
+        <aside aria-label={t.preview} className="min-w-0 lg:sticky lg:top-6 lg:self-start xl:top-24">
           <PhonePreview username={username} comment={firstComment} messages={preview} />
         </aside>
       </div>
@@ -475,8 +479,8 @@ function ExtraButtons({ items, onChange, teamDefault }: { items: ExtraButton[]; 
       <p className="text-sm font-medium">{t.extraButtons}</p>
       <p className="text-xs text-muted-foreground">{t.extraHint}</p>
       {items.map((b, i) => (
-        <div key={i} className="grid gap-2 rounded-sm border border-border p-3">
-          <div className="grid gap-2 sm:grid-cols-[1fr_auto_auto] sm:items-end">
+        <div key={i} className="grid min-w-0 gap-2 rounded-lg bg-subtle/50 p-3">
+          <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end">
             <Field label={fmt(t.buttonN, { n: i + 2 })}>
               <Input value={b.title} maxLength={LIMITS.buttonTitle} onChange={(e) => put(i, { title: e.target.value })} />
             </Field>

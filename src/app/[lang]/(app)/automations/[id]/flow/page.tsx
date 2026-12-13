@@ -19,7 +19,7 @@ async function Editor({ params }: { params: PageProps<"/[lang]/automations/[id]/
   const t = (await getT()).t.automations
   return (
     <>
-      <Link href={`/automations/${id}`} className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+      <Link href={`/automations/${id}`} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-lg text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeftIcon className="size-4" aria-hidden /> {t.title}
       </Link>
       <FlowEditor flow={flow} />
@@ -29,7 +29,7 @@ async function Editor({ params }: { params: PageProps<"/[lang]/automations/[id]/
 
 export default function FlowPage({ params }: PageProps<"/[lang]/automations/[id]/flow">) {
   return (
-    <main className="mx-auto grid w-full max-w-[1500px] content-start gap-4 px-4 py-6 sm:px-6">
+    <main className="mx-auto grid w-full min-w-0 max-w-[1500px] content-start gap-2 px-4 py-3 sm:px-6">
       <Suspense fallback={<Skeleton className="h-[640px] bg-muted" />}>
         <Editor params={params} />
       </Suspense>

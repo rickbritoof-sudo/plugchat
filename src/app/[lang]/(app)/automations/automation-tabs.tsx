@@ -11,7 +11,7 @@ export async function AutomationTabs({ current }: { current: string }) {
     { href: "/automations/secuencias", label: t.tabSequences, soon: true },
   ]
   return (
-    <nav aria-label={t.tabsLabel} className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border">
+    <nav aria-label={t.tabsLabel} className="grid grid-cols-[1.35fr_1fr_1fr] gap-1 border-b border-border sm:flex sm:flex-wrap">
       {TABS.map((tab) => {
         const active = tab.href === current
         return (
@@ -20,12 +20,12 @@ export async function AutomationTabs({ current }: { current: string }) {
             href={tab.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "relative flex shrink-0 items-center gap-1.5 px-3 pt-1 pb-2.5 text-sm font-medium text-muted-foreground hover:text-foreground",
-              active && "text-foreground after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:rounded-pill after:bg-primary",
+              "relative flex min-h-11 min-w-0 items-center justify-center gap-1.5 py-2 text-center text-xs font-medium wrap-anywhere text-muted-foreground hover:text-foreground sm:px-3 sm:text-sm",
+              active && "text-foreground after:absolute after:inset-x-1 after:-bottom-px after:h-0.5 after:rounded-pill after:bg-primary",
             )}
           >
             {tab.label}
-            {tab.soon && <span className="rounded-pill bg-muted px-1.5 py-px text-[0.625rem] font-semibold text-muted-foreground">{t.soon}</span>}
+            {tab.soon && <span className="rounded-pill bg-muted px-1.5 py-px text-[0.6875rem] font-medium text-muted-foreground max-sm:sr-only">{t.soon}</span>}
           </Link>
         )
       })}

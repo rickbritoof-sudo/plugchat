@@ -16,7 +16,7 @@ import type { FlowLoad } from "@/server/flow-draft"
 import { ORIGIN_CHANNELS, type Condition, type Graph, type GraphNode } from "@/server/engine/graph"
 import type { GraphIssue } from "@/server/engine/validate"
 
-const select = "h-10 w-full rounded-md border border-border bg-card px-3 text-sm"
+const select = "h-11 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-base sm:h-10 sm:text-sm"
 
 export function issueText(t: ReturnType<typeof useT>["t"]["flow"], i: GraphIssue): string {
   switch (i.code) {
@@ -62,19 +62,19 @@ export function FlowProps({
   const set = (patch: Partial<GraphNode>) => onChange(updateNode(graph, node.id, patch))
   const isStart = node.id === graph.start
   return (
-    <div className="grid gap-4">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-base">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 [&_button]:max-w-full [&_button]:whitespace-normal max-sm:[&_button]:h-auto max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11 max-sm:[&_label:has(input)]:min-h-11">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+        <h2 className="text-base font-semibold">
           {node.type === "condition" ? t.condition : node.type === "check_follow" ? t.addFollow : node.type === "collect" ? t.addCollect : node.type === "actions" ? t.addActions : t.addMessage}
         </h2>
         {!isStart && (
-          <Button variant="ghost" size="sm" onClick={onDelete}>
+          <Button variant="ghost" size="sm" className="text-destructive hover:bg-danger-subtle" onClick={onDelete}>
             <Trash2Icon aria-hidden /> {t.delete}
           </Button>
         )}
       </div>
       {issues.length > 0 && (
-        <ul className="grid gap-1 rounded-md bg-amber-50 p-3 text-xs text-amber-900">
+        <ul className="grid gap-1 rounded-lg bg-warning-subtle p-3 text-sm text-warning">
           {[...new Set(issues.map((i) => issueText(t, i)))].map((m) => (
             <li key={m}>{m}</li>
           ))}
@@ -326,7 +326,7 @@ function ConditionForm({ c, onChange }: { c: Condition; onChange: (c: Condition)
               })}
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2">
             <div className="grid gap-1.5">
               <Label htmlFor="c-start">{t.condStart}</Label>
               <Input id="c-start" type="time" value={c.start} onChange={(e) => onChange({ ...c, start: e.target.value })} />

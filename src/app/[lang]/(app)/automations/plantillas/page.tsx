@@ -1,5 +1,7 @@
 import Link from "next/link"
 import { Suspense } from "react"
+import { PlusIcon } from "lucide-react"
+import { buttonVariants } from "@/components/ui/button"
 import { Banner } from "@/components/mc/feedback"
 import { OpsSection } from "@/components/mc/ops"
 import { Page, PageHeader } from "@/components/mc/page-header"
@@ -34,25 +36,25 @@ export default async function TemplatesPage({ searchParams }: PageProps<"/[lang]
       <Suspense fallback={null}>
         <Welcome searchParams={searchParams} />
       </Suspense>
-      <OpsSection id="listas" title={t.readyTitle}>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <OpsSection
+        id="listas"
+        title={t.readyTitle}
+        className="@container"
+        action={
+          <Link href="/automations/new" className={buttonVariants({ variant: "outline", className: "max-sm:min-h-11" })}>
+            <PlusIcon aria-hidden /> {t.fromScratch}
+          </Link>
+        }
+      >
+        <div className="grid gap-4 @xl:grid-cols-2">
           {ready.map((x) => (
             <TemplateCard key={x.id} t={x} detailed />
           ))}
-          <Link
-            href="/automations/new"
-            className="grid min-h-52 place-items-center rounded-lg border-2 border-dashed border-border p-5 text-center text-sm font-semibold text-muted-foreground hover:border-brand hover:text-foreground"
-          >
-            <span className="grid justify-items-center gap-2">
-              <span className="grid size-10 place-items-center rounded-full bg-card text-xl shadow-card">+</span>
-              {t.fromScratch}
-            </span>
-          </Link>
         </div>
       </OpsSection>
-      <OpsSection id="pronto" title={t.soonTitle}>
+      <OpsSection id="pronto" title={t.soonTitle} className="@container">
         <p className="-mt-1 text-sm text-muted-foreground">{t.soonText}</p>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 @xl:grid-cols-2">
           {soon.map((x) => (
             <TemplateCard key={x.id} t={x} detailed />
           ))}

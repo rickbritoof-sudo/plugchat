@@ -38,8 +38,8 @@ async function List() {
   }
   return (
     <div className="workspace-surface overflow-hidden">
-      <Table>
-        <TableHeader>
+      <Table className="max-xl:block">
+        <TableHeader className="max-xl:sr-only">
           <TableRow>
             <TableHead>{t.colName}</TableHead>
             <TableHead>{t.colTrigger}</TableHead>
@@ -52,26 +52,26 @@ async function List() {
             </TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody>
+        <TableBody className="max-xl:block">
           {rows.map((a) => (
-            <TableRow key={a.id}>
-              <TableCell className="max-w-72">
-                <Link href={`/automations/${a.id}`} className="block truncate font-semibold text-link hover:underline">
+            <TableRow key={a.id} className="max-xl:grid max-xl:grid-cols-[minmax(0,1fr)_auto] max-xl:items-center max-xl:gap-x-3 max-xl:gap-y-2 max-xl:p-4 max-xl:[&>td]:p-0">
+              <TableCell className="min-w-0 xl:max-w-56">
+                <Link href={`/automations/${a.id}`} className="block font-semibold whitespace-normal text-link hover:underline wrap-anywhere">
                   {a.name}
                 </Link>
-                <span className="text-xs text-muted-foreground">@{a.username}</span>
+                <span className="text-xs whitespace-normal text-muted-foreground wrap-anywhere">@{a.username}</span>
               </TableCell>
-              <TableCell className="text-muted-foreground">
+              <TableCell className="whitespace-normal text-muted-foreground wrap-anywhere max-xl:col-span-2 xl:max-w-xs">
                 {fmt(t.triggerOn, {
                   words: a.keywords?.length ? a.keywords.map((k) => quote(locale, k)).join(", ") : t.anyComment,
                   scope: scopeText(a.post_scope, a.media_ids, locale),
                 })}
               </TableCell>
-              <TableCell>
+              <TableCell className="max-xl:col-start-2 max-xl:row-start-1">
                 <StatusBadge status={a.status} locale={locale} />
               </TableCell>
-              <TableCell className="text-right tabular-nums">{a.triggered_7d}</TableCell>
-              <TableCell className="text-right tabular-nums">{a.link_sent_7d}</TableCell>
+              <TableCell className="text-right tabular-nums max-xl:text-left"><span className="mr-2 text-xs text-muted-foreground xl:hidden">{t.colTriggered}</span>{a.triggered_7d}</TableCell>
+              <TableCell className="text-right tabular-nums"><span className="mr-2 text-xs text-muted-foreground xl:hidden">{t.colLinks}</span>{a.link_sent_7d}</TableCell>
               <TableCell className="whitespace-nowrap text-muted-foreground">{timeAgo(a.updated_at, locale)}</TableCell>
               <TableCell className="text-right">
                 <StatusToggle id={a.id} name={a.name} status={a.status} />
