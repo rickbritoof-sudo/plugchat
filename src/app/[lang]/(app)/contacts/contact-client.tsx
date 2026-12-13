@@ -188,7 +188,7 @@ export function TagsManager({ tags }: { tags: { name: string; contacts: number; 
     <div className="grid gap-3 workspace-surface p-4 sm:p-5">
       <p className="text-sm text-muted-foreground">{c.tagsManagerText}</p>
       <form
-        className="flex gap-2"
+        className="flex flex-wrap gap-2"
         onSubmit={(e) => {
           e.preventDefault()
           if (!draft.trim()) return
@@ -196,7 +196,7 @@ export function TagsManager({ tags }: { tags: { name: string; contacts: number; 
           setDraft("")
         }}
       >
-        <Input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={c.newTagPlaceholder} maxLength={40} className="min-w-0 flex-1 sm:max-w-xs" aria-label={c.newTag} />
+        <Input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={c.newTagPlaceholder} maxLength={40} className="min-w-0 flex-1 basis-44 sm:max-w-xs" aria-label={c.newTag} />
         <Button type="submit" variant="outline" loading={pending} disabled={!draft.trim()}>
           <PlusIcon aria-hidden /> {c.newTag}
         </Button>
@@ -318,7 +318,7 @@ function EditableRow({
           </Button>
         </form>
       ) : (
-        <span className="grid min-w-0 flex-1 gap-0.5">
+        <span className="grid min-w-0 flex-1 basis-36 gap-0.5">
           {href ? (
             <a href={href} className={cn("w-fit max-w-full truncate font-medium hover:underline", chip && `rounded-full px-2.5 py-0.5 ${chip}`)}>
               {value}
@@ -331,7 +331,7 @@ function EditableRow({
       )}
       {extra && !editing && !confirming && extra}
       {confirming ? (
-        <span className="flex items-center gap-1 text-xs">
+        <span className="flex min-w-0 flex-wrap items-center gap-1 text-xs wrap-anywhere">
           {confirmText}
           <Button size="sm" variant="destructive" loading={pending} onClick={() => run(onDelete, c.deleted)}>
             {c.delete}
@@ -363,7 +363,7 @@ function ColorPicker({ name, color }: { name: string; color: string | null }) {
   const [pending, run] = useRun()
   const current = isTagColor(color) ? color : null
   return (
-    <span className="flex items-center gap-1" role="radiogroup" aria-label={t.contacts.tagColor}>
+    <span className="flex flex-wrap items-center gap-1" role="radiogroup" aria-label={t.contacts.tagColor}>
       {TAG_COLORS.map((k) => (
         <button
           key={k}

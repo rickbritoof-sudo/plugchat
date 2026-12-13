@@ -29,7 +29,7 @@ const WEEK = [1, 2, 3, 4, 5, 6, 0]
 
 function Choice({ value, title, hint }: { value: string; title: string; hint?: string }) {
   return (
-    <label className="flex cursor-pointer items-start gap-2.5 text-sm font-medium">
+    <label className="flex cursor-pointer items-start gap-2.5 text-sm font-medium max-sm:min-h-11">
       <RadioGroupItem value={value} className="mt-0.5" />
       <span className="grid gap-0.5">
         {title}
@@ -48,7 +48,7 @@ export function BehaviorForm({ values, timeZone }: { values: BehaviorValues; tim
   const section = "grid gap-4 workspace-surface p-4 sm:p-5"
   const heading = (id: string, title: string, text: string) => (
     <div className="grid gap-1">
-      <h3 id={id} className="text-base font-medium">
+      <h3 id={id} className="text-base font-semibold">
         {title}
       </h3>
       <p className="text-sm text-muted-foreground">{text}</p>
@@ -56,17 +56,17 @@ export function BehaviorForm({ values, timeZone }: { values: BehaviorValues; tim
   )
 
   return (
-    <form onSubmit={keepValues(action)} className="grid gap-6" noValidate>
+    <form onSubmit={keepValues(action)} className="grid grid-cols-1 gap-6" noValidate>
       <input type="hidden" name="agentId" value={agentId} />
 
       <section aria-labelledby="ai-followup" className="grid gap-3">
         {heading("ai-followup", a.followupTitle, a.followupText)}
         <div className={section}>
-          <label className="flex items-start gap-2 text-sm font-medium">
+          <label className="flex cursor-pointer items-start gap-2 text-sm font-medium max-sm:min-h-11">
             <Checkbox name="followupEnabled" checked={followup} onCheckedChange={(v) => setFollowup(!!v)} className="mt-0.5" />
             {a.followupLabel}
           </label>
-          <div className={followup ? "grid gap-4" : "grid gap-4 opacity-60"}>
+          <div className={followup ? "grid gap-4" : "grid gap-4 text-muted-foreground"}>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className={cls}>
                 {a.followupHours}
@@ -113,7 +113,7 @@ export function BehaviorForm({ values, timeZone }: { values: BehaviorValues; tim
             <Choice value="outside" title={a.hoursOutside} />
             <Choice value="inside" title={a.hoursInside} />
           </RadioGroup>
-          <div className={mode === "always" ? "grid gap-4 opacity-60" : "grid gap-4"}>
+          <div className={mode === "always" ? "grid gap-4 text-muted-foreground" : "grid gap-4"}>
             <div className="grid gap-1.5">
               <p id="ai-days" className="text-sm font-medium">
                 {a.hoursDays}
@@ -122,7 +122,7 @@ export function BehaviorForm({ values, timeZone }: { values: BehaviorValues; tim
                 {WEEK.map((d) => (
                   <label key={d} className="relative">
                     <input type="checkbox" name="days" value={d} defaultChecked={values.schedule.days.includes(d)} className="peer sr-only" />
-                    <span className="inline-flex h-8 min-w-11 cursor-pointer items-center justify-center rounded-full border border-border px-3 text-sm text-muted-foreground transition-colors peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50 peer-disabled:cursor-not-allowed hover:bg-accent peer-checked:hover:bg-primary/90">
+                    <span className="inline-flex h-9 min-w-11 cursor-pointer items-center justify-center rounded-full border border-border px-3 text-sm text-muted-foreground motion-safe:transition-colors peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50 peer-disabled:cursor-not-allowed hover:bg-accent peer-checked:hover:bg-primary/90 max-sm:h-11">
                       {dayNames[d]}
                     </span>
                   </label>

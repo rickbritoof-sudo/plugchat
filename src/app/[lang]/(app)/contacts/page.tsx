@@ -80,8 +80,8 @@ async function List({ searchParams }: { searchParams: Promise<Params> }) {
   const phoneKey = fields.find((f) => PHONE.includes(f.key))?.key ?? "telefone"
   return (
     <>
-      <div className="workspace-surface grid gap-2.5 p-3">
-        <form action="/contacts" className="relative min-w-0 sm:max-w-sm">
+      <div className="workspace-surface flex flex-wrap items-center gap-2.5 p-3">
+        <form action="/contacts" className="relative min-w-0 flex-1 basis-56 sm:max-w-sm">
           <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input name="q" type="search" defaultValue={q} placeholder={t.search} aria-label={t.search} className="min-h-11 pl-8" />
           {tag && <input type="hidden" name="tag" value={tag} />}
@@ -89,7 +89,7 @@ async function List({ searchParams }: { searchParams: Promise<Params> }) {
           {email && <input type="hidden" name="email" value="1" />}
           {optIn && <input type="hidden" name="optin" value="1" />}
         </form>
-        <details className="group" open={Boolean(tag || source || email || optIn)}>
+        <details className="group min-w-0 open:w-full" open={Boolean(tag || source || email || optIn)}>
           <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 rounded-md px-2 text-sm font-semibold hover:bg-muted [&::-webkit-details-marker]:hidden">
             <ChevronDownIcon className="size-4 text-muted-foreground group-open:rotate-180 motion-safe:transition-transform" aria-hidden />
             {all.common.listFilters}
@@ -99,7 +99,7 @@ async function List({ searchParams }: { searchParams: Promise<Params> }) {
               <Link
                 href={query({ q, tag, source, optIn, email: !email })}
                 aria-pressed={email}
-                className={cn("inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs hover:bg-muted", email && "border-primary bg-primary text-primary-foreground hover:bg-primary-hover")}
+                className={cn("inline-flex min-h-9 max-w-full items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs wrap-anywhere hover:bg-muted", email && "border-primary bg-primary text-primary-foreground hover:bg-primary-hover")}
               >
                 {t.seg_hasEmail}
                 {email && <XIcon className="size-3" aria-hidden />}
@@ -107,7 +107,7 @@ async function List({ searchParams }: { searchParams: Promise<Params> }) {
               <Link
                 href={query({ q, tag, source, email, optIn: !optIn })}
                 aria-pressed={optIn}
-                className={cn("inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs hover:bg-muted", optIn && "border-primary bg-primary text-primary-foreground hover:bg-primary-hover")}
+                className={cn("inline-flex min-h-9 max-w-full items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs wrap-anywhere hover:bg-muted", optIn && "border-primary bg-primary text-primary-foreground hover:bg-primary-hover")}
               >
                 {t.seg_optIn}
                 {optIn && <XIcon className="size-3" aria-hidden />}
@@ -123,7 +123,7 @@ async function List({ searchParams }: { searchParams: Promise<Params> }) {
                       href={query({ q, source, email, optIn, tag: active ? undefined : tg.name })}
                       aria-current={active ? "true" : undefined}
                       className={cn(
-                        "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs hover:bg-muted",
+                        "inline-flex min-h-9 max-w-full items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs wrap-anywhere hover:bg-muted",
                         active && "border-primary bg-primary text-primary-foreground hover:bg-primary-hover",
                       )}
                     >
@@ -191,7 +191,7 @@ async function List({ searchParams }: { searchParams: Promise<Params> }) {
                 const name = c.fields.nome || c.name
                 return (
                   <TableRow key={c.id}>
-                    <TableCell className="max-w-64">
+                    <TableCell className="max-w-48 sm:max-w-64">
                       <div className="flex items-center gap-3">
                         <ContactAvatar name={name || c.username} src={c.profile_pic_url} channel={c.platform as AvatarChannel} />
                         <div className="min-w-0">

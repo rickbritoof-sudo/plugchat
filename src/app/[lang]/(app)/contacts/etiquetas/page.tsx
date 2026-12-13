@@ -1,6 +1,6 @@
 import { Suspense } from "react"
 import { Skeleton } from "@/components/ui/skeleton"
-import { OpsPanel } from "@/components/mc/ops"
+import { OpsSection } from "@/components/mc/ops"
 import { Page, PageHeader } from "@/components/mc/page-header"
 import { getDb } from "@/server/db"
 import { getT, pageTitle } from "@/server/i18n"
@@ -16,14 +16,14 @@ async function Content() {
   const db = await getDb()
   const [tags, fields] = await Promise.all([listUserTags(db, user.id), listUserFields(db, user.id)])
   return (
-    <>
-      <OpsPanel id="tags" className="md:max-w-3xl" title={t.contacts.tagsTitle}>
+    <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
+      <OpsSection id="tags" title={t.contacts.tagsTitle} meta={tags.length.toString()}>
         <TagsManager tags={tags} />
-      </OpsPanel>
-      <OpsPanel id="fields" className="md:max-w-3xl" title={t.contacts.fieldsTitle}>
+      </OpsSection>
+      <OpsSection id="fields" title={t.contacts.fieldsTitle} meta={fields.length.toString()}>
         <FieldsManager fields={fields.map((f) => ({ key: f.key, label: f.label, filled: f.filled, type: f.type, options: f.options ?? null }))} />
-      </OpsPanel>
-    </>
+      </OpsSection>
+    </div>
   )
 }
 
@@ -33,7 +33,7 @@ export default async function TagsPage() {
     <Page>
       <PageHeader title={t.contacts.title} description={t.contacts.description} />
       <ContactTabs current="/contacts/etiquetas" />
-      <Suspense fallback={<Skeleton className="h-64 bg-muted md:max-w-3xl" />}>
+      <Suspense fallback={<Skeleton className="h-64 bg-muted" />}>
         <Content />
       </Suspense>
     </Page>

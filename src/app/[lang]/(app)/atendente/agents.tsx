@@ -31,7 +31,7 @@ export type AgentView = { id: string; name: string; enabled: boolean; accounts: 
 
 const handle = (a: Pick<AccountView, "username" | "platform">) => (a.platform === "facebook" || a.platform === "whatsapp" ? a.username : `@${a.username}`)
 const selectCls =
-  "h-8 rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+  "h-9 min-w-0 max-w-full rounded-lg border border-input bg-card px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60 max-sm:h-11"
 
 /** The agents, as a list: which accounts each one answers and whether it is on. */
 export function AgentCards({ agents, current }: { agents: AgentView[]; current: string }) {
@@ -39,7 +39,7 @@ export function AgentCards({ agents, current }: { agents: AgentView[]; current: 
   const a = t.ai
   return (
     <nav aria-label={a.agentsTitle}>
-      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
+      <ul className="-m-1 grid max-h-52 grid-cols-1 gap-1 overflow-y-auto overscroll-contain p-1 sm:grid-cols-2 lg:max-h-[50svh] lg:grid-cols-1">
         {agents.map((ag) => {
           const active = ag.id === current
           return (
@@ -49,8 +49,8 @@ export function AgentCards({ agents, current }: { agents: AgentView[]; current: 
                 scroll={false}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "grid gap-1.5 rounded-lg border px-2.5 py-2 motion-safe:transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                  active ? "border-transparent bg-brand-subtle" : "border-transparent hover:bg-subtle",
+                  "grid grid-cols-1 gap-1.5 rounded-lg px-2.5 py-2.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 motion-safe:transition-colors",
+                  active ? "bg-brand-subtle text-on-brand-subtle" : "hover:bg-subtle",
                 )}
               >
                 <span className="flex items-center gap-2">
@@ -58,10 +58,10 @@ export function AgentCards({ agents, current }: { agents: AgentView[]; current: 
                     aria-hidden
                     className={cn("size-2 shrink-0 rounded-full", ag.enabled ? "bg-success" : "bg-muted-foreground/40")}
                   />
-                  <span className="min-w-0 flex-1 truncate font-medium">{ag.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold" title={ag.name}>{ag.name}</span>
                   <span className={cn("text-xs", ag.enabled ? "text-success" : "text-muted-foreground")}>{ag.enabled ? a.statusOn : a.statusOff}</span>
                 </span>
-                <span className="flex flex-wrap gap-1">
+                <span className="flex min-w-0 flex-wrap gap-1 pl-4">
                   {ag.accounts.length ? (
                     ag.accounts.length > 1 ? (
                       <span className="text-xs text-muted-foreground">{fmt(t.home.channelsOther, { n: ag.accounts.length })}</span>
@@ -113,17 +113,15 @@ export function AgentTabs({ panels }: { panels: Record<AgentTab, ReactNode> }) {
   ]
   return (
     <Tabs value={tab} onValueChange={(v) => setTab(v as AgentTab)} className="min-w-0 gap-5">
-      <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-        <TabsList variant="line" className="h-9 w-max border-b border-border">
-          {labels.map(([v, label]) => (
-            <TabsTrigger key={v} value={v} className="flex-none px-3">
-              {label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </div>
+      <TabsList className="w-full flex-wrap justify-start gap-1 rounded-xl p-1 group-data-horizontal/tabs:h-auto">
+        {labels.map(([v, label]) => (
+          <TabsTrigger key={v} value={v} className="h-auto min-h-11 flex-auto rounded-lg px-2.5 py-1.5 text-muted-foreground data-active:bg-card md:min-h-9">
+            {label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
       {labels.map(([v]) => (
-        <TabsContent key={v} value={v} keepMounted className="grid gap-6 data-[hidden]:hidden">
+        <TabsContent key={v} value={v} keepMounted className="grid min-w-0 grid-cols-1 gap-5 wrap-anywhere data-[hidden]:hidden max-sm:[&_[data-slot=button]]:min-h-11">
           {panels[v]}
         </TabsContent>
       ))}
@@ -153,7 +151,7 @@ export function NewAgentButton({ agents, max }: { agents: { id: string; name: st
     })
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="outline" size="sm" disabled={agents.length >= max} />}>
+      <DialogTrigger render={<Button variant="outline" size="sm" className="max-sm:min-h-11" disabled={agents.length >= max} />}>
         <PlusIcon aria-hidden /> {a.agentNew}
       </DialogTrigger>
       <DialogContent>
@@ -162,7 +160,7 @@ export function NewAgentButton({ agents, max }: { agents: { id: string; name: st
           <DialogDescription>{a.agentCopyHint}</DialogDescription>
         </DialogHeader>
         <form
-          className="grid gap-4"
+          className="grid grid-cols-1 gap-4"
           onSubmit={(e) => {
             e.preventDefault()
             create()
@@ -174,7 +172,7 @@ export function NewAgentButton({ agents, max }: { agents: { id: string; name: st
           </label>
           <label className="grid gap-1.5 text-sm font-medium">
             {a.agentCopyFrom}
-            <select value={copy} onChange={(e) => setCopy(e.target.value)} className={cn(selectCls, "h-9 font-normal")}>
+            <select value={copy} onChange={(e) => setCopy(e.target.value)} className={cn(selectCls, "w-full font-normal")}>
               <option value="">{a.agentBlank}</option>
               {agents.map((ag) => (
                 <option key={ag.id} value={ag.id}>
@@ -216,16 +214,16 @@ export function AgentHeader({ id, name, canDelete }: { id: string; name: string;
       setEditing(false)
     })
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2 max-sm:[&_[data-slot=button]]:min-h-11">
       {editing ? (
         <form
-          className="flex flex-1 flex-wrap gap-2"
+          className="flex min-w-0 flex-1 flex-wrap items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault()
             save()
           }}
         >
-          <Input value={value} onChange={(e) => setValue(e.target.value)} maxLength={60} aria-label={a.agentNewName} className="min-w-0 flex-1 sm:max-w-xs" autoFocus />
+          <Input value={value} onChange={(e) => setValue(e.target.value)} maxLength={60} aria-label={a.agentNewName} className="min-w-0 flex-1 basis-44 sm:max-w-xs" autoFocus />
           <Button type="submit" size="sm" loading={pending}>
             {a.save}
           </Button>
@@ -235,7 +233,7 @@ export function AgentHeader({ id, name, canDelete }: { id: string; name: string;
         </form>
       ) : (
         <>
-          <h2 className="min-w-0 basis-full text-2xl break-words sm:flex-1 sm:basis-auto">{name}</h2>
+          <h2 className="min-w-0 basis-full text-xl font-semibold wrap-anywhere sm:flex-1">{name}</h2>
           <Button type="button" size="sm" variant="ghost" className="text-muted-foreground" onClick={() => setEditing(true)}>
             <PencilIcon aria-hidden /> {a.agentRename}
           </Button>
@@ -247,7 +245,7 @@ export function AgentHeader({ id, name, canDelete }: { id: string; name: string;
               <DialogContent>
                 <DialogHeader>
                   <DialogTitle>{a.agentDelete}</DialogTitle>
-                  <DialogDescription>{fmt(a.agentDeleteConfirm, { name })}</DialogDescription>
+                  <DialogDescription className="wrap-anywhere">{fmt(a.agentDeleteConfirm, { name })}</DialogDescription>
                 </DialogHeader>
                 <DialogFooter>
                   <DialogClose render={<Button variant="outline" />}>{t.common.cancel}</DialogClose>
@@ -290,7 +288,10 @@ export function AgentAccounts({ agentId, accounts, agents }: { agentId: string; 
         label: handle(acc),
         platform: acc.platform,
         content: (
-          <label className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border px-3 py-2 text-sm">
+          <label className={cn(
+            "flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-2 text-sm motion-safe:transition-colors",
+            mine ? "border-brand/20 bg-brand-subtle" : "border-border bg-card hover:bg-subtle",
+          )}>
             <Checkbox
               checked={mine}
               disabled={pending}
@@ -304,7 +305,7 @@ export function AgentAccounts({ agentId, accounts, agents }: { agentId: string; 
             />
             <ChannelBadge channel={acc.platform} className="size-5" />
             <span className="min-w-0 flex-1 basis-24 truncate font-medium">{handle(acc)}</span>
-            <span className="ml-auto text-xs text-muted-foreground">
+            <span className="ml-auto text-xs wrap-anywhere text-muted-foreground">
               {mine ? "" : other ? fmt(a.agentAccountOther, { name: other }) : a.agentAccountNone}
             </span>
           </label>
@@ -321,7 +322,7 @@ export function AccountAgentSelect({ accountId, agentId, agents }: { accountId: 
   const [pending, start] = useTransition()
   const [value, setValue] = useState(agentId ?? "")
   return (
-    <label className="flex items-center gap-2 text-xs text-muted-foreground">
+    <label className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">
       <BotIcon className="size-3.5" aria-hidden />
       {a.agentSelect}
       <select

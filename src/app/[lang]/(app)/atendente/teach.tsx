@@ -35,7 +35,7 @@ export function TeachAnswer({ answer, save }: { answer: string; save: (corrected
     return (
       <div className="grid gap-1.5">
         <Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={a.correctPlaceholder} className="min-h-20 bg-background text-sm" autoFocus />
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           <Button type="button" size="sm" loading={pending} disabled={!text.trim()} onClick={() => run(text)}>
             {a.saveCorrection}
           </Button>
@@ -46,7 +46,7 @@ export function TeachAnswer({ answer, save }: { answer: string; save: (corrected
       </div>
     )
   return (
-    <span className="flex gap-1">
+    <span className="flex flex-wrap gap-1">
       <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-muted-foreground" loading={pending} onClick={() => run(null)}>
         <ThumbsUpIcon aria-hidden /> {a.approve}
       </Button>

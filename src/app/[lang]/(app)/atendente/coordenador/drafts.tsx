@@ -35,7 +35,7 @@ function Draft({ draft: d, showAgent }: { draft: DraftView; showAgent: boolean }
     })
   const Icon = d.kind === "rule" ? ScaleIcon : BookOpenIcon
   return (
-    <OpsRow className="grid gap-2">
+    <OpsRow className="grid grid-cols-1 gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <OpsPill tone={d.kind === "rule" ? "blue" : "neutral"}>
           <Icon className="size-3" aria-hidden />
@@ -46,7 +46,7 @@ function Draft({ draft: d, showAgent }: { draft: DraftView; showAgent: boolean }
       </div>
       {d.kind === "example" && d.question && <p className="text-sm text-muted-foreground">“{d.question}”</p>}
       <p className="text-sm whitespace-pre-wrap text-foreground">{d.answer}</p>
-      <div className="flex gap-1.5">
+      <div className="flex flex-wrap gap-1.5">
         <Button type="button" size="sm" loading={pending} onClick={() => run(() => approveDraft(d.id), a.coordApproved)}>
           <CheckIcon aria-hidden /> {a.coordApprove}
         </Button>

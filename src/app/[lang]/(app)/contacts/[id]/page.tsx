@@ -1,10 +1,11 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
-import { ArrowLeftIcon, MessageCircleIcon } from "lucide-react"
+import { ArrowLeftIcon, KanbanIcon, MessageCircleIcon, MessagesSquareIcon, UserPlusIcon, UsersIcon, WorkflowIcon } from "lucide-react"
+import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ContactAvatar, type AvatarChannel } from "@/components/mc/contact-avatar"
-import { OpsPanel } from "@/components/mc/ops"
+import { OpsPanel, OpsPill } from "@/components/mc/ops"
 import { Page } from "@/components/mc/page-header"
 import { fmt } from "@/lib/i18n/locale"
 import type { Messages } from "@/lib/i18n"
@@ -20,6 +21,15 @@ import { ContactCard } from "../contact-client"
 export const generateMetadata = pageTitle((t) => t.contacts.fic_ficha)
 
 type T = Messages["contacts"]
+
+const eventIcons = {
+  first_contact: UserPlusIcon,
+  comment: MessageCircleIcon,
+  step: WorkflowIcon,
+  deal: KanbanIcon,
+  handoff: UsersIcon,
+  whatsapp: MessagesSquareIcon,
+}
 
 function eventText(e: TimelineEvent, t: T): string {
   const dict = t as Record<string, string>
@@ -63,39 +73,39 @@ async function Ficha({ params }: { params: PageProps<"/[lang]/contacts/[id]">["p
   const when = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
   return (
     <>
-      <Link href="/contacts" className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+      <Link href="/contacts" className="inline-flex min-h-11 w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">
         <ArrowLeftIcon className="size-4" aria-hidden /> {t.fic_back}
       </Link>
-      <div className="grid gap-4 lg:grid-cols-[360px_1fr]">
-        <section className="workspace-surface grid content-start gap-4 p-4 sm:p-5">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(19rem,22.5rem)_minmax(0,1fr)]">
+        <section className="workspace-surface grid grid-cols-1 gap-4 p-4 wrap-anywhere sm:p-5">
           <div className="flex items-center gap-3">
             <ContactAvatar name={name} src={contact.profile_pic_url} channel={platform} size="lg" className="[&_[data-slot=avatar]]:size-14" />
             <div className="min-w-0">
-              <h1 className="truncate text-lg">{name}</h1>
-              <p className="truncate text-xs text-muted-foreground">
+              <h1 className="text-xl leading-tight font-bold">{name}</h1>
+              <p className="mt-1 text-xs text-muted-foreground">
                 {contact.username ? `@${contact.username} · ` : ""}
                 {fmt(t.onAccount, { account: contact.account })}
               </p>
             </div>
           </div>
-          <dl className="grid grid-cols-2 gap-3 text-sm">
+          <dl className="grid grid-cols-2 items-start gap-3 border-t border-border pt-4 text-sm">
             <div className="grid gap-0.5">
               <dt className="text-xs text-muted-foreground">{t.originTitle}</dt>
               <dd>{ficha.origin.channel && isSourceChannel(ficha.origin.channel) ? t[`origin_${ficha.origin.channel}`] : "—"}</dd>
             </div>
             <div className="grid gap-0.5">
               <dt className="text-xs text-muted-foreground">{t.fic_stage}</dt>
-              <dd>{ficha.stage ? <span className="rounded-full bg-[#E6EBFE] px-2.5 py-0.5 text-xs font-medium text-[#1F34B0]">{ficha.stage.name}</span> : <span className="text-muted-foreground">{t.fic_noStage}</span>}</dd>
+              <dd>{ficha.stage ? <OpsPill tone="blue" className="max-w-full whitespace-normal">{ficha.stage.name}</OpsPill> : <span className="text-muted-foreground">{t.fic_noStage}</span>}</dd>
             </div>
           </dl>
           {email?.email && (
             <p className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="min-w-0 truncate">{email.email}</span>
+              <span className="min-w-0">{email.email}</span>
               <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">{(t as Record<string, string>)[`fic_em_${email.email_status}`]}</span>
             </p>
           )}
           <p className="text-xs text-muted-foreground">{fmt(t.fic_msgs, { n: ficha.messages.total, in: ficha.messages.inbound })}</p>
-          <Link href={`/inbox?c=${contact.id}`} className="inline-flex w-fit items-center gap-1.5 rounded-full bg-foreground px-4 py-2 text-sm font-semibold text-background hover:opacity-90">
+          <Link href={`/inbox?c=${contact.id}`} className={buttonVariants({ className: "min-h-11 w-full" })}>
             <MessageCircleIcon className="size-4" aria-hidden /> {t.fic_openChat}
           </Link>
           <div className="border-t border-border pt-4">
@@ -113,16 +123,23 @@ async function Ficha({ params }: { params: PageProps<"/[lang]/contacts/[id]">["p
           {ficha.events.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t.fic_noTimeline}</p>
           ) : (
-            <ol className="grid">
-              {ficha.events.map((e, i) => (
-                <li key={i} className="flex gap-3 border-t border-border/60 py-2.5 text-sm first:border-t-0">
-                  <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-hidden />
-                  <span className="min-w-0 flex-1">{eventText(e, t)}</span>
-                  <time dateTime={e.at.toISOString()} className="shrink-0 text-xs text-muted-foreground">
-                    {when.format(e.at)}
-                  </time>
-                </li>
-              ))}
+            <ol className="grid grid-cols-1">
+              {ficha.events.map((e, i) => {
+                const Icon = eventIcons[e.type]
+                return (
+                  <li key={i} className="relative flex gap-3 pb-5 text-sm last:pb-0 not-last:before:absolute not-last:before:inset-y-0 not-last:before:left-4 not-last:before:w-px not-last:before:bg-border">
+                    <span className="relative grid size-8 shrink-0 place-items-center rounded-full bg-subtle text-muted-foreground" aria-hidden>
+                      <Icon className="size-4" />
+                    </span>
+                    <div className="grid min-w-0 flex-1 content-center gap-1 xl:grid-cols-[minmax(0,1fr)_auto] xl:gap-4">
+                      <span className="wrap-anywhere">{eventText(e, t)}</span>
+                      <time dateTime={e.at.toISOString()} className="text-xs leading-5 text-muted-foreground tabular-nums">
+                        {when.format(e.at)}
+                      </time>
+                    </div>
+                  </li>
+                )
+              })}
             </ol>
           )}
         </OpsPanel>

@@ -46,7 +46,7 @@ const money = (cents: number) => (cents / 100).toLocaleString("pt-BR", { minimum
 export function Board({ stages, cards }: { stages: Stage[]; cards: BoardCard[] }) {
   const { t } = useT()
   return (
-    <div className="flex min-w-0 snap-x gap-3 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:thin]">
+    <div className="flex min-w-0 snap-x items-start gap-3 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:thin]">
       {stages.map((s) => {
         const mine = cards.filter((c) => c.stageId === s.id)
         const total = mine.reduce((n, c) => n + (c.valueCents ?? 0), 0)
@@ -96,11 +96,11 @@ function Card({ card, stages }: { card: BoardCard; stages: Stage[] }) {
   }
 
   return (
-    <article className="grid gap-2 rounded-lg bg-subtle/45 p-2.5 text-sm">
+    <article className="grid min-w-0 gap-2 rounded-lg border border-border bg-background p-3 text-sm wrap-anywhere hover:border-brand/40 motion-safe:transition-colors">
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <ContactAvatar name={card.name} src={card.photo} channel={card.channel} size="sm" />
-          <Link href={`/inbox?c=${card.contactId}`} className="truncate font-medium hover:underline" title={t.crm.openChat}>
+          <Link href={`/inbox?c=${card.contactId}`} className="truncate font-semibold hover:text-link hover:underline" title={t.crm.openChat}>
             {card.name}
           </Link>
         </div>

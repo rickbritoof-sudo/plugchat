@@ -69,9 +69,14 @@ export function Simulator() {
   }
 
   return (
-    <div className="grid gap-3 workspace-surface p-4 sm:p-5">
-      <div className="grid max-h-[28rem] min-h-48 content-start gap-2 overflow-y-auto rounded-lg bg-muted/50 p-3" aria-live="polite">
-        {lines.length === 0 && <p className="m-auto text-sm text-muted-foreground">{a.simEmpty}</p>}
+    <div className="workspace-surface grid grid-cols-1 gap-3 p-3 sm:p-4">
+      <div className="grid max-h-[28rem] min-h-48 grid-cols-1 content-start gap-2 overflow-y-auto overscroll-contain rounded-lg bg-subtle p-3 wrap-anywhere" aria-live="polite">
+        {lines.length === 0 && (
+          <div className="mx-auto flex min-h-42 max-w-sm flex-col items-center justify-center gap-2 text-center text-sm text-muted-foreground">
+            <MessageCircleIcon className="size-6" aria-hidden />
+            <p>{a.simEmpty}</p>
+          </div>
+        )}
         {lines.map((l, i) =>
           l.kind === "data" ? (
             <div key={i} className="grid gap-1 justify-self-center rounded-md border border-dashed bg-card/60 px-3 py-2 text-xs text-muted-foreground">
@@ -132,7 +137,7 @@ export function Simulator() {
                   href={l.link.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex items-center justify-center gap-1.5 rounded-2xl rounded-tl-sm border bg-card px-3 py-1.5 text-sm font-medium text-link hover:bg-accent"
+                  className="flex items-center justify-center gap-1.5 rounded-2xl rounded-tl-sm border bg-card px-3 py-1.5 text-sm font-medium text-link hover:bg-accent max-sm:min-h-11"
                 >
                   <LinkIcon className="size-4" aria-hidden /> {l.link.title} <ExternalLinkIcon className="size-3" aria-hidden />
                 </a>
@@ -143,7 +148,7 @@ export function Simulator() {
                     href={l.whatsapp.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium text-link hover:bg-accent"
+                    className="flex items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium text-link hover:bg-accent max-sm:min-h-11"
                   >
                     <MessageCircleIcon className="size-4" aria-hidden /> {l.whatsapp.title} <ExternalLinkIcon className="size-3" aria-hidden />
                   </a>
@@ -164,7 +169,7 @@ export function Simulator() {
         )}
         {pending && (
           <p className="justify-self-start rounded-2xl rounded-bl-sm border border-border bg-card px-3 py-2 text-sm text-muted-foreground" aria-label="…">
-            <span className="animate-pulse">•••</span>
+            <span className="motion-safe:animate-pulse">•••</span>
           </p>
         )}
         <div ref={end} />
@@ -179,7 +184,7 @@ export function Simulator() {
         ))}
       </div>
       <form
-        className="flex gap-2"
+        className="flex items-center gap-2"
         onSubmit={(e) => {
           e.preventDefault()
           send()
@@ -192,7 +197,7 @@ export function Simulator() {
           aria-label={a.simPlaceholder}
           maxLength={1000}
           disabled={as === "story_mention"}
-          className="min-w-0 flex-1"
+          className="min-w-0 flex-1 max-sm:h-11"
         />
         <Button type="submit" loading={pending} disabled={as !== "story_mention" && !draft.trim()} aria-label={as === "story_mention" ? a.simMentionSend : a.simSend}>
           <SendIcon aria-hidden />

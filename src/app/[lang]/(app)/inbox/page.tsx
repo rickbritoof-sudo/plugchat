@@ -18,7 +18,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { AccountPicker } from "@/components/mc/account-picker"
-import { ChannelBadge } from "@/components/mc/channel-icons"
+import { Illustration } from "@/components/mc/illustrations"
 import { ContactAvatar } from "@/components/mc/contact-avatar"
 import { ListPagination } from "@/components/mc/list-pagination"
 import { OpsPill } from "@/components/mc/ops"
@@ -137,7 +137,7 @@ export default function InboxPage({ searchParams }: PageProps<"/[lang]/inbox">) 
 function InboxSkeleton() {
   return (
     <>
-      <div className="hidden w-47 shrink-0 border-r border-border p-3 xl:block">
+      <div className="hidden w-47 shrink-0 border-r border-border p-3 min-[1450px]:block">
         <Skeleton className="h-6 w-24 bg-muted" />
       </div>
       <div className="grid w-full content-start gap-3 border-r border-border p-3 lg:w-80">
@@ -227,7 +227,7 @@ function Folders({ f, counts, t, ai }: { f: ReturnType<typeof parse>; counts: Co
     { key: "handoff", label: ai.inboxFolder, icon: BotIcon, n: counts.handoff },
   ] as const
   return (
-    <nav aria-label={t.folders} className="hidden w-47 shrink-0 flex-col gap-5 overflow-y-auto border-r border-border bg-subtle/35 p-3 xl:flex">
+    <nav aria-label={t.folders} className="hidden w-47 shrink-0 flex-col gap-5 overflow-y-auto border-r border-border bg-subtle/35 p-3 min-[1450px]:flex">
       <div className="grid gap-1">
         <h1 className="px-2 pb-1 text-lg">{t.title}</h1>
         {items.map((it) => {
@@ -260,7 +260,7 @@ function Toolbar({ f, counts, t, ai }: { f: ReturnType<typeof parse>; counts: Co
   return (
     <div className="grid gap-2 border-b border-border p-3">
       <div className="flex items-center gap-1">
-        <h1 className="sr-only xl:hidden">{t.title}</h1>
+        <h1 className="sr-only min-[1450px]:hidden">{t.title}</h1>
         <FilterMenu
           className="-ml-2 text-base font-semibold"
           label={f.folder === "reminders" ? t.reminders : f.folder === "starred" ? t.starred : f.folder === "handoff" ? ai.inboxFolder : f.status === "closed" ? t.closedChats : t.openChats}
@@ -323,7 +323,7 @@ function ConversationLink({ row, href, channel, active, time, now, c }: { row: I
       aria-current={active ? "true" : undefined}
       className={cn(
         "flex min-h-15 items-start gap-2.5 border-b border-border/80 px-3 py-2 hover:bg-muted/50 motion-safe:transition-colors",
-        active && "bg-brand-subtle/70 hover:bg-brand-subtle/70",
+        active && "bg-brand-subtle shadow-[inset_3px_0_0_var(--tk-brand)] hover:bg-brand-subtle",
       )}
     >
       <ContactAvatar name={name} src={row.profile_pic_url} channel={channel} />
@@ -384,13 +384,7 @@ function NoConversation({ t }: { t: T }) {
   return (
     <div className="relative grid flex-1 place-items-center overflow-hidden p-8">
       <div className="grid max-w-sm justify-items-center gap-4 text-center">
-        <div className="relative">
-          <div className="fc-float grid size-24 place-items-center rounded-[28px] border border-border bg-card">
-            <MessageCircleIcon className="size-10 text-brand" aria-hidden />
-          </div>
-          <ChannelBadge channel="instagram" className="absolute -top-2 -right-4 rotate-12" />
-          <ChannelBadge channel="tiktok" className="absolute -bottom-2 -left-4 -rotate-12 opacity-60" />
-        </div>
+        <Illustration name="chat" className="max-w-56" />
         <p className="text-lg font-semibold">{t.noConvTitle}</p>
         <p className="text-sm text-muted-foreground">{t.noConvText}</p>
       </div>
@@ -439,14 +433,14 @@ async function Conversation({
     <div className="flex min-h-0 flex-1">
       <MarkRead id={contact.id} needed={contact.unread_count > 0 || !contact.username} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-b border-border bg-card px-3 py-2.5 sm:px-4">
+        <header className="grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-2 sm:gap-x-3 lg:grid-cols-[auto_minmax(0,1fr)_auto] gap-y-1.5 border-b border-border bg-card px-3 py-2.5 sm:px-4">
           <Link href={back} className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "size-11 lg:hidden")} aria-label={t.backToList}>
             <ArrowLeftIcon />
           </Link>
           <ContactAvatar name={name} src={contact.profile_pic_url} channel={channel} />
-          <h2 className="min-w-0 truncate text-[0.9375rem] leading-tight font-medium">{name}</h2>
+          <h2 className="min-w-0 truncate text-base leading-tight font-semibold">{name}</h2>
           <ConversationActions id={contact.id} starred={contact.starred} status={contact.inbox_status} remindAt={remind} />
-          <div className="col-start-3 col-end-5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+          <div className="col-start-3 col-end-5 flex lg:col-start-2 lg:col-end-4 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             {channel && <span className="truncate">{accountChannel(channel)}</span>}
             {contact.username && contact.name && <span className="truncate">@{contact.username}</span>}
             <OpsPill tone={hoursLeft === null ? "neutral" : "green"}>
@@ -539,7 +533,7 @@ function TimelineRow({ item, c, account }: { item: TimelineItem; c: Ctx; account
           ? tf(t.automationNamed, { name: item.automation })
           : t.automation
   return (
-    <div className={cn("grid max-w-[85%] gap-1 sm:max-w-[70%]", mine ? "ml-auto justify-items-end" : "justify-items-start")}>
+    <div className={cn("grid min-w-0 max-w-[85%] wrap-anywhere gap-1 sm:max-w-[70%]", mine ? "ml-auto justify-items-end" : "justify-items-start")}>
       {item.kind === "private_reply" && <span className="text-[0.6875rem] text-muted-foreground">{t.privateReply}</span>}
       {transcript && !messageText(item.kind, b) && <span className="text-[0.6875rem] text-muted-foreground">{t.voiceTranscript}</span>}
       {item.kind === "story_reply" && messageText(item.kind, b) && (
@@ -615,7 +609,7 @@ async function ContactPanel({
           {contact.profile_pic_url && <AvatarImage src={contact.profile_pic_url} alt="" />}
           <AvatarFallback className="text-xl">{name.replace("@", "").slice(0, 1).toUpperCase()}</AvatarFallback>
         </Avatar>
-        <p className="font-semibold">{name}</p>
+        <p className="font-semibold wrap-anywhere">{name}</p>
         {contact.username && (
           <a
             href={`https://www.instagram.com/${encodeURIComponent(contact.username)}`}
@@ -630,7 +624,7 @@ async function ContactPanel({
       <dl className="grid border-t border-border text-sm">
         {rows.map((r) => (
           <div key={r.label} className="grid gap-1 border-b border-border py-2.5 last:border-0">
-            <dt className="text-[0.6875rem] leading-none font-medium tracking-wide text-muted-foreground uppercase">{r.label}</dt>
+            <dt className="text-xs leading-snug font-medium text-muted-foreground">{r.label}</dt>
             <dd>{r.value}</dd>
           </div>
         ))}

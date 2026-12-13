@@ -46,7 +46,7 @@ export function AiToggle({
   const [pending, start] = useTransition();
   const [on, setOn] = useOptimistic(enabled);
   return (
-    <label className="flex items-center gap-3 text-sm font-medium">
+    <label className="flex cursor-pointer items-center gap-3 text-sm font-medium max-sm:min-h-11">
       <Switch
         checked={on}
         disabled={pending || (!on && !canEnable)}
@@ -96,7 +96,7 @@ export function KeyForm({
     >
       <input type="hidden" name="provider" value={provider} />
       {hasKey && (
-        <p className="flex items-center gap-1.5 text-sm text-success">
+        <p className="flex flex-wrap items-center gap-1.5 text-sm text-success">
           <CheckIcon className="size-4" aria-hidden /> {t.ai.keyStored}{" "}
           <span className="text-muted-foreground">{t.ai.keyReplace}</span>
         </p>
@@ -111,7 +111,7 @@ export function KeyForm({
           }
           aria-label={provider === "meta" ? t.ai.metaKeyTitle : t.ai.keyTitle}
           aria-invalid={!!state.error || undefined}
-          className="min-w-0 flex-1 sm:max-w-sm"
+          className="min-w-0 flex-1 basis-48 sm:max-w-sm"
         />
         <Button type="submit" loading={pending}>
           {t.ai.keySave}
@@ -183,7 +183,7 @@ export function useSettingsForm(
   return { a, action, err, hint, footer };
 }
 
-export const cls = "grid gap-1.5 text-sm font-medium";
+export const cls = "grid min-w-0 grid-cols-1 content-start gap-1.5 text-sm font-medium";
 
 export type ModelValues = {
   provider: Provider;
@@ -201,14 +201,14 @@ export function ProviderForm({ provider }: { provider: Provider }) {
   return (
     <form
       onSubmit={keepValues(action)}
-      className="grid gap-4 workspace-surface p-4 sm:p-5"
+      className="grid grid-cols-1 gap-3"
       noValidate
     >
       <p className="text-sm text-muted-foreground">{a.providerText}</p>
-      <fieldset className="flex flex-wrap gap-4 text-sm font-medium">
+      <fieldset className="flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium">
         <legend className="sr-only">{a.providerTitle}</legend>
         {(["openrouter", "meta"] as const).map((p) => (
-          <label key={p} className="flex items-center gap-2">
+          <label key={p} className="flex min-h-9 cursor-pointer items-center gap-2 max-sm:min-h-11">
             <input
               type="radio"
               name="provider"
@@ -241,7 +241,7 @@ export function ModelForm({
   return (
     <form
       onSubmit={keepValues(action)}
-      className="grid gap-5 workspace-surface p-4 sm:p-5"
+      className="grid grid-cols-1 gap-5"
       noValidate
     >
       <div className="grid gap-4 sm:grid-cols-2">
@@ -259,7 +259,7 @@ export function ModelForm({
               {META_MODELS.map((m) => (
                 <label
                   key={m.id}
-                  className="flex items-center gap-2 font-normal"
+                  className="flex min-h-9 cursor-pointer flex-wrap items-center gap-2 font-normal max-sm:min-h-11"
                 >
                   <input
                     type="radio"
@@ -331,7 +331,7 @@ export function ModelForm({
                 type="button"
                 onClick={() => setModel(id)}
                 aria-pressed={model === id}
-                className="rounded-full border px-2 py-0.5 font-mono text-[11px] hover:bg-accent aria-pressed:border-primary aria-pressed:text-foreground"
+                className="min-h-8 max-w-full rounded-lg border border-border bg-card px-2 py-1 text-left font-mono text-xs wrap-anywhere hover:bg-accent aria-pressed:border-brand/30 aria-pressed:bg-brand-subtle aria-pressed:text-on-brand-subtle max-sm:min-h-11"
               >
                 {id}
               </button>

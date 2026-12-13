@@ -59,24 +59,24 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/aten
   const names = agents.map((x) => ({ id: x.id, name: x.name }))
   const rules = [a.ruleAsked, a.ruleUrgent, a.ruleComplaint, a.ruleDiscount, a.ruleUnknown, a.ruleTooMany, a.ruleHuman, ...(s.whatsappNumber ? [a.ruleWhatsapp] : [])]
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
-      <aside aria-label={a.agentsTitle} className="grid content-start gap-3 lg:sticky lg:top-6">
+    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
+      <aside aria-label={a.agentsTitle} className="min-w-0 lg:sticky lg:top-6">
         <OpsPanel
           id="ai-agents"
           title={a.agentsTitle}
           action={<NewAgentButton agents={names} max={MAX_AGENTS} />}
         >
-          <div className="grid content-start gap-3">
-            <p className="text-xs text-muted-foreground">{a.agentsText}</p>
+          <div className="grid grid-cols-1 content-start gap-3">
             <AgentCards agents={agents} current={agent.id} />
             {withoutAgent > 0 && <Banner tone="warning" title={fmt(a.accountsWithoutAgent, { n: withoutAgent })} />}
+            <p className="border-t border-border pt-3 text-xs leading-relaxed text-muted-foreground">{a.agentsText}</p>
           </div>
         </OpsPanel>
       </aside>
 
-      <div className="grid min-w-0 gap-8">
+      <div className="grid min-w-0 grid-cols-1 gap-6">
         <AgentProvider id={agent.id}>
-          <section key={agent.id} aria-label={agent.name} className="grid min-w-0 gap-4">
+          <section key={agent.id} aria-label={agent.name} className="grid min-w-0 grid-cols-1 gap-3">
             <AgentHeader id={agent.id} name={agent.name} canDelete={agents.length > 1} />
             <AgentTabs
               panels={{
@@ -86,6 +86,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/aten
                       id="ai-status"
                       title={s.enabled ? a.statusOn : a.statusOff}
                       tone={s.enabled ? "green" : undefined}
+                      action={<AiToggle enabled={s.enabled} canEnable={canEnable} />}
                       meta={
                         <span className={s.enabled ? "grid size-6 place-items-center rounded-full bg-success text-white" : "grid size-6 place-items-center rounded-full bg-muted text-muted-foreground"}>
                           <BotIcon className="size-3.5" aria-hidden />
@@ -94,7 +95,6 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/aten
                     >
                       <div className="grid gap-3">
                         <p className="text-sm text-muted-foreground">{s.enabled ? a.statusOnText : a.statusOffText}</p>
-                        <AiToggle enabled={s.enabled} canEnable={canEnable} />
                         {!s.hasKey && <Banner tone="info" title={a.needKey} />}
                         {s.hasKey && !s.model && <Banner tone="info" title={a.needModel} />}
                         {!agent.accounts.length && <Banner tone="warning" title={a.agentNeedAccount} />}
@@ -111,7 +111,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/aten
                     </OpsSection>
                     <OpsSection id="ai-rules" level={3} title={a.rulesTitle}>
                       <p className="-mt-1 text-sm text-muted-foreground">{a.rulesText}</p>
-                      <ul className="grid gap-2 text-sm">
+                      <ul className="workspace-surface grid gap-x-6 gap-y-3 p-4 text-sm xl:grid-cols-2">
                         {rules.map((r) => (
                           <li key={r} className="flex items-start gap-2">
                             <UserRoundIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -169,27 +169,27 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/aten
           </section>
         </AgentProvider>
 
-        <details className="group rounded-md border border-border bg-card/60 open:bg-transparent" open={!s.hasKey || undefined}>
+        <details className="group workspace-surface wrap-anywhere" open={!s.hasKey || undefined}>
           <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 p-4 sm:px-5 [&::-webkit-details-marker]:hidden">
-            <ChevronRightIcon className="size-4 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
-            <span className="font-medium">{a.sharedOpen}</span>
-            <span className="text-xs text-muted-foreground">
+            <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground group-open:rotate-90 motion-safe:transition-transform" aria-hidden />
+            <span className="font-semibold">{a.sharedOpen}</span>
+            <span className="text-xs text-muted-foreground tabular-nums">
               {s.model || a.needModel} · <Spend spent={spent} budget={s.monthlyBudgetUsd} />
             </span>
           </summary>
-          <div className="grid gap-6 px-4 pb-4 sm:px-5 sm:pb-5">
+          <div className="grid grid-cols-1 gap-5 border-t border-border p-4 sm:p-5 max-sm:[&_[data-slot=button]]:min-h-11">
             <p className="text-sm text-muted-foreground">{a.sharedText}</p>
             <section aria-labelledby="ai-provider" className="grid gap-3">
-              <h3 id="ai-provider" className="text-base font-medium">
+              <h3 id="ai-provider" className="text-base font-semibold">
                 {a.providerTitle}
               </h3>
               <ProviderForm provider={s.provider} />
             </section>
-            <section aria-labelledby="ai-key" className="grid gap-3">
-              <h3 id="ai-key" className="text-base font-medium">
+            <section aria-labelledby="ai-key" className="grid grid-cols-1 gap-3 border-t border-border pt-5">
+              <h3 id="ai-key" className="text-base font-semibold">
                 {s.provider === "meta" ? a.metaKeyTitle : a.keyTitle}
               </h3>
-              <div className="workspace-surface grid gap-3 p-4 sm:p-5">
+              <div className="grid grid-cols-1 gap-3">
                 {s.provider === "meta" ? (
                   <p className="text-sm text-muted-foreground">
                     {a.metaKeyText}{" "}
@@ -212,8 +212,8 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/aten
                 )}
               </div>
             </section>
-            <section aria-labelledby="ai-model" className="grid gap-3">
-              <h3 id="ai-model" className="text-base font-medium">
+            <section aria-labelledby="ai-model" className="grid grid-cols-1 gap-3 border-t border-border pt-5">
+              <h3 id="ai-model" className="text-base font-semibold">
                 {a.sharedTitle}
               </h3>
               <ModelForm

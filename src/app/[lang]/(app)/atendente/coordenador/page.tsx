@@ -50,7 +50,7 @@ async function Content() {
   ].filter(Boolean) as string[]
 
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5 wrap-anywhere max-sm:[&_[data-slot=button]]:min-h-11">
       {!o.configured && (
         <Banner tone="warning" title={a.coordOff}>
           {a.coordOffText}
@@ -68,12 +68,12 @@ async function Content() {
             </span>
           }
         />
-        <OpsStat label={a.coordSpendTitle} value={`US$ ${usd(o.spendTodayUsd)}`} />
+        <OpsStat label={`${a.coordSpendTitle} · ${t.common.navGroupToday}`} value={`US$ ${usd(o.spendTodayUsd)}`} />
         <OpsStat label={a.coordKeysTitle} value={o.keys.length} tone={o.keys.length === 0 ? "amber" : undefined} />
       </OpsStats>
 
-      <div className="grid content-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="grid content-start gap-5">
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="grid grid-cols-1 gap-5">
           <OpsPanel id="coord-keys" title={a.coordKeysTitle} meta={o.keys.length > 0 ? o.keys.length : undefined}>
             <p className="mb-4 max-w-[68ch] text-sm text-muted-foreground">{a.coordKeysText}</p>
             <Keys
@@ -99,7 +99,7 @@ async function Content() {
                   <OpsRow key={n.id}>
                     <div className="mb-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                       <StickyNoteIcon className="size-3.5" aria-hidden />
-                      <Link href={`/inbox?c=${n.contactId}`} className="font-medium text-foreground hover:underline">
+                      <Link href={`/inbox?c=${n.contactId}`} className="font-medium text-link underline-offset-4 hover:underline">
                         {n.contact ?? a.coordContactFallback}
                       </Link>
                       <span>· {when(n.at)}</span>
@@ -112,18 +112,17 @@ async function Content() {
           </OpsPanel>
         </div>
 
-        <div className="grid content-start gap-5">
+        <div className="grid grid-cols-1 gap-5">
           <OpsPanel id="coord-spend" title={a.coordSpendTitle} tone={o.monthlyBudgetUsd > 0 && o.spendMonthUsd >= o.monthlyBudgetUsd ? "red" : undefined}>
-            <p className="text-2xl leading-none font-medium tabular-nums">US$ {usd(o.spendTodayUsd)}</p>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="text-sm font-medium tabular-nums">
               {o.monthlyBudgetUsd > 0
                 ? fmt(a.spend, { spent: o.spendMonthUsd.toFixed(2), budget: o.monthlyBudgetUsd.toFixed(2) })
                 : fmt(a.spendNoLimit, { spent: o.spendMonthUsd.toFixed(2) })}
             </p>
             {o.monthlyBudgetUsd > 0 && (
-              <div className="mt-3 h-1 overflow-hidden rounded-full bg-subtle">
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-subtle" aria-hidden>
                 <div
-                  className="h-full rounded-full bg-brand"
+                  className={o.spendMonthUsd >= o.monthlyBudgetUsd ? "h-full rounded-full bg-destructive" : "h-full rounded-full bg-brand"}
                   style={{ width: `${Math.min(100, Math.round((o.spendMonthUsd / o.monthlyBudgetUsd) * 100))}%` }}
                 />
               </div>

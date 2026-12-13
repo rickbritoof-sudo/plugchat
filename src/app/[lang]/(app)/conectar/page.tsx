@@ -161,7 +161,7 @@ function AccountList({ accounts, t, reconnectHref, agents }: {
           id: account.id,
           label,
           content: (
-            <details className="group rounded-lg border border-border open:bg-subtle/40">
+            <details className="group rounded-lg border border-border open:border-brand/30 open:bg-brand-subtle/20">
               <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 rounded-lg px-2.5 py-2 hover:bg-subtle/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-3 [&::-webkit-details-marker]:hidden">
                 <Avatar size="sm">
                   {account.profile_pic_url && <AvatarImage src={account.profile_pic_url} alt="" />}
@@ -235,7 +235,7 @@ async function MetaChannel({ platform, accounts, userId, all }: {
       className="min-w-0"
     >
       <div className="grid content-start gap-3.5">
-      <p className="text-xs text-muted-foreground">{instagram ? t.igText : f.cardText}</p>
+      <p className="text-sm leading-relaxed text-muted-foreground">{instagram ? t.igText : f.cardText}</p>
       {accounts.length ? (
         <AccountList accounts={accounts} t={t} reconnectHref={href} agents={agents} />
       ) : (
@@ -265,11 +265,11 @@ async function Channels({ searchParams }: { searchParams: PageProps<"/[lang]/con
               prefetch={false}
               scroll={false}
               aria-current={active === id ? "page" : undefined}
-              className="flex min-h-14 min-w-0 items-center gap-2.5 rounded-lg px-2 text-foreground hover:bg-muted aria-[current=page]:bg-brand-subtle aria-[current=page]:text-link focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-3 motion-safe:transition-colors"
+              className="flex min-h-14 min-w-0 items-center gap-2 rounded-lg px-2 text-foreground hover:bg-muted aria-[current=page]:bg-brand-subtle aria-[current=page]:text-link focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-3 motion-safe:transition-colors"
             >
               <Icon className="size-4 shrink-0" aria-hidden />
               <span className="grid min-w-0 gap-0.5">
-                <span className="text-sm font-semibold">{label}</span>
+                <span className="text-sm font-semibold wrap-anywhere">{label}</span>
                 <span className="text-xs text-muted-foreground tabular-nums">
                   {count ? fmt(count === 1 ? t.directoryCountOne : t.directoryCountMany, { n: num(count, locale) }) : t.notConnected}
                 </span>
