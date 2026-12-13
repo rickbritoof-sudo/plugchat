@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "vitest"
 import { FORMATOS, componivel, zonaDa, type CopySlide, type Marca } from "@/lib/brand-contract"
+import type { Ajustes } from "./ajustes"
 import { LAYOUTS, contraste, luminancia, planejar, type Layout } from "./compose"
 
 /**
@@ -58,8 +59,8 @@ const slide: CopySlide = {
   cta: "Passe por aqui",
 }
 
-const plano = (formatoId: keyof typeof FORMATOS, layout: Layout, s: CopySlide = slide, logo = true) =>
-  planejar(ctxFalso(), { slide: s, marca, formato: FORMATOS[formatoId], layout }, logo)
+const plano = (formatoId: keyof typeof FORMATOS, layout: Layout, s: CopySlide = slide, logo = true, ajustes?: Ajustes) =>
+  planejar(ctxFalso(), { slide: s, marca, formato: FORMATOS[formatoId], layout, ajustes }, logo)
 
 const zonaGrafada = (formato: { width: number; height: number; zone: string }) => {
   // A zona vem do mesmo lugar que o compositor usa: feed tem override da marca, as outras
@@ -169,6 +170,51 @@ describe("planejar", () => {
     expect(cartaz.titulo.tamanho).toBeGreaterThan(140)
     // And the same headline is still fully inside its box, not clipped.
     expect(cartaz.titulo.y + cartaz.titulo.altura).toBeLessThanOrEqual(cartaz.caixa.y + cartaz.caixa.h + 0.5)
+  })
+
+  it("sem ajustes, a planta é a de sempre", () => {
+    const a = plano("feed-1x1", "faixa-lateral")
+    const b = plano("feed-1x1", "faixa-lateral", slide, true, {})
+    expect(b.caixa).toEqual(a.caixa)
+    expect(b.cta).toEqual(a.cta)
+    expect(b.logo).toEqual(a.logo)
+  })
+
+  it("um ajuste move a caixa e ela continua dentro da zona segura", () => {
+    const z = zonaGrafada(FORMATOS["feed-4x5"])
+    const base = plano("feed-4x5", "faixa-baixa")
+    const p = plano("feed-4x5", "faixa-baixa", slide, true, { texto: { dx: 30, dy: 40, w: 600 } })
+    expect(p.caixa.x).toBe(base.caixa.x + 30)
+    expect(p.caixa.y).toBe(base.caixa.y + 40)
+    expect(p.caixa.x + p.caixa.w).toBeLessThanOrEqual(z.dir + 0.5)
+    expect(p.caixa.y + p.caixa.h).toBeLessThanOrEqual(z.baixo + 0.5)
+  })
+
+  it("um arraste absurdo gruda na borda em vez de sair da peça", () => {
+    const z = zonaGrafada(FORMATOS["feed-4x5"])
+    const p = plano("feed-4x5", "faixa-baixa", slide, true, { texto: { dx: 99999, dy: 99999 } })
+    expect(p.caixa.x).toBeGreaterThanOrEqual(z.esq - 0.5)
+    expect(p.caixa.y).toBeGreaterThanOrEqual(z.topo - 0.5)
+    expect(p.caixa.x + p.caixa.w).toBeLessThanOrEqual(z.dir + 0.5)
+    expect(p.caixa.y + p.caixa.h).toBeLessThanOrEqual(z.baixo + 0.5)
+  })
+
+  it("CTA deslocado para fora gruda na zona segura", () => {
+    const z = zonaGrafada(FORMATOS["feed-1x1"])
+    const p = plano("feed-1x1", "faixa-baixa", slide, true, { cta: { dx: 99999, dy: -99999 } })
+    expect(p.cta!.x).toBeGreaterThanOrEqual(z.esq - 0.5)
+    expect(p.cta!.x).toBeLessThanOrEqual(z.dir + 0.5)
+    expect(p.cta!.y - p.cta!.tamanho).toBeGreaterThanOrEqual(z.topo - 0.5)
+    expect(p.cta!.y).toBeLessThanOrEqual(z.baixo + 0.5)
+  })
+
+  it("logo deslocada nunca passa da borda segura", () => {
+    const z = zonaGrafada(FORMATOS["feed-4x5"])
+    const p = plano("feed-4x5", "faixa-baixa", slide, true, { logo: { dx: -99999, dy: 99999 } })
+    expect(p.logo!.x).toBeGreaterThanOrEqual(z.esq - 0.5)
+    expect(p.logo!.x + p.logo!.w).toBeLessThanOrEqual(z.dir + 0.5)
+    expect(p.logo!.y).toBeGreaterThanOrEqual(z.topo - 0.5)
+    expect(p.logo!.y + p.logo!.h).toBeLessThanOrEqual(z.baixo + 0.5)
   })
 })
 

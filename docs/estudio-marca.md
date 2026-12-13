@@ -2170,3 +2170,137 @@ abre a peça individual daquele formato.
 - Prova visual: `docs/estudio-campanha.png` — a tela com a marca, a ideia vinda da URL e o
   preço escrito antes do clique.
 
+---
+
+## 17.17 Post editável: as camadas são pixels, não CSS
+
+O card do BestContent diz "o post em camadas: troque texto, preço e foto à mão, sem gerar de
+novo". Copiar isso não pede formato novo nem porta nova: pede que o mesmo canvas aceite um
+deslocamento por camada. O difícil não é arrastar — é o arrasto continuar verdadeiro no
+arquivo que o publicador recebe.
+
+### 17.17.1 Quatro camadas, um ajuste por job
+
+| camada | o que move | unidade | limite |
+|---|---|---|---|
+| texto | título e corpo juntos: `dx`, `dy`, `w`, `h` | px do canvas | zona segura; largura ≥ 34% e altura ≥ 14% da zona |
+| CTA | `dx`, `dy` da linha de base | px do canvas | zona segura, menos a altura do texto |
+| logo | `dx`, `dy` do canto | px do canvas | zona segura, menos o lado da logo |
+| foto | `dx`, `dy` do recorte | px do canvas | só a sobra do `cover` — nunca aparece a cor da marca |
+
+O ajuste é do **job**, não da marca. Um enquadramento que serve para a foto do pão não serve
+para a foto do bolo, e um padrão de marca moveria peças antigas toda vez que alguém mexesse
+numa nova. `ajustes` é jsonb em `generation_jobs`, com `{}` como resposta honesta para "nada
+foi mexido".
+
+### 17.17.2 O banco: uma coluna, nenhuma tabela
+
+`db/migrations/0049_estudio_ajustes.sql`:
+
+```sql
+alter table generation_jobs
+  add column if not exists ajustes jsonb not null default '{}'::jsonb;
+```
+
+Pixels, não porcentagem: o canvas é sempre desenhado no tamanho exato do formato, então 40 px
+no arrasto são 40 px no JPEG e 40 px na folha impressa. Porcentagem obrigaria a reconverter em
+cada formato e o mesmo ajuste mudaria de lugar ao trocar 4:5 por 1:1.
+
+`src/lib/estudio/ajustes.ts` é o único leitor. `lerAjustes` arredonda, limita a ±4000 px e
+descarta camada desconhecida e `w`/`h` não positivos. Linha corrompida degrada para "sem
+ajuste", nunca para peça quebrada — o mesmo contrato de falha fechada do resto do Estúdio.
+
+### 17.17.3 O compositor: `planejar` aceita, `desenharEm` devolve
+
+`planejar` recebe `ajustes` e aplica a caixa **antes de medir o texto**: uma caixa mais estreita
+precisa quebrar as linhas de novo e pode descer um tamanho de fonte, senão a prévia e o JPEG
+discordariam. `compor` continua devolvendo o Blob; a novidade é `desenharEm(canvas, pedido)`,
+que pinta num canvas que já existe e devolve a `Planta` — a tela de edição precisa dos pixels e
+das caixas na mesma chamada.
+
+Dois erros de cálculo e um de DOM que a primeira versão tinha e que os testes (ou a tela)
+agora trancam:
+
+- **Margem não é borda.** `zonaDa` devolve distâncias (6% da esquerda, 6% da direita); as
+  funções de clamp precisam de coordenadas. Passar a margem como se fosse a borda fazia um
+  arraste de 99999 px jogar o CTA para `y ≈ 108`. A conversão mora num objeto só:
+  `limites = { x0: esq, x1: W - dir, y0: topo, y1: H - baixo }`.
+- **Folga invisível.** Se o desvio guardado fosse só a soma dos arrastes, empurrar contra a borda
+  acumularia px que não aparecem na tela; para trazer a camada de volta seria preciso desfazer a
+  folga toda. Duas peças resolvem isso:
+
+  1. `Planta.desvio` devolve o deslocamento que **foi pintado**, já clampado, e a alça soma a
+     partir dele — não do número cru.
+  2. `ajustesPintados(ajustes, desvio)` grava o pintado de volta no estado a cada repintura. Se
+     o clamp comeu o arraste, o que fica salvo é o que está na tela. Devolve o mesmo objeto
+     quando nada mudou, então a tela não repinta nem regrava à toa.
+
+  O caso que provou a necessidade: no `faixa-baixa` a caixa de texto ocupa a largura inteira da
+  zona segura, então arrastar 118 px para a direita não move nada. Sem a escrita de volta, a
+  linha ficou com `{"texto":{"dx":118,"dy":93}}` enquanto o texto só tinha descido 93 px — o
+  próximo arraste gastaria 118 px de folga invisível antes de a camada sair do lugar.
+
+- **A largura e a altura pertencem ao React.** O arrasto escreve `transform` direto no elemento
+  (o dedo não espera repintura) e no fim limpava `style.width`/`style.height` para "voltar ao
+  normal". Só que quem escreve esses dois é o React, a partir da planta: limpar deixava a caixa
+  com 0 de largura, e o React não reescrevia porque o valor dele não tinha mudado. Resultado na
+  tela: uma alça de 3 px, só a borda. Agora o drop guarda as strings originais e devolve
+  exatamente o que estava lá.
+
+O recorte da foto tem o mesmo tratamento: `panLimite` limita o deslocamento à sobra do `cover`,
+então arrastar além da borda não descobre o fundo da marca.
+
+### 17.17.4 A tela
+
+- Seletor de camada acima do canvas: **Ver**, **Texto**, **CTA**, **Foto**. "Ver" é o padrão,
+  porque uma peça é um JPEG até o dono dizer o contrário; escolher uma camada troca o mesmo
+  desenho para um `<canvas>` e mostra a caixa tracejada.
+- A caixa da alça é branca com sombra preta por baixo: uma cor de acento só some em cima de
+  uma foto escura, e o dono fica sem nada para agarrar.
+- O arrasto usa `transform` em CSS enquanto o dedo está na tela e converte o delta para pixels
+  do canvas só ao soltar (`escala = formato.width / rect.width`). Repintar 1080 px a cada
+  `pointermove` faria a alça engasgar.
+- O canto inferior direito redimensiona a caixa de texto. O piso é aplicado no cliente e no
+  servidor: uma caixa menor que 34% da zona não segura uma manchete legível.
+- Cada soltura agenda `salvarAjustesAction` em 400 ms. "Restaurar" volta para `{}` e a próxima
+  pintura usa a planta original.
+- O mesmo `ajustes` alimenta `comporTodas` (rascunho de Instagram) e `compor` (download do
+  impresso). Sem isso o arquivo publicado sairia diferente da prévia — a mentira que a tela
+  inteira existe para evitar.
+- Copy nova ou foto nova zera o ajuste: o enquadramento que servia para a foto antiga não serve
+  para a nova.
+
+### 17.17.5 O que esta fatia não é
+
+- **Rotação, tamanho de fonte e cor por camada.** São outro modelo de geometria, não offsets.
+- **Ajuste por slide.** Um job, um ajuste: o carrossel compartilha a caixa. Por slide exigiria
+  um mapa por índice e uma tela que dissesse qual slide está sendo movido.
+- **Reabrir a peça depois de recarregar.** A tela começa num job novo; `lerJob` já devolve
+  `ajustes`, mas nenhuma rota carrega um job existente hoje.
+- **Render no servidor.** O JPEG continua sendo composto no navegador, pela razão da seção 13:
+  a fonte já está carregada e o deploy não leva binário nativo.
+- **Custo.** Arrastar não gasta peça. O teto só é debitado em `abrirJob`, como antes.
+
+### 17.17.6 Provas desta fatia
+
+- `ajustes.test.ts` — 16 testes: lixo vira `{}`, número é arredondado e limitado a ±4000,
+  `w`/`h` só entram positivos, caixa não encolhe abaixo do mínimo, ponto gruda na borda, e o
+  pintado vence o pedido (mesmo objeto quando nada mudou; camada só nasce se foi pintada).
+- `compose.test.ts` — 52 testes: os 47 anteriores mais cinco novos (sem ajuste a planta é a
+  mesma; um ajuste move a caixa exatamente os px pedidos; arraste absurdo fica na borda;
+  CTA e logo deslocados não saem da zona segura).
+- `jobs.test.ts` — 24 testes: os 21 anteriores mais três (o ajuste é gravado e lido de volta,
+  job de outra pessoa é `not_found`, fio recusa com `no_art`).
+- `tsc --noEmit` limpo, `eslint` limpo, `next build` compilado.
+- Suíte de estudo (`src/lib/estudio`, `src/lib/i18n`, `src/server/estudio`): 9 arquivos,
+  **146 testes, 0 falhas**. O `next build` compila com a peça individual no manifesto —
+  esta fatia não adiciona uma rota.
+- Prova na dev (`localhost:3010`, marca Padaria do Bairro, `feed-4x5`): peça criada, arte gerada
+  pela porta grátis, camada **Texto** arrastada. O job guardou `{"texto":{"dx":0,"dy":-180}}` —
+  70 px de tela divididos pela escala de 0,389 do canvas — e a caixa continuou com 950×385 px
+  depois do drop. Duas medições anteriores fecharam o diagnóstico: `{"dx":118,"dy":93}` antes da
+  escrita de volta (118 px que nunca foram pintados) e `{"dx":0,"dy":84}` quando o arraste parou
+  na borda inferior da zona segura.
+- Captura: `docs/estudio-peca-editar.png` — a alça tracejada em duas cores sobre a foto, o
+  canto de redimensionar e o seletor de camada em **Texto**.
+

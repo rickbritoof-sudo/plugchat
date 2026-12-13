@@ -5,8 +5,9 @@ import { getDb } from "@/server/db"
 import { requireUser } from "@/server/session"
 import type { Actor } from "@/server/coordinator-agents"
 import { createDraft } from "@/server/posts-write"
-import { criarJob, gerarArte, marcarRascunho, type JobCriado } from "@/server/estudio/jobs"
+import { criarJob, gerarArte, marcarRascunho, salvarAjustes, type JobCriado } from "@/server/estudio/jobs"
 import { criarCampanha, type CampanhaCriada } from "@/server/estudio/jobs"
+import type { Ajustes } from "@/lib/estudio/ajustes"
 import { gerarFotos, type FotosCriadas } from "@/server/estudio/fotos"
 import { beginPostUpload, claimPostUpload, discardPostUpload } from "@/server/post-uploads"
 
@@ -85,6 +86,24 @@ export async function descartarUploadAction(accountId: string, uploadId: string)
 export type FotosResult =
   | { ok: true; fotos: FotosCriadas }
   | { ok: false; error: string; code?: string }
+
+export type AjustesResult =
+  | { ok: true; ajustes: Ajustes }
+  | { ok: false; error: string; code?: string }
+
+/**
+ * The drag handles save on their own, after a short pause. The server clamps to the safe
+ * zone, so a client that lies about the offsets still cannot move text off the sheet.
+ */
+export async function salvarAjustesAction(input: { jobId: string; ajustes: Ajustes }): Promise<AjustesResult> {
+  const { db, actor } = await dono()
+  const r = await salvarAjustes(db, actor, {
+    id: String(input.jobId ?? "").slice(0, 40),
+    ajustes: input.ajustes,
+  })
+  if (!r.ok) return { ok: false, error: r.message, code: r.code }
+  return { ok: true, ajustes: r.ajustes }
+}
 
 export type CampanhaResult =
   | { ok: true; campanha: CampanhaCriada }

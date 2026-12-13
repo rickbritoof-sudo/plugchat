@@ -12,6 +12,7 @@ import {
   type BrandKitRow, type Copy, type Formato, type Marca,
 } from "@/lib/brand-contract"
 import { portas as portasReais, type Portas } from "./portas"
+import { lerAjustes, type Ajustes } from "@/lib/estudio/ajustes"
 
 export type EstudioError = { ok: false; status: number; code: string; message: string }
 export type Deps = { portas: Portas }
@@ -78,11 +79,12 @@ export type JobCriado = {
   restantes: number
 }
 
-export type JobView = Omit<JobCriado, "restantes"> & { brand_kit_id: string; post_id: string | null }
+export type JobView = Omit<JobCriado, "restantes"> & { brand_kit_id: string; post_id: string | null; ajustes: Ajustes }
 
 const view = (r: {
   id: string; status: string; format: string; idea: string; slide_count: number
   copy: unknown; media: unknown; error: string | null; brand_kit_id: string; post_id: string | null
+  ajustes: unknown
 }): JobView => ({
   id: r.id,
   status: r.status,
@@ -94,6 +96,7 @@ const view = (r: {
   error: r.error,
   brand_kit_id: r.brand_kit_id,
   post_id: r.post_id,
+  ajustes: lerAjustes(r.ajustes),
 })
 
 /** What a job needs after the row exists, so the copy door can be asked. */
@@ -307,14 +310,44 @@ export async function lerJob(db: Db, actor: Actor, id: string): Promise<JobView 
   const [linha] = await db.query<{
     id: string; status: string; format: string; idea: string; slide_count: number
     copy: unknown; media: unknown; error: string | null; brand_kit_id: string; post_id: string | null
-    ig_account_id: string
+    ig_account_id: string; ajustes: unknown
   }>(
-    `select id, status, format, idea, slide_count, copy, media, error, brand_kit_id, post_id, ig_account_id
+    `select id, status, format, idea, slide_count, copy, media, error, brand_kit_id, post_id, ig_account_id, ajustes
      from generation_jobs where id = $1 and user_id = $2`,
     [id, actor.userId],
   )
   if (!linha) return null
   return view(linha)
+}
+
+/**
+ * Saves the owner's nudges. Only a piece that has a canvas accepts them: a thread is text
+ * and a photo is only the photo. The clamps live in `lerAjustes`, so a junk payload degrades
+ * to "no nudge" instead of a piece with a box off the sheet.
+ */
+export async function salvarAjustes(
+  db: Db,
+  actor: Actor,
+  input: { id: string; ajustes: unknown },
+): Promise<{ ok: true; ajustes: Ajustes } | EstudioError> {
+  const id = String(input.id ?? "").slice(0, 40)
+  const [job] = await db.query<{ format: string }>(
+    `select format from generation_jobs where id = $1 and user_id = $2`,
+    [id, actor.userId],
+  )
+  if (!job) return { ok: false, status: 404, code: "not_found", message: "job not found" }
+
+  const formato = formatoPorId(job.format)
+  if (!formato || !componivel(formato)) {
+    return { ok: false, status: 400, code: "no_art", message: "this format has no canvas" }
+  }
+
+  const ajustes = lerAjustes(input.ajustes)
+  await db.query(
+    `update generation_jobs set ajustes = $3 where id = $1 and user_id = $2`,
+    [id, actor.userId, JSON.stringify(ajustes)],
+  )
+  return { ok: true, ajustes }
 }
 
 /** The draft exists: the job points at it, so the panel can trace a post back to the idea. */

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { migrate, openDb, type Db } from "../db"
 import type { Actor } from "../coordinator-agents"
 import { createBrandKit, linkBrandAccounts } from "../brand-kits"
-import { criarJob, gerarArte, lerJob, marcarRascunho, restantes, tetoMensal, usadasNoMes } from "./jobs"
+import { criarJob, gerarArte, lerJob, marcarRascunho, restantes, salvarAjustes, tetoMensal, usadasNoMes } from "./jobs"
 import type { Portas } from "./portas"
 
 const COPY = {
@@ -368,6 +368,42 @@ describe("studio jobs", () => {
       if (r.ok) throw new Error("deveria recusar")
       expect(r.code).toBe("art_running")
       expect(chamadas()).toBe(0)
+    })
+  })
+
+  describe("os ajustes da peça", () => {
+    it("grava o ajuste e o job devolve o mesmo", async () => {
+      const feito = await criarJob(db, actor, base(), { portas: porta().portas })
+      if (!feito.ok) throw new Error(feito.message)
+
+      const salvo = await salvarAjustes(db, actor, {
+        id: feito.job.id,
+        ajustes: { texto: { dx: 12.7, dy: -4 }, foto: { dx: 0, dy: 0 }, lixo: true },
+      })
+      if (!salvo.ok) throw new Error(salvo.message)
+      expect(salvo.ajustes).toEqual({ texto: { dx: 13, dy: -4 }, foto: { dx: 0, dy: 0 } })
+
+      const lido = await lerJob(db, actor, feito.job.id)
+      expect(lido?.ajustes).toEqual(salvo.ajustes)
+    })
+
+    it("não aceita o job de outra pessoa", async () => {
+      const feito = await criarJob(db, actor, base(), { portas: porta().portas })
+      if (!feito.ok) throw new Error(feito.message)
+      const r = await salvarAjustes(db, outro, { id: feito.job.id, ajustes: { texto: { dx: 1, dy: 1 } } })
+      if (r.ok) throw new Error("deveria recusar")
+      expect(r.status).toBe(404)
+    })
+
+    it("um fio não tem canvas para ajustar", async () => {
+      const [linha] = await db.query<{ id: string }>(
+        `insert into generation_jobs (user_id, ig_account_id, brand_kit_id, format, idea, slide_count)
+         values ($1, $2, $3, 'text-fio', 'tema', 2) returning id`,
+        [actor.userId, conta, kit],
+      )
+      const r = await salvarAjustes(db, actor, { id: linha.id, ajustes: {} })
+      if (r.ok) throw new Error("deveria recusar")
+      expect(r.code).toBe("no_art")
     })
   })
 })
