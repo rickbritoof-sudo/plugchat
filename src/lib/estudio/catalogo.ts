@@ -1,10 +1,11 @@
 // The studio catalogue: what the creator can ask for, and what only exists as a promise.
 //
-// Only the three formats the publisher accepts are offered — Instagram refuses any
-// width/height outside 0.8–1.91, so a 9:16 story would be rejected at upload. A card that
-// is not built says "em breve" instead of opening a flow that would fail at the end.
+// Only the formats the publisher accepts are offered as feed pieces — Instagram refuses any
+// width/height outside 0.8–1.91, so a 9:16 story would be rejected at upload. Print pieces
+// carry their own formats and never reach the publisher: they are downloaded as JPEG.
+// A card that is not built says "em breve" instead of opening a flow that would fail at the end.
 
-import { FORMATOS } from "@/lib/brand-contract"
+import { FORMATOS, publicavel } from "@/lib/brand-contract"
 
 export type Filtro = "todos" | "imagem" | "texto" | "video" | "impresso"
 
@@ -31,7 +32,7 @@ export type ItemId =
   | "flyer"
   | "encarte"
 
-export type FormatoId = "feed-4x5" | "feed-1x1" | "feed-191x100"
+export type FormatoId = keyof typeof FORMATOS
 
 export type ItemCatalogo = {
   id: ItemId
@@ -49,27 +50,27 @@ const item = (
   slides = 1,
 ): ItemCatalogo => ({ id, filtro, formato, slides })
 
-/** Order matters: it is the order on the screen. The four built ones come first. */
+/** Order matters: it is the order on the screen. The built ones come first. */
 export const CATALOGO: readonly ItemCatalogo[] = [
   item("post", "imagem", "feed-4x5"),
   item("carrossel", "imagem", "feed-4x5", 4),
   item("quadrado", "imagem", "feed-1x1"),
   item("panorama", "imagem", "feed-191x100"),
-  item("banner", "imagem", null),
+  item("banner", "imagem", "feed-191x100"),
+  item("cartaz", "impresso", "print-a3"),
+  item("flyer", "impresso", "print-a5"),
+  item("encarte", "impresso", "print-a4p"),
+  item("texto", "texto", "feed-4x5"),
   item("campanha", "imagem", null),
   item("fotos", "imagem", null),
   item("editavel", "imagem", null),
   item("adaptar", "imagem", null),
-  item("texto", "texto", "feed-4x5"),
   item("fio", "texto", null),
   item("email", "texto", null),
   item("site", "texto", null),
   item("video", "video", null),
   item("reels", "video", null),
   item("musica", "video", null),
-  item("cartaz", "impresso", null),
-  item("flyer", "impresso", null),
-  item("encarte", "impresso", null),
 ]
 
 const POR_ID = new Map(CATALOGO.map((i) => [i.id, i]))
@@ -94,22 +95,14 @@ export const estaPronto = (i: ItemCatalogo): boolean => i.formato !== null
 
 /** Formats come from the contract, never from the URL. */
 export function formatoDoItem(i: ItemCatalogo): FormatoId {
-  return (i.formato && Object.hasOwn(FORMATOS, i.formato) ? i.formato : "feed-4x5") as FormatoId
+  return i.formato && Object.hasOwn(FORMATOS, i.formato) ? i.formato : "feed-4x5"
 }
 
-/** Slides accepted by the job: 1 to 6, and the wide format only takes one. */
+/** Slides accepted by the job: 1 to 6, and a single-sheet format only takes one. */
 export function slidesDoItem(i: ItemCatalogo): number {
   const n = Math.min(Math.max(Math.round(i.slides), 1), 6)
-  return i.formato === "feed-191x100" ? 1 : n
-}
-
-/** Format, slides and idea may arrive from a catalogue card. Junk falls back to the default. */
-export function inicialDaPeca(sp: { formato?: unknown; slides?: unknown; ideia?: unknown }) {
-  const formato = typeof sp.formato === "string" && Object.hasOwn(FORMATOS, sp.formato) ? sp.formato : "feed-4x5"
-  const n = Number(sp.slides)
-  const pedidos = Number.isFinite(n) ? Math.min(Math.max(Math.round(n), 1), 6) : 1
-  const ideia = typeof sp.ideia === "string" ? sp.ideia.trim().slice(0, 240) : ""
-  return { formato, slides: formato === "feed-191x100" ? 1 : pedidos, ideia }
+  const f = i.formato ? FORMATOS[i.formato] : null
+  return f && (!publicavel(f) || f.ratio === "1.91:1") ? 1 : n
 }
 
 /** The piece URL a card opens, with the format, the slides and the typed idea. */
@@ -118,4 +111,14 @@ export function linkDaPeca(brandId: string, i: ItemCatalogo, ideia: string): str
   const limpa = ideia.trim().slice(0, 240)
   if (limpa) q.set("ideia", limpa)
   return `/estudio/${brandId}?${q.toString()}`
+}
+
+/** Format, slides and idea may arrive from a catalogue card. Junk falls back to the default. */
+export function inicialDaPeca(sp: { formato?: unknown; slides?: unknown; ideia?: unknown }) {
+  const formato = typeof sp.formato === "string" && Object.hasOwn(FORMATOS, sp.formato) ? sp.formato : "feed-4x5"
+  const f = FORMATOS[formato]
+  const n = Number(sp.slides)
+  const pedidos = Number.isFinite(n) ? Math.min(Math.max(Math.round(n), 1), 6) : 1
+  const ideia = typeof sp.ideia === "string" ? sp.ideia.trim().slice(0, 240) : ""
+  return { formato, slides: !publicavel(f) || f.ratio === "1.91:1" ? 1 : pedidos, ideia }
 }

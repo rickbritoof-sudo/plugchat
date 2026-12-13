@@ -4,13 +4,13 @@
 
 import { useEffect, useRef, useState, useTransition } from "react"
 import { toast } from "sonner"
-import { ArrowRightIcon, ImagePlusIcon, SparklesIcon, Wand2Icon } from "lucide-react"
+import { ArrowRightIcon, DownloadIcon, ImagePlusIcon, SparklesIcon, Wand2Icon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { useT } from "@/components/i18n"
-import { FORMATOS, type Copy, type Marca } from "@/lib/brand-contract"
+import { FORMATOS, publicavel, type Copy, type Marca } from "@/lib/brand-contract"
 import { compor, contraste } from "@/lib/estudio/compose"
 import { accountChannel, accountLabel } from "@/lib/account-label"
 import { fmt } from "@/lib/i18n/locale"
@@ -19,6 +19,17 @@ import { criarPecaAction, descartarUploadAction, gerarArteAction, iniciarUploadA
 export type Conta = { id: string; username: string; platform: string }
 
 const pretas = new Set(["instagram", "instagram_fb"])
+
+/** A file name a printer accepts: no accents, no spaces, no path characters. */
+function nomeDoArquivo(marca: string, formato: string): string {
+  const limpo = marca
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+  return `${limpo || "peca"}-${formato}.jpg`
+}
 
 function Preview({ marca, copy, formatoId, indice }: { marca: Marca; copy: Copy | null; formatoId: string; indice: number }) {
   const f = FORMATOS[formatoId] ?? FORMATOS["feed-4x5"]
@@ -127,12 +138,15 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload, inicial
   const [pending, start] = useTransition()
   const [salvando, startSalvar] = useTransition()
   const [desenhando, startArte] = useTransition()
+  const [baixando, startBaixar] = useTransition()
 
   const formato = FORMATOS[formatoId] ?? FORMATOS["feed-4x5"]
   const conta = contas.find((c) => c.id === contaId)
-  const aceitaTexto = conta ? !pretas.has(conta.platform) : false
-  const publicaImagem = conta ? pretas.has(conta.platform) && canUpload : false
-  const faltaArte = publicaImagem && media.length === 0
+  // A print piece never goes to the publisher: the end of the flow is a file on disk.
+  const impresso = !publicavel(formato)
+  const aceitaTexto = conta ? !pretas.has(conta.platform) && !impresso : false
+  const publicaImagem = !impresso && conta ? pretas.has(conta.platform) && canUpload : false
+  const faltaArte = (publicaImagem || impresso) && media.length === 0
 
   const gerar = () =>
     start(async () => {
@@ -241,6 +255,32 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload, inicial
       return { ...c, slides: lista }
     })
 
+  /**
+   * The print path: the same canvas draws the sheet, and the browser saves it. No draft, no
+   * upload, no account — a poster is not a post, and pretending it were would put a 3508 px
+   * file through `inspectUpload` just to be refused.
+   */
+  const baixar = () =>
+    startBaixar(async () => {
+      if (!copy || !media.length) return
+      const slide = copy.slides[Math.min(indice, copy.slides.length - 1)]
+      const { compor } = await import("@/lib/estudio/compose")
+      let blob: Blob
+      try {
+        blob = await compor({ slide, foto: media[0], marca: kit, formato })
+      } catch {
+        toast.error(t.estudio.artError)
+        return
+      }
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = url
+      a.download = nomeDoArquivo(kit.name, formato.id)
+      a.click()
+      // Safari reads the URL when it handles the click, so it cannot be revoked at once.
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    })
+
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-2 xl:grid-cols-[14rem_minmax(0,1fr)_minmax(18rem,22rem)]">
       {/* Brand: what the model already knows. Read-only here; the dialog edits it. */}
@@ -298,18 +338,26 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload, inicial
         )}
 
         <div className="flex w-full max-w-[420px] flex-wrap items-center justify-center gap-1 rounded-full bg-muted p-1">
-          {Object.values(FORMATOS).map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => { setFormatoId(f.id); if (f.ratio === "1.91:1") setSlides(1) }}
-              className="min-h-10 rounded-full px-3 py-1 text-xs font-medium text-muted-foreground data-[on=true]:bg-background data-[on=true]:text-foreground data-[on=true]:shadow-sm"
-              data-on={f.id === formatoId}
-              aria-pressed={f.id === formatoId}
-            >
-              {f.ratio}
-            </button>
-          ))}
+          {Object.values(FORMATOS)
+            .filter((f) => publicavel(f) !== impresso)
+            .map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => { setFormatoId(f.id); if (f.ratio === "1.91:1" || !publicavel(f)) setSlides(1) }}
+                className="min-h-10 rounded-full px-3 py-1 text-xs font-medium text-muted-foreground data-[on=true]:bg-background data-[on=true]:text-foreground data-[on=true]:shadow-sm"
+                data-on={f.id === formatoId}
+                aria-pressed={f.id === formatoId}
+              >
+                {f.id === "print-a3"
+                  ? t.estudio.formatoCartaz
+                  : f.id === "print-a5"
+                    ? t.estudio.formatoFlyer
+                    : f.id === "print-a4p"
+                      ? t.estudio.formatoEncarte
+                      : f.ratio}
+              </button>
+            ))}
         </div>
 
         {copy && copy.slides.length > 1 && (
@@ -387,17 +435,31 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload, inicial
                 onChange={(e) => setCopy({ ...copy, hashtags: e.target.value.split(/\s+/).filter(Boolean).slice(0, 30) })} />
             </div>
 
-            <Button loading={salvando} disabled={salvando || (!aceitaTexto && !publicaImagem) || faltaArte} onClick={salvar}>
-              <ArrowRightIcon />
-              {salvando ? t.estudio.saving : t.estudio.saveDraft}
-            </Button>
-            <p className="text-xs text-muted-foreground">
-              {aceitaTexto
-                ? t.estudio.draftHint
-                : publicaImagem
-                  ? faltaArte ? t.estudio.artRequired : t.estudio.draftHint
-                  : t.estudio.imageOnly}
-            </p>
+            {impresso ? (
+              <>
+                <Button loading={baixando} disabled={baixando || !copy || faltaArte} onClick={baixar}>
+                  <DownloadIcon />
+                  {baixando ? t.estudio.downloading : t.estudio.download}
+                </Button>
+                <p className="text-xs text-muted-foreground">
+                  {faltaArte ? t.estudio.artRequired : t.estudio.downloadHint}
+                </p>
+              </>
+            ) : (
+              <>
+                <Button loading={salvando} disabled={salvando || (!aceitaTexto && !publicaImagem) || faltaArte} onClick={salvar}>
+                  <ArrowRightIcon />
+                  {salvando ? t.estudio.saving : t.estudio.saveDraft}
+                </Button>
+                <p className="text-xs text-muted-foreground">
+                  {aceitaTexto
+                    ? t.estudio.draftHint
+                    : publicaImagem
+                      ? faltaArte ? t.estudio.artRequired : t.estudio.draftHint
+                      : t.estudio.imageOnly}
+                </p>
+              </>
+            )}
           </div>
         )}
       </section>

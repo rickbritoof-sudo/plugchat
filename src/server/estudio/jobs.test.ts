@@ -154,6 +154,19 @@ describe("studio jobs", () => {
     expect(!largo.ok && largo.code).toBe("bad_slides")
   })
 
+  it("aceita cartaz, flyer e encarte, e recusa carrossel neles", async () => {
+    for (const format of ["print-a3", "print-a5", "print-a4p"]) {
+      const { portas } = porta()
+      const dois = await criarJob(db, actor, { ...base(), format, slideCount: 2 }, { portas })
+      expect(!dois.ok && dois.code, `${format} aceitou dois slides`).toBe("bad_slides")
+
+      const um = await criarJob(db, actor, { ...base(), format, slideCount: 1 }, { portas })
+      if (!um.ok) throw new Error(`${format}: ${um.message}`)
+      expect(um.job.format).toBe(format)
+      expect(um.job.slide_count).toBe(1)
+    }
+  })
+
   it("marca o job como failed quando a porta devolve lixo ou erro", async () => {
     const lixo = porta(["desculpe, não posso ajudar"])
     const r = await criarJob(db, actor, base(), { portas: lixo.portas })

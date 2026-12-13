@@ -36,21 +36,41 @@ export type BrandKitRow = {
 
 export type Cores = { primary: string; secondary: string; accent: string }
 export type Zona = { top: number; bottom: number; left: number; right: number }
-export type Formato = { id: string; width: number; height: number; ratio: string; zone: "feed" | "square" | "wide" }
+export type Formato = {
+  id: string
+  width: number
+  height: number
+  ratio: string
+  zone: "feed" | "square" | "wide" | "print"
+  /** Where the file can be published. A print piece is downloaded, never uploaded. */
+  destino: "feed" | "impresso"
+}
 
 export const CORES_PADRAO: Cores = { primary: "#0B1020", secondary: "#3D5BF5", accent: "#F58A3C" }
 
 /**
- * The only formats the publisher accepts. Instagram refuses anything with
- * width/height outside 0.8–1.91 (see `src/lib/post-upload-inspect.ts`), so stories at 9:16
- * are simply not a format this studio can produce — the upload would be refused here,
- * before Meta ever sees it. 4:5 sits exactly on the lower bound, which the guard allows.
+ * The only formats the publisher accepts, plus the three print sizes. Instagram refuses
+ * anything with width/height outside 0.8–1.91 (see `src/lib/post-upload-inspect.ts`), so a
+ * story at 9:16 would be refused here, before Meta ever sees it.
+ *
+ * Print sizes are 300 dpi and never go through `inspectUpload`: a poster is a download, not
+ * a post. `destino` is the field that keeps the two paths apart, so a new card cannot
+ * promise a publishable format that the publisher would reject.
  */
 export const FORMATOS: Record<string, Formato> = {
-  "feed-4x5": { id: "feed-4x5", width: 1080, height: 1350, ratio: "4:5", zone: "feed" },
-  "feed-1x1": { id: "feed-1x1", width: 1080, height: 1080, ratio: "1:1", zone: "square" },
-  "feed-191x100": { id: "feed-191x100", width: 1080, height: 566, ratio: "1.91:1", zone: "wide" },
+  "feed-4x5": { id: "feed-4x5", width: 1080, height: 1350, ratio: "4:5", zone: "feed", destino: "feed" },
+  "feed-1x1": { id: "feed-1x1", width: 1080, height: 1080, ratio: "1:1", zone: "square", destino: "feed" },
+  "feed-191x100": { id: "feed-191x100", width: 1080, height: 566, ratio: "1.91:1", zone: "wide", destino: "feed" },
+  // 297 × 420 mm, the poster size a home printer scales down without cropping.
+  "print-a3": { id: "print-a3", width: 3508, height: 4961, ratio: "297:420", zone: "print", destino: "impresso" },
+  // 148 × 210 mm, the handbill that fits a pocket.
+  "print-a5": { id: "print-a5", width: 1748, height: 2480, ratio: "148:210", zone: "print", destino: "impresso" },
+  // 297 × 210 mm, the offers insert: a landscape sheet.
+  "print-a4p": { id: "print-a4p", width: 3508, height: 2480, ratio: "297:210", zone: "print", destino: "impresso" },
 }
+
+/** A print piece is downloaded; a feed piece is published. One predicate, used everywhere. */
+export const publicavel = (f: Formato): boolean => f.destino === "feed"
 
 /** Kept apart from the type so a stale id from an old draft fails at the edge, not later. */
 export function formatoPorId(id: string): Formato | null {
@@ -158,6 +178,9 @@ const ZONA_PADRAO: Record<Formato["zone"], Zona> = {
   feed: { top: 6, bottom: 12, left: 6, right: 6 },
   square: { top: 6, bottom: 6, left: 6, right: 6 },
   wide: { top: 6, bottom: 6, left: 4, right: 4 },
+  // Print gets a wider margin: a trimming error eats the outer millimetre, and a home
+  // printer has its own non-printable edge.
+  print: { top: 8, bottom: 8, left: 8, right: 8 },
 }
 
 export function zonaDa(m: Marca, f: Formato): Zona {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
-  FORMATOS, contratoMarca, formatoPorId, lerCopy, marcaView, pedidoArte, pedidoCopy, zonaDa,
+  FORMATOS, contratoMarca, formatoPorId, lerCopy, marcaView, pedidoArte, pedidoCopy, publicavel, zonaDa,
   type BrandKitRow, type Marca,
 } from "./brand-contract"
 
@@ -69,13 +69,27 @@ describe("marcaView", () => {
 })
 
 describe("formatos", () => {
-  // The same comparison the upload guard makes (`post-upload-inspect.ts`). A format that
-  // fails it would be refused by our own panel before reaching Meta.
-  it("todos cabem na proporção que o publicador aceita", () => {
+  // The same comparison the upload guard makes (`post-upload-inspect.ts`). A feed format
+  // that fails it would be refused by our own panel before reaching Meta. Print pieces skip
+  // the guard, so they must be marked `impresso` instead of slipping through it.
+  it("todo formato de feed cabe na proporção que o publicador aceita", () => {
     for (const formato of Object.values(FORMATOS)) {
+      if (formato.destino === "impresso") continue
       const ratio = formato.width / formato.height
       expect(ratio < 0.8 || ratio > 1.91, `${formato.id} fora da faixa: ${ratio}`).toBe(false)
     }
+  })
+
+  it("impresso é maior que qualquer feed e nunca publica", () => {
+    const impressos = Object.values(FORMATOS).filter((f) => f.destino === "impresso")
+    expect(impressos.map((f) => f.id).sort()).toEqual(["print-a3", "print-a4p", "print-a5"])
+    for (const f of impressos) {
+      expect(publicavel(f)).toBe(false)
+      expect(Math.max(f.width, f.height)).toBeGreaterThan(1350)
+      // 300 dpi: the short side of each sheet in millimetres.
+      expect(Math.round((Math.min(f.width, f.height) / 300) * 25.4)).toBeGreaterThan(100)
+    }
+    expect(Object.values(FORMATOS).filter(publicavel)).toHaveLength(3)
   })
 
   it("o 4:5 encosta no limite de baixo sem cair fora", () => {

@@ -234,7 +234,13 @@ export function planejar(
 
   const corpo = (slide.body ?? "").trim()
   // Three is the most lines a headline survives on a feed piece; past that it reads as a paragraph.
-  const maxTitulo = limitar(Math.round(caixa.w * 0.16), 24, 140)
+  // Print gets a size relative to the sheet: the 140 px cap that is right on a 1080 feed is a
+  // caption on an A3 poster.
+  const maxTitulo = limitar(
+    Math.round(caixa.w * 0.16),
+    24,
+    formato.zone === "print" ? Math.round(curto * 0.1) : 140,
+  )
   const minTitulo = Math.max(16, Math.round(maxTitulo * 0.42))
   // When there is body copy, the title gets 64% of the box and the line cap keeps it honest.
   const alturaTitulo = corpo ? Math.round(caixa.h * 0.64) : caixa.h

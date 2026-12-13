@@ -8,7 +8,7 @@
 import type { Db } from "../db"
 import type { Actor } from "../coordinator-agents"
 import {
-  FORMATOS, formatoPorId, lerCopy, marcaView, pedidoArte, pedidoCopy, type BrandKitRow, type Copy, type Marca,
+  FORMATOS, formatoPorId, lerCopy, marcaView, pedidoArte, pedidoCopy, publicavel, type BrandKitRow, type Copy, type Marca,
 } from "@/lib/brand-contract"
 import { portas as portasReais, type Portas } from "./portas"
 
@@ -113,8 +113,9 @@ export async function criarJob(
   if (ideia.length < 3) return { ok: false, status: 400, code: "idea_required", message: "write the idea" }
 
   const slides = Math.min(10, Math.max(1, Math.round(Number(input.slideCount) || 1)))
-  if (slides > 1 && formato.ratio === "1.91:1") {
-    return { ok: false, status: 400, code: "bad_slides", message: "a wide piece holds one slide" }
+  // A wide or printed piece is one sheet: a second slide has nowhere to go.
+  if (slides > 1 && (!publicavel(formato) || formato.ratio === "1.91:1")) {
+    return { ok: false, status: 400, code: "bad_slides", message: "this format holds one slide" }
   }
 
   const contaId = String(input.accountId ?? "").slice(0, 40)

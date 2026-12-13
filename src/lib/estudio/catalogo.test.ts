@@ -20,9 +20,11 @@ describe("catálogo do estúdio", () => {
     }
   })
 
-  it("tem os quatro prontos no topo, na ordem do produto", () => {
-    expect(CATALOGO.slice(0, 4).map((i) => i.id)).toEqual(["post", "carrossel", "quadrado", "panorama"])
-    expect(CATALOGO.slice(0, 4).every(estaPronto)).toBe(true)
+  it("tem os oito prontos no topo, na ordem do produto", () => {
+    expect(CATALOGO.slice(0, 8).map((i) => i.id)).toEqual([
+      "post", "carrossel", "quadrado", "panorama", "banner", "cartaz", "flyer", "encarte",
+    ])
+    expect(CATALOGO.slice(0, 8).every(estaPronto)).toBe(true)
   })
 
   it("não repete id", () => {
@@ -66,6 +68,20 @@ describe("catálogo do estúdio", () => {
     expect(slidesDoItem({ ...carrossel, slides: 9 })).toBe(6)
   })
 
+  it("cartaz, flyer e encarte abrem um slide só, no formato de impresso", () => {
+    for (const id of ["cartaz", "flyer", "encarte"] as const) {
+      const i = itemPorId(id)!
+      expect(i.formato && FORMATOS[i.formato].destino).toBe("impresso")
+      expect(slidesDoItem({ ...i, slides: 4 })).toBe(1)
+    }
+  })
+
+  it("o banner usa o formato largo e não aceita segundo slide", () => {
+    const banner = itemPorId("banner")!
+    expect(banner.formato).toBe("feed-191x100")
+    expect(slidesDoItem({ ...banner, slides: 3 })).toBe(1)
+  })
+
   it("o link da peça carrega formato, slides e ideia", () => {
     const carrossel = itemPorId("carrossel")!
     const url = new URL(linkDaPeca("abc", carrossel, "sexta, pão quente"), "https://x.test")
@@ -94,5 +110,7 @@ describe("catálogo do estúdio", () => {
       ideia: "",
     })
     expect(inicialDaPeca({ formato: "feed-191x100", slides: "4" }).slides).toBe(1)
+    expect(inicialDaPeca({ formato: "print-a3", slides: "4" }).slides).toBe(1)
+    expect(inicialDaPeca({ formato: "print-a3", slides: "4" }).formato).toBe("print-a3")
   })
 })

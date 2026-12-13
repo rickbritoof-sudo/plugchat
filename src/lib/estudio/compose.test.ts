@@ -78,8 +78,8 @@ describe("planejar", () => {
     LAYOUTS.map((layout) => [f.id, layout, f] as const),
   )
 
-  it("cobre 3 formatos x 3 layouts", () => {
-    expect(combinacoes).toHaveLength(9)
+  it("cobre 6 formatos x 3 layouts", () => {
+    expect(combinacoes).toHaveLength(18)
   })
 
   for (const [id, layout, formato] of combinacoes) {
@@ -154,6 +154,13 @@ describe("planejar", () => {
     expect(p.logo).toBeNull()
     expect(p.cta!.y).toBeLessThanOrEqual(FORMATOS["feed-1x1"].height)
     expect(p.corpo!.y + p.corpo!.altura).toBeLessThanOrEqual(p.fundo + 0.5)
+  })
+
+  it("o impresso escala a manchete além do teto do feed", () => {
+    const cartaz = plano("print-a3", "faixa-baixa")
+    expect(cartaz.titulo.tamanho).toBeGreaterThan(140)
+    // And the same headline is still fully inside its box, not clipped.
+    expect(cartaz.titulo.y + cartaz.titulo.altura).toBeLessThanOrEqual(cartaz.caixa.y + cartaz.caixa.h + 0.5)
   })
 })
 

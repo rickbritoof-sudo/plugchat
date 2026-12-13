@@ -1802,3 +1802,68 @@ acende sem mudar a tela.
 - `vitest src/lib/i18n src/lib/estudio src/server/estudio src/server/brand-kits`: **7 arquivos,
   90 testes, 0 falhas**.
 
+---
+
+## 17.13 Impresso: cartaz, flyer e encarte não são posts
+
+O catálogo pedia três cards de impresso (`cartaz`, `flyer`, `encarte`). Copiá-los como mais
+um formato de feed seria mentira duas vezes: o Instagram recusa 297:420 no `inspectUpload`, e
+mesmo que aceitasse, o destino de um cartaz é a impressora, não o feed.
+
+### 17.13.1 O que mudou no contrato
+
+`Formato` ganhou `destino: "feed" | "impresso"` e `zone` aceitou `"print"`. A regra fica num
+predicado só — `publicavel(f)` — em vez de espalhar comparação de string por três arquivos.
+
+| id | px | mm @300 dpi | zona | slides |
+|---|---|---|---|---|
+| `print-a3` | 3508×4961 | 297×420 | print | 1 |
+| `print-a5` | 1748×2480 | 148×210 | print | 1 |
+| `print-a4p` | 3508×2480 | 297×210 | print | 1 |
+
+`ZONA_PADRAO.print` usa 8% nas quatro bordas, não os 4–6% do feed: a guilhotina come o
+milímetro externo e toda impressora tem uma borda não imprimível.
+
+### 17.13.2 O compositor já servia — só o texto é que não escalava
+
+O layout `faixa-baixa` (foto em cima, texto embaixo sobre a cor da marca) é exatamente a
+planta de um cartaz. Não foi preciso criar layout novo. O que estava errado era o teto de
+fonte: `maxTitulo` parava em 140 px, certo num feed de 1080 e um rodapé num A3 de 3508.
+
+Agora o teto é `curto * 0.1` quando a zona é `print`, e continua 140 nos formatos de feed.
+O teste novo prova que a manchete do cartaz passa de 140 px e ainda cabe inteira na caixa.
+
+### 17.13.3 O fim do fluxo é um download, não um rascunho
+
+`publicaImagem` e `aceitaTexto` ficam falsos quando o formato é de impresso — não há conta
+que publique um A3. No lugar do botão "Salvar rascunho" nasce "Baixar JPEG": o mesmo
+`compor` desenha o arquivo, o navegador salva com nome sem acento
+(`padaria-do-bairro-print-a3.jpg`), e a URL do blob é revogada 60 s depois — o Safari lê a
+URL quando trata o clique, então revogar na hora devolve arquivo vazio.
+
+O seletor de proporção passou a mostrar só os formatos do mesmo destino. Sem isso, dava para
+trocar um cartaz por 4:5 no meio da tela e o job criado como A3 renderizaria outra coisa.
+
+### 17.13.4 O banner não é formato novo
+
+`banner` reusa `feed-191x100`, que já existia. Só o card faltava. Um slide, sempre.
+
+### 17.13.5 O que fica para a próxima fatia
+
+`fio` continua em breve: um fio não é uma imagem com N slides, é N posts de texto que se
+respondem. Reaproveita o job de copy, mas precisa de uma tela própria (cartões copiáveis,
+contador de caracteres) e não cabe no compositor de canvas. Entra sozinho, não junto com
+impresso.
+
+### 17.13.6 Provas desta fatia
+
+- `brand-contract.test.ts` — 20 testes: todo formato de feed dentro de 0,8–1,91, impresso
+  marcado como `impresso`, três formatos de feed publicáveis, impresso acima de 1350 px.
+- `compose.test.ts` — 46 testes: 6 formatos × 3 layouts = 18 combinações dentro da zona,
+  mais o teste do teto de fonte do impresso.
+- `catalogo.test.ts` — 13 testes: oito prontos, cartaz/flyer/encarte forçados a um slide.
+- `jobs.test.ts` — 17 testes: cartaz, flyer e encarte aceitam um slide e recusam dois.
+- `tsc --noEmit` limpo, `eslint` limpo, `next build` compilado.
+- `vitest src/lib/i18n src/lib/estudio src/lib/brand-contract.test.ts src/server/estudio
+  src/server/brand-kits`: **8 arquivos, 132 testes, 0 falhas**.
+
