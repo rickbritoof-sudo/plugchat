@@ -9,7 +9,7 @@ import { Page, PageHeader } from "@/components/mc/page-header"
 import { OpsPill } from "@/components/mc/ops"
 import { StatusBadge, type Status } from "@/components/mc/status-badge"
 import { cn } from "@/lib/utils"
-import { fmt, intlLocale } from "@/lib/i18n/locale"
+import { fmt, intlLocale, plural } from "@/lib/i18n/locale"
 import { accountChannel, accountLabel } from "@/lib/account-label"
 import { privatePostMediaPath } from "@/lib/post-upload"
 import { getDb } from "@/server/db"
@@ -323,6 +323,7 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
               prev: t.posts.calendarPrev,
               next: t.posts.calendarNext,
               today: t.posts.calendarToday,
+              countOne: t.posts.calendarCountOne,
               count: t.posts.calendarCount,
               more: t.posts.calendarMore,
               dragHint: t.posts.calendarDragHint,
@@ -366,7 +367,7 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
         <>
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
             {(!status || status === "draft") && <p>{t.posts.previewHint}</p>}
-            <span className="font-medium tabular-nums">{fmt(t.posts.total, { n: posts.length })}</span>
+            <span className="font-medium tabular-nums">{plural(posts.length, t.posts.totalOne, t.posts.total)}</span>
           </div>
           <ul className={cn("grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] items-start gap-3", focusId && "max-w-lg grid-cols-1")}>
             {posts.map((row) => ({ ...postView(row), reviewVersion: row.updated_at.getTime() })).map((post) => (

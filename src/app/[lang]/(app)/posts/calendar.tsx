@@ -6,7 +6,7 @@ import { toast } from "sonner"
 import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { OpsSection } from "@/components/mc/ops"
-import { fmt } from "@/lib/i18n/locale"
+import { fmt, plural } from "@/lib/i18n/locale"
 import { zoneDayKey, zoneInputValue } from "@/lib/timezone"
 import { cn } from "@/lib/utils"
 import { moveScheduledPostAction } from "./actions"
@@ -43,6 +43,7 @@ export function PostCalendar({
     prev: string
     next: string
     today: string
+    countOne: string
     count: string
     more: string
     dragHint: string
@@ -154,7 +155,7 @@ export function PostCalendar({
           <CalendarDaysIcon className="size-4 shrink-0" aria-hidden />
           {labels.hint} · {timezone}
         </span>
-        <span className="font-semibold text-foreground tabular-nums">{fmt(labels.count, { n: posts.length })}</span>
+        <span className="font-semibold text-foreground tabular-nums">{plural(posts.length, labels.countOne, labels.count)}</span>
       </div>
       <div className="overflow-hidden rounded-xl border border-border bg-card">
         <table aria-label={labels.title} className="w-full table-fixed border-collapse text-center">
@@ -214,7 +215,7 @@ export function PostCalendar({
                               type="button"
                               aria-controls="calendar-day-posts"
                               aria-pressed={selectedDay === key}
-                              aria-label={`${dateLabel} · ${fmt(labels.count, { n: dayPosts.length })}`}
+                              aria-label={`${dateLabel} · ${plural(dayPosts.length, labels.countOne, labels.count)}`}
                               onClick={() => setDay(key)}
                               className="flex min-h-14 w-full flex-col items-center gap-0.5 pt-1 text-link hover:bg-muted focus-visible:-outline-offset-2 aria-pressed:bg-brand-subtle aria-pressed:text-on-brand-subtle lg:hidden"
                             >
