@@ -1,0 +1,121 @@
+// The studio catalogue: what the creator can ask for, and what only exists as a promise.
+//
+// Only the three formats the publisher accepts are offered — Instagram refuses any
+// width/height outside 0.8–1.91, so a 9:16 story would be rejected at upload. A card that
+// is not built says "em breve" instead of opening a flow that would fail at the end.
+
+import { FORMATOS } from "@/lib/brand-contract"
+
+export type Filtro = "todos" | "imagem" | "texto" | "video" | "impresso"
+
+export const FILTROS: readonly Filtro[] = ["todos", "imagem", "texto", "video", "impresso"]
+
+export type ItemId =
+  | "post"
+  | "carrossel"
+  | "quadrado"
+  | "panorama"
+  | "banner"
+  | "campanha"
+  | "fotos"
+  | "editavel"
+  | "adaptar"
+  | "texto"
+  | "fio"
+  | "email"
+  | "site"
+  | "video"
+  | "reels"
+  | "musica"
+  | "cartaz"
+  | "flyer"
+  | "encarte"
+
+export type FormatoId = "feed-4x5" | "feed-1x1" | "feed-191x100"
+
+export type ItemCatalogo = {
+  id: ItemId
+  filtro: Exclude<Filtro, "todos">
+  /** null while the card is only announced. */
+  formato: FormatoId | null
+  /** Carousel slides the card starts with. */
+  slides: number
+}
+
+const item = (
+  id: ItemId,
+  filtro: Exclude<Filtro, "todos">,
+  formato: FormatoId | null,
+  slides = 1,
+): ItemCatalogo => ({ id, filtro, formato, slides })
+
+/** Order matters: it is the order on the screen. The four built ones come first. */
+export const CATALOGO: readonly ItemCatalogo[] = [
+  item("post", "imagem", "feed-4x5"),
+  item("carrossel", "imagem", "feed-4x5", 4),
+  item("quadrado", "imagem", "feed-1x1"),
+  item("panorama", "imagem", "feed-191x100"),
+  item("banner", "imagem", null),
+  item("campanha", "imagem", null),
+  item("fotos", "imagem", null),
+  item("editavel", "imagem", null),
+  item("adaptar", "imagem", null),
+  item("texto", "texto", "feed-4x5"),
+  item("fio", "texto", null),
+  item("email", "texto", null),
+  item("site", "texto", null),
+  item("video", "video", null),
+  item("reels", "video", null),
+  item("musica", "video", null),
+  item("cartaz", "impresso", null),
+  item("flyer", "impresso", null),
+  item("encarte", "impresso", null),
+]
+
+const POR_ID = new Map(CATALOGO.map((i) => [i.id, i]))
+
+/** A tab id from the URL, or "todos". Never throws on junk. */
+export function tipoDoFiltro(v: unknown): Filtro {
+  return typeof v === "string" && (FILTROS as readonly string[]).includes(v) ? (v as Filtro) : "todos"
+}
+
+/** A card id from the URL, or null. Never throws on junk. */
+export function itemPorId(v: unknown): ItemCatalogo | null {
+  return typeof v === "string" ? (POR_ID.get(v as ItemId) ?? null) : null
+}
+
+/** The cards of one tab. `todos` returns the whole list, in catalogue order. */
+export function itensDoFiltro(filtro: Filtro): readonly ItemCatalogo[] {
+  return filtro === "todos" ? CATALOGO : CATALOGO.filter((i) => i.filtro === filtro)
+}
+
+/** A card only opens the piece when the format exists for the publisher. */
+export const estaPronto = (i: ItemCatalogo): boolean => i.formato !== null
+
+/** Formats come from the contract, never from the URL. */
+export function formatoDoItem(i: ItemCatalogo): FormatoId {
+  return (i.formato && Object.hasOwn(FORMATOS, i.formato) ? i.formato : "feed-4x5") as FormatoId
+}
+
+/** Slides accepted by the job: 1 to 6, and the wide format only takes one. */
+export function slidesDoItem(i: ItemCatalogo): number {
+  const n = Math.min(Math.max(Math.round(i.slides), 1), 6)
+  return i.formato === "feed-191x100" ? 1 : n
+}
+
+/** Format, slides and idea may arrive from a catalogue card. Junk falls back to the default. */
+export function inicialDaPeca(sp: { formato?: unknown; slides?: unknown; ideia?: unknown }) {
+  const formato = typeof sp.formato === "string" && Object.hasOwn(FORMATOS, sp.formato) ? sp.formato : "feed-4x5"
+  const n = Number(sp.slides)
+  const pedidos = Number.isFinite(n) ? Math.min(Math.max(Math.round(n), 1), 6) : 1
+  const ideia = typeof sp.ideia === "string" ? sp.ideia.trim().slice(0, 240) : ""
+  return { formato, slides: formato === "feed-191x100" ? 1 : pedidos, ideia }
+}
+
+/** The piece URL a card opens, with the format, the slides and the typed idea. */
+export function linkDaPeca(brandId: string, i: ItemCatalogo, ideia: string): string {
+  const q = new URLSearchParams({ formato: formatoDoItem(i), slides: String(slidesDoItem(i)) })
+  const limpa = ideia.trim().slice(0, 240)
+  if (limpa) q.set("ideia", limpa)
+  return `/estudio/${brandId}?${q.toString()}`
+}

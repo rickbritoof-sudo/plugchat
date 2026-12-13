@@ -10,14 +10,16 @@ import { requireUser } from "@/server/session"
 import { getBrandKit } from "@/server/brand-kits"
 import { restantes } from "@/server/estudio/jobs"
 import { postUploadsEnabled } from "@/server/post-uploads"
+import { inicialDaPeca } from "@/lib/estudio/catalogo"
 import { EstudioPeca, type Conta } from "./estudio-peca"
 
 export const generateMetadata = pageTitle((t) => t.estudio.title)
 
 // `params` is read inside the boundary: with Cache Components it is uncached data, and
 // reading it in the page body would stop the route from prerendering at all.
-async function Estudio({ params }: { params: PageProps<"/[lang]/estudio/[id]">["params"] }) {
+async function Estudio({ params, searchParams }: { params: PageProps<"/[lang]/estudio/[id]">["params"]; searchParams: PageProps<"/[lang]/estudio/[id]">["searchParams"] }) {
   const { id } = await params
+  const sp = await searchParams
   const { t } = await getT()
   const user = await requireUser()
   const db = await getDb()
@@ -42,18 +44,18 @@ async function Estudio({ params }: { params: PageProps<"/[lang]/estudio/[id]">["
         <ArrowLeftIcon className="size-3.5" />
         {t.estudio.title}
       </Link>
-      <EstudioPeca kit={kit} contas={contas} restantesIniciais={restam} canUpload={postUploadsEnabled()} />
+      <EstudioPeca kit={kit} contas={contas} restantesIniciais={restam} canUpload={postUploadsEnabled()} inicial={inicialDaPeca(sp)} />
     </>
   )
 }
 
-export default async function EstudioPage({ params }: PageProps<"/[lang]/estudio/[id]">) {
+export default async function EstudioPage({ params, searchParams }: PageProps<"/[lang]/estudio/[id]">) {
   const { t } = await getT()
   return (
     <Page>
       <PageHeader title={t.estudio.piece} description={t.estudio.pieceDescription} />
       <Suspense fallback={<Skeleton className="h-96 bg-muted" />}>
-        <Estudio params={params} />
+        <Estudio params={params} searchParams={searchParams} />
       </Suspense>
     </Page>
   )

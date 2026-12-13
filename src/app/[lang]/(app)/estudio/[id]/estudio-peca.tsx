@@ -106,16 +106,18 @@ function PecaCanvas({ marca, copy, formatoId, indice, foto }: {
   )
 }
 
-export function EstudioPeca({ kit, contas, restantesIniciais, canUpload }: {
+export function EstudioPeca({ kit, contas, restantesIniciais, canUpload, inicial }: {
   kit: Marca
   contas: Conta[]
   restantesIniciais: number
   canUpload: boolean
+  /** Format, slides and idea chosen in the catalogue. */
+  inicial?: { formato: string; slides: number; ideia: string }
 }) {
   const { t } = useT()
-  const [formatoId, setFormatoId] = useState("feed-4x5")
-  const [ideia, setIdeia] = useState("")
-  const [slides, setSlides] = useState(1)
+  const [formatoId, setFormatoId] = useState(inicial?.formato ?? "feed-4x5")
+  const [ideia, setIdeia] = useState(inicial?.ideia ?? "")
+  const [slides, setSlides] = useState(inicial?.slides ?? 1)
   const [contaId, setContaId] = useState(contas.find((c) => !pretas.has(c.platform))?.id ?? contas[0]?.id ?? "")
   const [copy, setCopy] = useState<Copy | null>(null)
   const [jobId, setJobId] = useState<string | null>(null)
@@ -126,7 +128,7 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload }: {
   const [salvando, startSalvar] = useTransition()
   const [desenhando, startArte] = useTransition()
 
-  const formato = FORMATOS[formatoId]
+  const formato = FORMATOS[formatoId] ?? FORMATOS["feed-4x5"]
   const conta = contas.find((c) => c.id === contaId)
   const aceitaTexto = conta ? !pretas.has(conta.platform) : false
   const publicaImagem = conta ? pretas.has(conta.platform) && canUpload : false

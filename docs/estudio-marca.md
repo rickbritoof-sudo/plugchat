@@ -1749,3 +1749,56 @@ Nenhum erro de console, nenhum "This page couldn't load".
 `tsc --noEmit` e `eslint` limpos. O `next build` local também passou; a primeira tentativa de
 suíte morreu em `Channel closed` / `ERR_IPC_CHANNEL_CLOSED` com `--maxWorkers=4` enquanto o dev
 server rodava na mesma máquina — concorrência, não teste vermelho.
+
+---
+
+## 17.12 O catálogo, e o formato que não existe
+
+O Estúdio abria numa lista de marcas. Quem chega sem ideia via uma grade de clientes e um
+botão "Peça" — não via **o que dá para criar**. O BestContent abre no catálogo
+(`docs/bestcontent-catalogo.md`), e essa é a diferença de entrada que foi copiada.
+
+### 17.12.1 O que a tela faz agora
+
+`/estudio` mostra, nessa ordem: título, campo livre, abas, os 19 cards, e só então as marcas.
+
+| peça | estado | formato | slides |
+|---|---|---|---|
+| Post | pronto | `feed-4x5` | 1 |
+| Carrossel | pronto | `feed-4x5` | 4 |
+| Quadrado | pronto | `feed-1x1` | 1 |
+| Panorama | pronto | `feed-191x100` | 1 |
+| Texto | pronto | `feed-4x5` | 1 |
+| Banner, Campanha, Fotos, Post editável, Adaptar | em breve | — | — |
+| Fio, E-mail, Site | em breve | — | — |
+| Vídeo, Tudo vira Reels, Música | em breve | — | — |
+| Cartaz, Flyer, Encarte | em breve | — | — |
+
+O card pronto leva a `/estudio/{marca}?formato=…&slides=…&ideia=…`. Com uma marca só, vai
+direto; com várias, cai na lista com o aviso "Escolha a marca para criar: Carrossel". O
+campo livre faz o mesmo caminho, com a ideia viajando na URL.
+
+### 17.12.2 O story não é possível — e isso é do publicador, não do Estúdio
+
+`FORMATOS` tem três proporções: 4:5, 1:1 e 1,91:1. `story-9x16` **não existe** e o job a
+recusa com `bad_format` (`jobs.test.ts`, "recusa formato inventado"). O motivo está em
+`brand-contract.ts`: o Instagram recusa qualquer mídia com razão fora de 0,8–1,91 no
+`inspectUpload`, e 9:16 mede 0,5625. Seria recusado aqui antes de a Meta ver.
+
+Por isso o card de story **não** foi copiado do BestContent: um card que promete story e
+entrega 4:5 é pior que um card ausente.
+
+### 17.12.3 O que ainda não existe no catálogo
+
+Vídeo, música e Reels dependem de portas pagas (`generate-video-plan`, 177–353 créditos por
+clipe). Ficam visíveis e apagados, como os "Em breve" deles. Quando a porta entrar, o card
+acende sem mudar a tela.
+
+### 17.12.4 Provas desta fatia
+
+- `src/lib/estudio/catalogo.ts` — 11 testes: formato sempre do contrato, id e aba resistentes
+  a lixo, 1,91:1 forçado a um slide, carrossel limitado a seis, link com e sem ideia.
+- `tsc --noEmit` limpo, `eslint` limpo, `next build` compilado.
+- `vitest src/lib/i18n src/lib/estudio src/server/estudio src/server/brand-kits`: **7 arquivos,
+  90 testes, 0 falhas**.
+

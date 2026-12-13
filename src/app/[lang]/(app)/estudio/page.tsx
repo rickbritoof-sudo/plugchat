@@ -5,12 +5,20 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { buttonVariants } from "@/components/ui/button"
 import { Page, PageHeader } from "@/components/mc/page-header"
 import { EmptyState } from "@/components/mc/feedback"
+import { Catalogo, EscolhaMarca } from "@/components/estudio/catalogo"
 import { getDb } from "@/server/db"
 import { getT, pageTitle } from "@/server/i18n"
 import { requireUser } from "@/server/session"
 import { listBrandKits, type KitView } from "@/server/brand-kits"
 import { accountChannel, accountLabel } from "@/lib/account-label"
 import { fmt } from "@/lib/i18n/locale"
+import {
+  estaPronto,
+  itemPorId,
+  linkDaPeca,
+  tipoDoFiltro,
+  type ItemCatalogo,
+} from "@/lib/estudio/catalogo"
 import type { Messages } from "@/lib/i18n"
 import { MarcaDialogo, type ContaLigavel } from "./marca-dialogo"
 
@@ -27,9 +35,23 @@ function Swatches({ cores }: { cores: KitView["colors"] }) {
   )
 }
 
-function MarcaCard({ kit, contas, t }: { kit: KitView; contas: ContaLigavel[]; t: Messages }) {
+function MarcaCard({
+  kit,
+  contas,
+  t,
+  alvo,
+  ideia,
+}: {
+  kit: KitView
+  contas: ContaLigavel[]
+  t: Messages
+  /** Set once a card (or a typed idea) was chosen: the button creates that piece. */
+  alvo: ItemCatalogo | null
+  ideia: string
+}) {
   const porId = new Map(contas.map((c) => [c.id, c]))
   const ligadas = kit.accounts.map((id) => porId.get(id)).filter((c): c is ContaLigavel => Boolean(c))
+  const criar = alvo && estaPronto(alvo) ? alvo : null
   return (
     <article className="workspace-surface flex flex-col gap-3 p-4 wrap-anywhere">
       <Swatches cores={kit.colors} />
@@ -69,7 +91,10 @@ function MarcaCard({ kit, contas, t }: { kit: KitView; contas: ContaLigavel[]; t
         <span className="text-xs text-muted-foreground">{kit.language.toUpperCase()}</span>
         <div className="flex flex-wrap items-center gap-1.5">
           <MarcaDialogo kit={kit} contas={contas} />
-          <Link href={`/estudio/${kit.id}`} className={buttonVariants({ size: "sm" })}>
+          <Link
+            href={criar ? linkDaPeca(kit.id, criar, ideia) : `/estudio/${kit.id}`}
+            className={buttonVariants({ size: "sm" })}
+          >
             <Wand2Icon />
             {t.estudio.piece}
           </Link>
@@ -79,10 +104,15 @@ function MarcaCard({ kit, contas, t }: { kit: KitView; contas: ContaLigavel[]; t
   )
 }
 
-async function Estudio() {
+async function Estudio({ searchParams }: { searchParams: PageProps<"/[lang]/estudio">["searchParams"] }) {
+  const sp = await searchParams
   const { t } = await getT()
   const user = await requireUser()
   const db = await getDb()
+
+  const filtro = tipoDoFiltro(sp.filtro)
+  const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 240) : ""
+  const tipo = itemPorId(sp.tipo)
 
   const contas = await db.query<{ id: string; username: string; platform: string }>(
     `select id, username, platform from ig_accounts
@@ -96,10 +126,16 @@ async function Estudio() {
 
   const kits = await listBrandKits(db, { userId: user.id, keyId: null, keyName: "panel" })
   const listaDeContas: ContaLigavel[] = contas.map((c) => ({ id: c.id, username: c.username, platform: c.platform }))
+  const marcas = kits.map((k) => ({ id: k.id, name: k.name }))
+  const escolhendo = Boolean(tipo || q)
 
   return (
-    <div className="grid gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="grid gap-5">
+      <Catalogo t={t} filtro={filtro} q={q} tipo={tipo} marcas={marcas} />
+
+      {escolhendo && kits.length > 1 && <EscolhaMarca t={t} tipo={tipo} q={q} />}
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
         <p className="text-xs text-muted-foreground">{fmt(t.estudio.brandCount, { n: kits.length })}</p>
         <MarcaDialogo kit={null} contas={listaDeContas} />
       </div>
@@ -109,7 +145,7 @@ async function Estudio() {
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-4">
           {kits.map((kit) => (
-            <MarcaCard key={kit.id} kit={kit} contas={listaDeContas} t={t} />
+            <MarcaCard key={kit.id} kit={kit} contas={listaDeContas} t={t} alvo={tipo} ideia={q} />
           ))}
         </div>
       )}
@@ -117,13 +153,13 @@ async function Estudio() {
   )
 }
 
-export default async function EstudioPage() {
+export default async function EstudioPage({ searchParams }: PageProps<"/[lang]/estudio">) {
   const { t } = await getT()
   return (
     <Page>
       <PageHeader title={t.estudio.title} description={t.estudio.description} />
       <Suspense fallback={<Skeleton className="h-64 bg-muted" />}>
-        <Estudio />
+        <Estudio searchParams={searchParams} />
       </Suspense>
     </Page>
   )

@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest"
+import { FORMATOS } from "@/lib/brand-contract"
+import {
+  CATALOGO,
+  FILTROS,
+  estaPronto,
+  inicialDaPeca,
+  itemPorId,
+  itensDoFiltro,
+  linkDaPeca,
+  slidesDoItem,
+  tipoDoFiltro,
+} from "./catalogo"
+
+describe("catálogo do estúdio", () => {
+  it("só oferece formato que o publicador aceita", () => {
+    for (const i of CATALOGO) {
+      if (i.formato === null) continue
+      expect(Object.hasOwn(FORMATOS, i.formato)).toBe(true)
+    }
+  })
+
+  it("tem os quatro prontos no topo, na ordem do produto", () => {
+    expect(CATALOGO.slice(0, 4).map((i) => i.id)).toEqual(["post", "carrossel", "quadrado", "panorama"])
+    expect(CATALOGO.slice(0, 4).every(estaPronto)).toBe(true)
+  })
+
+  it("não repete id", () => {
+    const ids = CATALOGO.map((i) => i.id)
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it("cada aba devolve só os seus cards", () => {
+    for (const f of FILTROS) {
+      if (f === "todos") continue
+      const lista = itensDoFiltro(f)
+      expect(lista.length).toBeGreaterThan(0)
+      expect(lista.every((i) => i.filtro === f)).toBe(true)
+    }
+    expect(itensDoFiltro("todos")).toHaveLength(CATALOGO.length)
+  })
+
+  it("lê o id da URL sem explodir com lixo", () => {
+    expect(itemPorId("post")?.id).toBe("post")
+    expect(itemPorId("story")).toBeNull()
+    expect(itemPorId(undefined)).toBeNull()
+    expect(itemPorId(42)).toBeNull()
+  })
+
+  it("lê a aba da URL sem explodir com lixo", () => {
+    expect(tipoDoFiltro("video")).toBe("video")
+    expect(tipoDoFiltro("audio")).toBe("todos")
+    expect(tipoDoFiltro(null)).toBe("todos")
+  })
+
+  it("o formato largo aceita um slide só", () => {
+    const largo = itemPorId("panorama")!
+    expect(slidesDoItem({ ...largo, slides: 5 })).toBe(1)
+    expect(slidesDoItem({ ...largo, slides: 0 })).toBe(1)
+    expect(slidesDoItem({ ...largo, slides: 99 })).toBe(1)
+  })
+
+  it("o carrossel começa com quatro slides e não passa de seis", () => {
+    const carrossel = itemPorId("carrossel")!
+    expect(carrossel.slides).toBe(4)
+    expect(slidesDoItem({ ...carrossel, slides: 9 })).toBe(6)
+  })
+
+  it("o link da peça carrega formato, slides e ideia", () => {
+    const carrossel = itemPorId("carrossel")!
+    const url = new URL(linkDaPeca("abc", carrossel, "sexta, pão quente"), "https://x.test")
+    expect(url.pathname).toBe("/estudio/abc")
+    expect(url.searchParams.get("formato")).toBe("feed-4x5")
+    expect(url.searchParams.get("slides")).toBe("4")
+    expect(url.searchParams.get("ideia")).toBe("sexta, pão quente")
+  })
+
+  it("ideia vazia não vira parâmetro", () => {
+    const post = itemPorId("post")!
+    const url = new URL(linkDaPeca("abc", post, "   "), "https://x.test")
+    expect(url.searchParams.has("ideia")).toBe(false)
+  })
+
+  it("a peça abre com o que veio da URL, e o resto cai no padrão", () => {
+    expect(inicialDaPeca({ formato: "feed-1x1", slides: "3", ideia: "  promo  " })).toEqual({
+      formato: "feed-1x1",
+      slides: 3,
+      ideia: "promo",
+    })
+    expect(inicialDaPeca({})).toEqual({ formato: "feed-4x5", slides: 1, ideia: "" })
+    expect(inicialDaPeca({ formato: "story-9x16", slides: "0" })).toEqual({
+      formato: "feed-4x5",
+      slides: 1,
+      ideia: "",
+    })
+    expect(inicialDaPeca({ formato: "feed-191x100", slides: "4" }).slides).toBe(1)
+  })
+})
