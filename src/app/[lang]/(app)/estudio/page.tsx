@@ -9,6 +9,7 @@ import { getDb } from "@/server/db"
 import { getT, pageTitle } from "@/server/i18n"
 import { requireUser } from "@/server/session"
 import { listBrandKits, type KitView } from "@/server/brand-kits"
+import { accountChannel, accountLabel } from "@/lib/account-label"
 import { fmt } from "@/lib/i18n/locale"
 import type { Messages } from "@/lib/i18n"
 import { MarcaDialogo, type ContaLigavel } from "./marca-dialogo"
@@ -18,9 +19,9 @@ export const generateMetadata = pageTitle((t) => t.estudio.title)
 /** One colour chip. A hairline ring keeps it readable on light and dark. */
 function Swatches({ cores }: { cores: KitView["colors"] }) {
   return (
-    <span className="flex items-center gap-1" aria-hidden>
-      {[cores.primary, cores.secondary, cores.accent].map((cor) => (
-        <span key={cor} className="size-3.5 rounded-full ring-1 ring-foreground/10" style={{ backgroundColor: cor }} />
+    <span className="flex h-10 overflow-hidden rounded-lg ring-1 ring-foreground/10" aria-hidden>
+      {[cores.primary, cores.secondary, cores.accent].map((cor, i) => (
+        <span key={i} className="h-full flex-1 first:flex-2" style={{ backgroundColor: cor }} />
       ))}
     </span>
   )
@@ -30,33 +31,45 @@ function MarcaCard({ kit, contas, t }: { kit: KitView; contas: ContaLigavel[]; t
   const porId = new Map(contas.map((c) => [c.id, c]))
   const ligadas = kit.accounts.map((id) => porId.get(id)).filter((c): c is ContaLigavel => Boolean(c))
   return (
-    <article className="workspace-surface grid content-start gap-3 p-4">
+    <article className="workspace-surface flex flex-col gap-3 p-4 wrap-anywhere">
+      <Swatches cores={kit.colors} />
       <div className="flex items-start justify-between gap-3">
         <div className="grid min-w-0 gap-1">
-          <h2 className="truncate text-base font-semibold">{kit.name}</h2>
+          <h2 className="text-lg font-bold">{kit.name}</h2>
           <p className="text-xs text-muted-foreground">
             {[kit.sector, kit.tone].filter(Boolean).join(" · ") || t.estudio.dialogTitle}
           </p>
         </div>
-        <Swatches cores={kit.colors} />
       </div>
 
       {kit.description && <p className="line-clamp-2 text-sm text-muted-foreground">{kit.description}</p>}
 
       <div className="grid gap-1 text-xs text-muted-foreground">
         <p>{fmt(t.estudio.formalityValue, { n: kit.formality })}</p>
-        <p>
-          {ligadas.length
-            ? ligadas.map((c) => `@${c.username}`).join(" · ")
-            : t.estudio.noAccountsLinked}
-        </p>
+        {ligadas.length > 1 ? (
+          <details>
+            <summary className="w-fit cursor-pointer py-2 font-semibold text-link hover:underline">
+              {fmt(t.estudio.accountsLinked, { n: ligadas.length })}
+            </summary>
+            <ul className="max-h-36 divide-y divide-border overflow-y-auto overscroll-contain">
+              {ligadas.map((c) => (
+                <li key={c.id} className="flex flex-wrap justify-between gap-1 py-2">
+                  <span className="font-medium text-foreground">{accountLabel(c.username, c.platform)}</span>
+                  {accountChannel(c.platform)}
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : (
+          <p>{ligadas.length ? accountLabel(ligadas[0].username, ligadas[0].platform) : t.estudio.noAccountsLinked}</p>
+        )}
       </div>
 
-      <div className="flex items-center justify-between gap-2 pt-1">
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
         <span className="text-xs text-muted-foreground">{kit.language.toUpperCase()}</span>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <MarcaDialogo kit={kit} contas={contas} />
-          <Link href={`/estudio/${kit.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+          <Link href={`/estudio/${kit.id}`} className={buttonVariants({ size: "sm" })}>
             <Wand2Icon />
             {t.estudio.piece}
           </Link>
@@ -94,7 +107,7 @@ async function Estudio() {
       {kits.length === 0 ? (
         <EmptyState icon={PaletteIcon} title={t.estudio.emptyTitle} description={t.estudio.emptyText} />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-4">
           {kits.map((kit) => (
             <MarcaCard key={kit.id} kit={kit} contas={listaDeContas} t={t} />
           ))}

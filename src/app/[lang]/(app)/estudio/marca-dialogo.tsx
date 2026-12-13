@@ -10,6 +10,8 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { AccountDirectory } from "@/components/mc/account-picker"
+import { accountChannel, accountLabel } from "@/lib/account-label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { useT } from "@/components/i18n"
@@ -206,7 +208,7 @@ function Corpo({ kit, contas, onDone }: { kit: KitInicial | null; contas: ContaL
 
   return (
     <Tabs defaultValue="identidade" className="min-h-0">
-      <TabsList className="w-full">
+      <TabsList className="grid w-full grid-cols-2 rounded-lg group-data-horizontal/tabs:h-auto sm:grid-cols-4 [&>button]:min-h-10">
         <TabsTrigger value="identidade">{t.estudio.tabIdentity}</TabsTrigger>
         <TabsTrigger value="voz">{t.estudio.tabVoice}</TabsTrigger>
         <TabsTrigger value="visual">{t.estudio.tabVisual}</TabsTrigger>
@@ -379,32 +381,28 @@ function Corpo({ kit, contas, onDone }: { kit: KitInicial | null; contas: ContaL
             {contas.length === 0 ? (
               <p className="rounded-xl bg-muted px-3 py-2 text-sm text-muted-foreground">{t.estudio.accountsEmpty}</p>
             ) : (
-              <ul className="grid gap-1.5 sm:grid-cols-2">
-                {contas.map((c) => {
-                  const marcada = form.accountIds.includes(c.id)
-                  return (
-                    <li key={c.id}>
-                      <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border px-3 py-2 text-sm hover:bg-muted">
-                        <Checkbox checked={marcada}
-                          onCheckedChange={(v) => set("accountIds", v
-                            ? [...form.accountIds, c.id]
-                            : form.accountIds.filter((x) => x !== c.id))} />
-                        <span className="grid min-w-0">
-                          <span className="truncate font-medium">@{c.username}</span>
-                          <span className="text-xs text-muted-foreground">{c.platform}</span>
-                        </span>
-                      </label>
-                    </li>
-                  )
-                })}
-              </ul>
+              <AccountDirectory accounts={contas.map((c) => ({
+                id: c.id,
+                platform: accountChannel(c.platform),
+                label: accountLabel(c.username, c.platform),
+                content: (
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted has-checked:border-brand/40 has-checked:bg-brand-subtle">
+                    <Checkbox checked={form.accountIds.includes(c.id)}
+                      onCheckedChange={(v) => set("accountIds", v
+                        ? [...form.accountIds, c.id]
+                        : form.accountIds.filter((x) => x !== c.id))} />
+                    <span className="min-w-0 flex-1 font-medium wrap-anywhere">{accountLabel(c.username, c.platform)}</span>
+                    <span className="text-xs text-muted-foreground">{accountChannel(c.platform)}</span>
+                  </label>
+                ),
+              }))} />
             )}
             <p className="text-xs text-muted-foreground">{t.estudio.limitHint}</p>
           </div>
         </TabsContent>
       </div>
 
-      <DialogFooter className="mt-2">
+      <DialogFooter className="mt-2 flex-wrap">
         {kit && (
           <Button variant="ghost" className="mr-auto text-destructive" disabled={pending}
             onClick={() => confirm(t.estudio.archiveConfirm) && rodar(() => arquivarMarcaAction(kit.id))}>

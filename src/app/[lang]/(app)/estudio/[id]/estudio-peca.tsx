@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { useT } from "@/components/i18n"
 import { FORMATOS, type Copy, type Marca } from "@/lib/brand-contract"
 import { compor, contraste } from "@/lib/estudio/compose"
+import { accountChannel, accountLabel } from "@/lib/account-label"
 import { fmt } from "@/lib/i18n/locale"
 import { criarPecaAction, descartarUploadAction, gerarArteAction, iniciarUploadAction, reivindicarUploadAction, salvarImagemAction, salvarRascunhoAction } from "./acoes"
 
@@ -239,17 +240,17 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload }: {
     })
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(200px,240px)_minmax(0,1fr)_minmax(280px,360px)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-2 xl:grid-cols-[14rem_minmax(0,1fr)_minmax(18rem,22rem)]">
       {/* Brand: what the model already knows. Read-only here; the dialog edits it. */}
-      <aside className="grid content-start gap-3">
+      <aside className="grid min-w-0 content-start gap-3 wrap-anywhere lg:col-span-2 lg:grid-cols-2 xl:col-span-1 xl:grid-cols-1">
         <div className="workspace-surface grid gap-2 p-4">
           <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t.estudio.brandTitle}</p>
-          <p className="text-base font-semibold">{kit.name}</p>
+          <p className="text-base font-bold">{kit.name}</p>
           {kit.sector && <p className="text-xs text-muted-foreground">{kit.sector}</p>}
           {kit.description && <p className="text-sm text-muted-foreground">{kit.description}</p>}
           <div className="flex items-center gap-1.5 pt-1" aria-hidden>
-            {[kit.colors.primary, kit.colors.secondary, kit.colors.accent].map((cor) => (
-              <span key={cor} className="size-4 rounded-full ring-1 ring-foreground/10" style={{ backgroundColor: cor }} />
+            {[kit.colors.primary, kit.colors.secondary, kit.colors.accent].map((cor, i) => (
+              <span key={i} className="size-4 rounded-full ring-1 ring-foreground/10" style={{ backgroundColor: cor }} />
             ))}
           </div>
           <p className="text-xs text-muted-foreground">{fmt(t.estudio.formalityValue, { n: kit.formality })}</p>
@@ -257,22 +258,19 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload }: {
         </div>
 
         <div className="workspace-surface grid gap-2 p-4">
-          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t.estudio.accounts}</p>
-          <ul className="grid gap-1 text-sm">
+          <Label htmlFor="studio-account">{t.estudio.tabAccounts}</Label>
+          <select
+            id="studio-account"
+            className="min-h-11 w-full min-w-0 truncate rounded-md border border-input bg-card px-2 text-sm font-medium"
+            value={contaId}
+            disabled={!contas.length}
+            onChange={(event) => setContaId(event.target.value)}
+          >
+            {!contas.length && <option value="">{t.estudio.noAccountsLinked}</option>}
             {contas.map((c) => (
-              <li key={c.id}>
-                <button
-                  type="button"
-                  onClick={() => setContaId(c.id)}
-                  className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-muted aria-[pressed=true]:bg-muted"
-                  aria-pressed={c.id === contaId}
-                >
-                  <span className="truncate">@{c.username}</span>
-                  <span className="text-xs text-muted-foreground">{c.platform}</span>
-                </button>
-              </li>
+              <option key={c.id} value={c.id}>{accountLabel(c.username, c.platform)} · {accountChannel(c.platform)}</option>
             ))}
-          </ul>
+          </select>
           {!aceitaTexto && !publicaImagem && <p className="text-xs text-muted-foreground">{t.estudio.imageOnly}</p>}
         </div>
 
@@ -280,7 +278,7 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload }: {
       </aside>
 
       {/* The piece: the JPEG once it exists, the CSS stand-in until then. */}
-      <section className="grid content-start justify-items-center gap-3">
+      <section className="grid min-w-0 content-start justify-items-center gap-3">
         {copy && media.length ? (
           <PecaCanvas marca={kit} copy={copy} formatoId={formatoId} indice={indice} foto={media[0]} />
         ) : (
@@ -303,7 +301,7 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload }: {
               key={f.id}
               type="button"
               onClick={() => { setFormatoId(f.id); if (f.ratio === "1.91:1") setSlides(1) }}
-              className="rounded-full px-3 py-1 text-xs font-medium text-muted-foreground data-[on=true]:bg-background data-[on=true]:text-foreground data-[on=true]:shadow-sm"
+              className="min-h-10 rounded-full px-3 py-1 text-xs font-medium text-muted-foreground data-[on=true]:bg-background data-[on=true]:text-foreground data-[on=true]:shadow-sm"
               data-on={f.id === formatoId}
               aria-pressed={f.id === formatoId}
             >
@@ -328,13 +326,14 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload }: {
       </section>
 
       {/* Copy: the door's answer, editable, then the draft. */}
-      <section className="grid content-start gap-3">
+      <section className="workspace-surface grid content-start gap-4 p-4">
         <div className="grid gap-1.5">
           <Label htmlFor="ideia">{t.estudio.idea}</Label>
           <Textarea id="ideia" value={ideia} maxLength={600} placeholder={t.estudio.ideaPlaceholder}
             onChange={(e) => setIdeia(e.target.value)} className="min-h-20" />
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1">
+          <p id="studio-slides" className="mt-2 text-sm font-medium">{t.estudio.slideCount}</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div role="group" aria-labelledby="studio-slides" className="flex items-center gap-1">
               {[1, 2, 3].map((n) => (
                 <Button key={n} type="button" size="sm" variant={slides === n ? "default" : "outline"}
                   onClick={() => setSlides(n)} aria-pressed={slides === n}
