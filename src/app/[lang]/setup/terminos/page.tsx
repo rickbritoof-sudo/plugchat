@@ -2,7 +2,6 @@ import { Suspense } from "react"
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { connection } from "next/server"
-import { Aurora } from "@/components/mc/aurora"
 import { Logo } from "@/components/mc/logo"
 import { TermsBody } from "@/components/mc/terms"
 import { Button } from "@/components/ui/button"
@@ -42,11 +41,10 @@ export default async function AcceptTermsPage() {
   const { t } = await getT()
   return (
     <main className="relative isolate grid min-h-svh place-items-center px-4 py-10">
-      <Aurora />
-      <div className="grid w-full max-w-2xl gap-5 rounded-xl bg-card p-6 shadow-pop sm:p-8">
+      <div className="grid w-full max-w-2xl gap-5 rounded-xl bg-card p-6 border border-border shadow-card sm:p-8">
         <Logo />
         <div className="grid gap-1">
-          <h1 className="text-xl">{t.auth.termsTitle}</h1>
+          <h1 className="text-2xl font-bold">{t.auth.termsTitle}</h1>
           <p className="text-sm text-muted-foreground">{t.auth.termsText}</p>
         </div>
         <Suspense fallback={<div className="h-96" />}>

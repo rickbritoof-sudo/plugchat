@@ -3,7 +3,7 @@ import { defineMessages } from "../define"
 export const product = defineMessages({
   es: {
     title: "Atiende y publica con Plugchat",
-    headline: "De la primera conversación a la próxima publicación.",
+    headline: "De la primera <em>conversación</em> a la próxima publicación.",
     intro: "Automatiza respuestas, organiza tus contactos y programa contenido desde el mismo lugar.",
     demoLink: "Ver demostración",
     signIn: "Entrar en Plugchat",
@@ -14,6 +14,8 @@ export const product = defineMessages({
     crm: "Contactos",
     publishing: "Agenda",
     flowTitle: "Comentarios que abren conversaciones",
+    exampleComment: "¡INFO! ¿Me pasas el catálogo?",
+    exampleDm: "¡Hola, Clara! Aquí tienes nuestro catálogo.",
     trigger: "Alguien comenta «INFO» en Instagram",
     reply: "Plugchat envía un mensaje directo",
     capture: "El contacto aparece en el CRM",
@@ -37,7 +39,7 @@ export const product = defineMessages({
   },
   en: {
     title: "Manage conversations and posts with Plugchat",
-    headline: "From your first conversation to your next post.",
+    headline: "From your first <em>conversation</em> to your next post.",
     intro: "Automate replies, organize your contacts, and schedule content in one place.",
     demoLink: "See the demo",
     signIn: "Sign in to Plugchat",
@@ -48,6 +50,8 @@ export const product = defineMessages({
     crm: "Contacts",
     publishing: "Schedule",
     flowTitle: "Comments that start conversations",
+    exampleComment: "INFO! Can I see the catalog?",
+    exampleDm: "Hi Clara! Here’s our catalog.",
     trigger: "Someone comments “INFO” on Instagram",
     reply: "Plugchat sends a direct message",
     capture: "The contact appears in the CRM",
@@ -71,7 +75,7 @@ export const product = defineMessages({
   },
   pt: {
     title: "Atenda e publique com o Plugchat",
-    headline: "Da primeira conversa ao próximo post.",
+    headline: "Da primeira <em>conversa</em> ao próximo post.",
     intro: "Automatize respostas, organize seus contatos e agende conteúdo no mesmo lugar.",
     demoLink: "Ver demonstração",
     signIn: "Entrar no Plugchat",
@@ -82,6 +86,8 @@ export const product = defineMessages({
     crm: "Contatos",
     publishing: "Agenda",
     flowTitle: "Comentários que viram conversas",
+    exampleComment: "INFO! Pode me mandar o catálogo?",
+    exampleDm: "Oi, Clara! Aqui está nosso catálogo.",
     trigger: "Alguém comenta “INFO” no Instagram",
     reply: "O Plugchat envia uma mensagem direta",
     capture: "O contato aparece no CRM",

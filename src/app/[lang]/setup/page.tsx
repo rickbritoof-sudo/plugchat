@@ -2,7 +2,6 @@ import { Suspense } from "react"
 import { redirect } from "next/navigation"
 import { connection } from "next/server"
 import { MessageCircleIcon, ShieldCheckIcon, SparklesIcon, ZapIcon } from "lucide-react"
-import { Aurora } from "@/components/mc/aurora"
 import { Logo } from "@/components/mc/logo"
 import { TermsBody } from "@/components/mc/terms"
 import type { Messages } from "@/lib/i18n"
@@ -22,7 +21,7 @@ const steps = (t: Messages["auth"]) => [
 
 function Terms({ locale, t }: { locale: Locale; t: Messages["auth"] }) {
   return (
-    <div className="grid gap-3 rounded-md border border-border bg-subtle p-4">
+    <div className="grid gap-3 rounded-md border border-border bg-background p-4">
       <p className="text-sm font-semibold">{t.beforeYouStart}</p>
       <div className="max-h-72 overflow-y-auto rounded-sm border border-border bg-card p-4">
         <TermsBody locale={locale} />
@@ -41,13 +40,12 @@ export default async function SetupPage() {
   const { locale, t: all } = await getT()
   const t = all.auth
   return (
-    <main className="relative isolate grid min-h-svh lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-      <Aurora strong />
+    <main className="mx-auto grid min-h-svh max-w-7xl lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <section className="hidden flex-col justify-between gap-10 p-10 lg:flex xl:p-14">
         <Logo size="lg" />
         <div className="grid max-w-md gap-8">
           <div className="grid gap-3">
-            <p className="inline-flex w-fit items-center gap-1.5 rounded-pill bg-card/70 px-3 py-1 text-xs font-semibold text-on-brand-subtle shadow-card backdrop-blur">
+            <p className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-link">
               <SparklesIcon className="size-3.5" aria-hidden /> {t.threeSteps}
             </p>
             <h1 className="text-[2.5rem] leading-[1.1] font-extrabold tracking-tight">
@@ -59,7 +57,7 @@ export default async function SetupPage() {
           </div>
           <ol className="grid gap-3">
             {steps(t).map((s, i) => (
-              <li key={s.title} className="flex items-start gap-3 rounded-lg bg-card/70 p-3 shadow-card backdrop-blur">
+              <li key={s.title} className="flex items-start gap-3 border-t border-border py-4">
                 <span className="grid size-9 shrink-0 place-items-center rounded-md bg-brand-subtle text-on-brand-subtle">
                   <s.icon className="size-4" aria-hidden />
                 </span>
@@ -77,7 +75,7 @@ export default async function SetupPage() {
       </section>
 
       <section className="grid place-items-center px-4 py-10 sm:px-8">
-        <div className="grid w-full max-w-lg gap-6 rounded-xl bg-card p-6 shadow-pop sm:p-8">
+        <div className="grid w-full max-w-lg gap-6 rounded-xl bg-card p-6 border border-border shadow-card sm:p-8">
           <div className="lg:hidden">
             <Logo />
           </div>
