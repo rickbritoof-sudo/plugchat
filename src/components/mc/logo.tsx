@@ -28,12 +28,12 @@ export function LogoMark({ className }: { className?: string }) {
 export function Logo({ className, size = "md" }: { className?: string; size?: "sm" | "md" | "lg" }) {
   return (
     <span className={cn("inline-flex select-none items-center gap-2 leading-none", className)} aria-label="Plugchat">
-      <LogoMark className={cn(size === "sm" && "size-7", size === "md" && "size-8", size === "lg" && "size-12")} />
+      <LogoMark className={cn(size === "sm" && "size-8", size === "md" && "size-8", size === "lg" && "size-12")} />
       <span
         aria-hidden
         className={cn(
-          "font-extrabold tracking-[-0.045em] text-foreground",
-          size === "sm" && "text-lg",
+          "font-heading font-extrabold tracking-[-0.046em] text-foreground",
+          size === "sm" && "text-xl",
           size === "md" && "text-[1.375rem]",
           size === "lg" && "text-[2.25rem]",
         )}

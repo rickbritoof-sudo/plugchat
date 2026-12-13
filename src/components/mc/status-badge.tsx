@@ -36,12 +36,12 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex h-5 items-center gap-1.5 rounded-pill px-2 text-xs font-medium whitespace-nowrap",
+        "inline-flex min-h-6 max-w-full items-center gap-1.5 rounded-pill px-2.5 py-1 text-xs font-medium whitespace-normal wrap-anywhere",
         s.className,
         className,
       )}
     >
-      <span className={cn("size-1.5 rounded-full", s.dot)} aria-hidden />
+      <span className={cn("size-1.5 shrink-0 rounded-full", s.dot)} aria-hidden />
       {label ?? getMessages(locale).ui[LABEL[status]]}
     </span>
   )

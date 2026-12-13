@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Instrument_Serif, Manrope } from "next/font/google";
+import { Inter, Instrument_Serif, Plus_Jakarta_Sans } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { I18nProvider } from "@/components/i18n";
@@ -12,8 +12,8 @@ const inter = Inter({
   subsets: ["latin"],
 });
 
-const manrope = Manrope({
-  variable: "--font-manrope",
+const jakarta = Plus_Jakarta_Sans({
+  variable: "--font-jakarta",
   subsets: ["latin"],
   weight: ["600", "700", "800"],
 });
@@ -43,7 +43,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
   const { locale, t } = await getT();
   return (
-    <html lang={locale} className={`${inter.variable} ${manrope.variable} ${instrument.variable} h-full`}>
+    <html lang={locale} className={`${inter.variable} ${jakarta.variable} ${instrument.variable} h-full`}>
       <body className="min-h-full">
         <I18nProvider locale={locale} messages={t}>
           <TooltipProvider delay={300}>{children}</TooltipProvider>

@@ -5,13 +5,13 @@ import { cn } from "cn"
 
 // Sizes: sm 32 · md 40 · lg 48
 const buttonVariants = cva(
-  "group/button relative inline-flex shrink-0 items-center justify-center rounded-full border border-transparent bg-clip-padding text-sm font-semibold whitespace-nowrap transition-all outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:not-aria-[haspopup]:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button relative inline-flex max-w-full min-w-0 items-center justify-center rounded-[0.7rem] border border-transparent bg-clip-padding text-sm text-center font-semibold whitespace-normal wrap-anywhere transition-[background-color,border-color,color,box-shadow,transform] duration-150 outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:not-aria-[haspopup]:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary-hover",
+        default: "bg-primary text-primary-foreground shadow-[inset_0_1px_0_#ffffff35,0_2px_4px_#2149aa20] hover:bg-primary-hover hover:shadow-[0_4px_10px_#2149aa30]",
         outline:
-          "border-border bg-card text-foreground hover:bg-muted aria-expanded:bg-muted",
+          "border-border bg-card text-foreground shadow-xs hover:border-brand/35 hover:bg-brand-subtle/60 aria-expanded:bg-muted",
         secondary:
           "bg-muted text-foreground hover:bg-border aria-expanded:bg-border",
         ghost: "text-foreground hover:bg-muted aria-expanded:bg-muted",
@@ -19,12 +19,12 @@ const buttonVariants = cva(
         link: "text-link underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-10 gap-2 px-4",
-        sm: "h-8 gap-1.5 px-3 text-xs [&_svg:not([class*='size-'])]:size-3.5",
-        lg: "h-12 gap-2 px-5 text-base",
-        icon: "size-10",
-        "icon-sm": "size-8",
-        "icon-lg": "size-12",
+        default: "min-h-10 gap-2 px-4 py-2 max-md:min-h-11",
+        sm: "min-h-8 gap-1.5 rounded-[0.6rem] px-3 py-1.5 text-[0.8125rem] leading-snug max-md:min-h-10 [&_svg:not([class*='size-'])]:size-3.5",
+        lg: "min-h-11 gap-2 px-5 py-2.5 text-sm",
+        icon: "size-10 shrink-0",
+        "icon-sm": "size-8 shrink-0",
+        "icon-lg": "size-12 shrink-0",
       },
     },
     defaultVariants: {

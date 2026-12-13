@@ -37,10 +37,10 @@ export function OpsPanel({
 }) {
   const headingId = id ? `${id}-title` : undefined
   return (
-    <section id={id} aria-labelledby={headingId} className={cn("min-w-0 overflow-hidden rounded-xl border border-border bg-card", className)}>
+    <section id={id} aria-labelledby={headingId} className={cn("workspace-surface overflow-hidden", className)}>
       <header
         className={cn(
-          "flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border px-4 py-2.5",
+          "flex min-h-13 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-border px-4 py-3 sm:px-5",
           tone === "amber" && "border-warning/20 bg-warning-subtle",
           tone === "red" && "border-destructive/20 bg-danger-subtle",
           tone === "green" && "border-success/20 bg-success-subtle",
@@ -54,7 +54,7 @@ export function OpsPanel({
           {action}
         </div>
       </header>
-      <div className="px-4 py-3.5">{children}</div>
+      <div className="px-4 py-4 sm:px-5">{children}</div>
     </section>
   )
 }
@@ -99,7 +99,7 @@ export function OpsSection({
 /** Header stat: a number with a quiet label, separated by a hairline. */
 export function OpsStat({ label, value, tone }: { label: string; value: ReactNode; tone?: OpsTone }) {
   return (
-    <div className="grid min-w-0 flex-1 content-between gap-1 px-3.5 py-3">
+    <div className="grid min-w-0 flex-1 basis-36 content-between gap-1 px-3.5 py-3">
       <span className="text-xs leading-snug font-medium wrap-anywhere text-muted-foreground">{label}</span>
       <span
         className={cn(
@@ -146,7 +146,7 @@ export function OpsPill({
     <span
       title={title}
       className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.6875rem] leading-normal font-medium whitespace-nowrap",
+        "inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs leading-normal font-medium whitespace-normal wrap-anywhere",
         TONE[tone],
         className,
       )}

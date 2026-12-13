@@ -126,7 +126,7 @@ export function SideNav({ username, picture, email, unread, logout, current }: T
     <div className="workspace-nav grid gap-4">
       {NAV_GROUPS.map((g) => (
         <div key={g.label}>
-          <p className="px-3 pb-1.5 text-[0.6875rem] font-semibold tracking-[0.07em] text-muted-foreground uppercase">{t.common[g.label]}</p>
+          <p className="px-3 pb-1.5 text-[0.6875rem] font-semibold tracking-[.095em] text-muted-foreground uppercase">{t.common[g.label]}</p>
           <ul className="grid gap-0.5">
             {g.items.map((item) => {
               const active = isActive(item.href, here)
@@ -137,11 +137,11 @@ export function SideNav({ username, picture, email, unread, logout, current }: T
                     onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground md:min-h-9 motion-safe:transition-colors",
+                      "pc-nav-item flex min-h-11 items-center gap-3 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-muted hover:text-foreground md:min-h-10 motion-safe:transition-colors",
                       active && "bg-brand-subtle font-semibold text-on-brand-subtle hover:bg-brand-subtle hover:text-on-brand-subtle",
                     )}
                   >
-                    <item.icon className="size-4 shrink-0" aria-hidden />
+                    <item.icon strokeWidth={active ? 2.1 : 1.75} className="size-[18px] shrink-0" aria-hidden />
                     <span className="min-w-0 flex-1">{t.common[item.label]}</span>
                     {item.href === "/inbox" && <Badge n={unread} />}
                   </Link>
@@ -176,7 +176,7 @@ export function SideNav({ username, picture, email, unread, logout, current }: T
           {picture && <AvatarImage src={picture} alt="" />}
           <AvatarFallback>{username.replace(/^@/, "").slice(0, 1).toUpperCase()}</AvatarFallback>
         </Avatar>
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold">{username}</span>
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold" title={username}>{username}</span>
         <ChevronDownIcon className="size-4 text-muted-foreground" aria-hidden />
         <span className="sr-only">{t.common.accountMenu}</span>
       </DropdownMenuTrigger>
@@ -184,7 +184,7 @@ export function SideNav({ username, picture, email, unread, logout, current }: T
         <DropdownMenuGroup>
           <DropdownMenuLabel>
             <span className="block truncate text-sm font-semibold text-foreground">{username}</span>
-            <span className="block truncate text-xs font-normal">{email}</span>
+            <span className="block truncate text-xs font-normal" title={email}>{email}</span>
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
@@ -205,7 +205,7 @@ export function SideNav({ username, picture, email, unread, logout, current }: T
       <aside className="sticky top-0 hidden h-svh w-[var(--tk-layout-sidebar)] shrink-0 flex-col border-r border-border bg-card md:flex">
         <div className="flex h-[var(--tk-layout-header)] shrink-0 items-center border-b border-border/70 px-5">
           <Link href="/" aria-label={t.common.goHome} className="rounded-sm">
-            <Logo size="sm" />
+            <Logo size="md" />
           </Link>
         </div>
         <nav aria-label={t.common.navMain} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 [scrollbar-width:thin]">
