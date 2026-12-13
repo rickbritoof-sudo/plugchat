@@ -2,7 +2,6 @@ import Link from "next/link"
 import { Suspense } from "react"
 import {
   ArrowRightIcon,
-  CheckIcon,
   ImageIcon,
   InboxIcon,
   LinkIcon,
@@ -22,7 +21,6 @@ import { weekBars } from "@/lib/home-week"
 import { daysLeft, num } from "@/lib/format"
 import { fmt } from "@/lib/i18n/locale"
 import { rich } from "@/lib/i18n/rich"
-import { cn } from "@/lib/utils"
 import { getT, pageTitle } from "@/server/i18n"
 import { funnel, homeSummary, homeWeek, listAccounts, unreadTotal } from "@/server/queries"
 import { requireUser } from "@/server/session"
@@ -68,9 +66,7 @@ async function Overview() {
   return (
     <>
       <HomeHero
-        badge={t.startHere}
         title={rich(fmt(t.hello, { name: firstName }), { name: (name) => <span className="fc-accent">{name}</span> })}
-        intro={t.heroText}
         channels={
           <Link href="/conectar" className="inline-flex min-h-11 items-center gap-1.5 hover:text-foreground hover:underline">
             {fmt(summary.accounts === 1 ? t.channelsOne : t.channelsOther, { n: metric(summary.accounts) })}
@@ -100,7 +96,6 @@ async function Overview() {
             </Link>
           )
         }
-        progress={{ done, total: steps.length, label: progressLabel, caption: t.progress }}
       />
 
       {attention > 0 && (
@@ -111,77 +106,27 @@ async function Overview() {
         />
       )}
 
-      <section aria-label={t.shortcuts} className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-        {shortcuts.map(({ href, title, text, icon, count }) => (
-          <ActionTile
-            key={href}
-            href={href}
-            icon={icon}
-            title={title}
-            text={text}
-            badge={
-              count ? (
-                <span className="rounded-pill bg-brand-subtle px-2 py-0.5 text-[0.6875rem] leading-normal font-semibold text-on-brand-subtle tabular-nums">
-                  {metric(count)}
-                  <span className="sr-only">{all.common.unreadSr}</span>
-                </span>
-              ) : undefined
-            }
-          />
-        ))}
+      <section aria-labelledby="week-summary" className="grid min-w-0 gap-3">
+        <h2 id="week-summary" className="text-lg font-bold">{t.weekTitle}</h2>
+        <div className="workspace-surface grid grid-cols-2 gap-px overflow-hidden bg-border lg:grid-cols-4">
+          {stats.map(({ label, count, icon }) => (
+            <MetricTile
+              key={label}
+              icon={icon}
+              label={label}
+              value={metric(count ?? 0)}
+              share={Math.round(((count ?? 0) / busiest) * 100)}
+            />
+          ))}
+        </div>
       </section>
 
-      <section aria-label={t.weekTitle} className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        {stats.map(({ label, count, icon }) => (
-          <MetricTile
-            key={label}
-            icon={icon}
-            label={label}
-            value={metric(count ?? 0)}
-            share={Math.round(((count ?? 0) / busiest) * 100)}
-          />
-        ))}
-      </section>
-
-      <div className="grid gap-5 lg:grid-cols-2">
-        <OpsPanel id="home-next" title={t.stepsTitle} meta={progressLabel}>
-          <ol className="grid">
-            {steps.map((step, index) => (
-              <li
-                key={step.title}
-                className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 border-b border-border py-2.5 first:pt-0 last:border-0 last:pb-0 sm:grid-cols-[auto_minmax(0,1fr)_auto]"
-              >
-                <span
-                  className={cn(
-                    "mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border text-[0.625rem] leading-none font-semibold tabular-nums",
-                    step.done ? "border-success/30 bg-success-subtle text-success" : "border-border text-muted-foreground",
-                  )}
-                >
-                  {step.done ? <CheckIcon className="size-3" aria-hidden /> : index + 1}
-                </span>
-                <div className="grid min-w-0 gap-0.5">
-                  <span className={cn("text-sm font-medium", step.done && "text-muted-foreground")}>{step.title}</span>
-                  {!step.done && <span className="text-xs leading-snug text-muted-foreground">{step.text}</span>}
-                </div>
-                {!step.done && step.href && (
-                  <Link
-                    href={step.href}
-                    className="col-start-2 inline-flex min-h-9 w-fit items-center gap-1 rounded-pill px-2 text-xs font-semibold text-link hover:bg-brand-subtle/60 sm:col-start-3 sm:row-start-1 sm:self-center"
-                  >
-                    {step.action}
-                    <ArrowRightIcon className="size-3.5" aria-hidden />
-                  </Link>
-                )}
-              </li>
-            ))}
-          </ol>
-        </OpsPanel>
-
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(18rem,1fr)] xl:gap-6">
         <OpsPanel
           id="home-week"
-          title={t.weekTitle}
+          title={t.dailyEvents}
           action={
-            <Link href="/painel" className="inline-flex min-h-9 items-center text-xs font-medium text-link hover:underline">
+            <Link href="/painel" className="inline-flex min-h-11 items-center text-sm font-medium text-link hover:underline">
               {t.openDashboard}
             </Link>
           }
@@ -195,7 +140,59 @@ async function Overview() {
             caption={t.weekTitle}
           />
         </OpsPanel>
+        <nav aria-label={t.shortcuts} className="workspace-surface grid gap-0.5 p-2 sm:grid-cols-2 lg:grid-cols-1">
+          {shortcuts.map(({ href, title, text, icon, count }) => (
+            <ActionTile
+              key={href}
+              href={href}
+              icon={icon}
+              title={title}
+              text={text}
+              badge={
+                count ? (
+                  <span className="rounded-pill bg-brand-subtle px-2 py-0.5 text-[0.6875rem] leading-normal font-semibold text-on-brand-subtle tabular-nums">
+                    {metric(count)}
+                    <span className="sr-only">{all.common.unreadSr}</span>
+                  </span>
+                ) : undefined
+              }
+            />
+          ))}
+        </nav>
       </div>
+
+      {next && (
+        <OpsPanel id="home-next" title={t.stepsTitle} meta={<span className="flex flex-wrap items-center gap-2">
+          <progress value={done} max={steps.length} aria-label={t.progress} className="h-2 w-20 appearance-none overflow-hidden rounded-full bg-subtle accent-brand [&::-moz-progress-bar]:bg-brand [&::-webkit-progress-bar]:bg-subtle [&::-webkit-progress-value]:bg-brand" />
+          {progressLabel}
+        </span>}>
+          <ol className="grid">
+            {steps.map((step, index) => step.done ? null : (
+              <li
+                key={step.title}
+                className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 border-b border-border py-2.5 first:pt-0 last:border-0 last:pb-0 sm:grid-cols-[auto_minmax(0,1fr)_auto]"
+              >
+                <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border border-border text-xs font-semibold text-muted-foreground tabular-nums">
+                  {index + 1}
+                </span>
+                <div className="grid min-w-0 gap-0.5">
+                  <span className="text-sm font-medium">{step.title}</span>
+                  <span className="text-xs leading-snug text-muted-foreground">{step.text}</span>
+                </div>
+                {step.href && (
+                  <Link
+                    href={step.href}
+                    className="col-start-2 inline-flex min-h-9 w-fit items-center gap-1 rounded-pill px-2 text-xs font-semibold text-link hover:bg-brand-subtle/60 sm:col-start-3 sm:row-start-1 sm:self-center"
+                  >
+                    {step.action}
+                    <ArrowRightIcon className="size-3.5" aria-hidden />
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ol>
+        </OpsPanel>
+      )}
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-border">
         <Link href="/automations/plantillas" className="inline-flex min-h-11 items-center text-sm font-semibold text-link hover:underline">{t.allTemplates}</Link>
