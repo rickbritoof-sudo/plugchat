@@ -4,6 +4,7 @@ import Link from "next/link"
 import { Popover } from "@base-ui/react/popover"
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, ChevronsUpDownIcon, SearchIcon } from "lucide-react"
 import { useRef, useState, type ReactNode } from "react"
+import { ChannelBadge } from "@/components/mc/channel-icons"
 import { useT } from "@/components/i18n"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -82,6 +83,14 @@ function AccountResults<T extends Entry>({
   )
 }
 
+function PlatformIcon({ name }: { name?: string }) {
+  const channel = name?.toLowerCase()
+  if (channel === "facebook" || channel === "instagram" || channel === "whatsapp" || channel === "threads") {
+    return <ChannelBadge channel={channel} />
+  }
+  return null
+}
+
 export function AccountPicker({ accounts, currentId }: { accounts: AccountLink[]; currentId: string }) {
   const { t } = useT()
   const [open, setOpen] = useState(false)
@@ -90,15 +99,16 @@ export function AccountPicker({ accounts, currentId }: { accounts: AccountLink[]
   if (!current) return null
   const caption = (
     <span className="grid min-w-0 gap-0.5">
-      <span className="truncate font-semibold">{current.label}</span>
+      <span className="max-w-full truncate font-semibold" title={current.label}>{current.label}</span>
       {current.platform && <span className="truncate text-xs font-normal text-muted-foreground">{current.platform}</span>}
     </span>
   )
-  if (accounts.length === 1) return <div className="min-w-0 px-1 text-sm">{caption}</div>
+  if (accounts.length === 1) return <div className="flex min-w-0 items-center gap-2 px-1 text-sm"><PlatformIcon name={current.platform} />{caption}</div>
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger className={cn(buttonVariants({ variant: "outline" }), "h-auto min-h-11 w-fit max-w-full gap-4 px-3 py-1.5 text-left")}>
+      <Popover.Trigger className={cn(buttonVariants({ variant: "outline" }), "h-auto min-h-11 w-fit max-w-full gap-2.5 px-3 py-1.5 text-left sm:max-w-80")}>
         <span className="sr-only">{t.common.chooseAccount}</span>
+        <PlatformIcon name={current.platform} />
         {caption}
         <ChevronsUpDownIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       </Popover.Trigger>
@@ -122,8 +132,9 @@ export function AccountPicker({ accounts, currentId }: { accounts: AccountLink[]
                   aria-current={account.id === currentId ? "page" : undefined}
                   className="flex min-h-11 items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-muted aria-[current=page]:bg-brand-subtle"
                 >
+                  <PlatformIcon name={account.platform} />
                   <span className="grid min-w-0 flex-1 gap-0.5">
-                    <span className="truncate font-medium">{account.label}</span>
+                    <span className="font-medium wrap-anywhere">{account.label}</span>
                     {account.platform && <span className="text-xs text-muted-foreground">{account.platform}</span>}
                   </span>
                   {account.id === currentId && <CheckIcon className="size-4 shrink-0" aria-hidden />}

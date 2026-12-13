@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { Suspense } from "react"
-import { BookmarkIcon, CalendarClockIcon, ClockIcon, EyeIcon, HeartIcon, ImageIcon, MessageCircleIcon, RadioIcon, SendIcon, UsersIcon } from "lucide-react"
+import { BookmarkIcon, CalendarDaysIcon, LayoutGridIcon, PanelsTopLeftIcon, CalendarClockIcon, ClockIcon, EyeIcon, HeartIcon, ImageIcon, MessageCircleIcon, RadioIcon, SendIcon, UsersIcon } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { AccountPicker } from "@/components/mc/account-picker"
 import { FeedPreview } from "./feed-preview"
@@ -155,14 +155,17 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
           platform: accountChannel(a.platform),
           href: `/posts?a=${a.id}${view === "feed" ? "" : `&v=${view}`}`,
         }))} />
-        <nav className="flex w-full min-w-0 rounded-full bg-muted p-1 sm:w-fit" aria-label={t.posts.title}>
+        <nav className="flex w-full min-w-0 gap-0.5 rounded-xl border bg-muted p-1 sm:w-fit" aria-label={t.posts.title}>
           {(["feed", "panel", "calendar"] as const).map((v) => (
             <Link
               key={v}
               href={`/posts?a=${account.id}${v === "feed" ? "" : `&v=${v}`}`}
               aria-current={view === v ? "page" : undefined}
-              className={cn("inline-flex min-h-11 min-w-0 grow items-center justify-center rounded-full px-1.5 text-center text-xs leading-tight font-semibold sm:px-4 sm:text-sm", view === v ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}
+              className={cn("inline-flex min-h-11 min-w-0 grow items-center justify-center gap-1.5 rounded-lg px-1 text-center text-xs leading-tight font-semibold wrap-anywhere transition-colors sm:px-3 sm:text-sm", view === v ? "bg-card text-on-brand-subtle shadow-sm" : "text-muted-foreground hover:text-foreground")}
             >
+              {v === "feed" ? <LayoutGridIcon className="hidden size-4 shrink-0 sm:block" aria-hidden /> :
+                v === "panel" ? <PanelsTopLeftIcon className="hidden size-4 shrink-0 sm:block" aria-hidden /> :
+                <CalendarDaysIcon className="hidden size-4 shrink-0 sm:block" aria-hidden />}
               {v === "feed" ? t.posts.tabFeed : v === "panel" ? t.posts.tabPanel : t.posts.tabCalendar}
             </Link>
           ))}
@@ -215,9 +218,9 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
                   </Link>
                 </Banner>
               )}
-              <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,9rem),1fr))] gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] sm:gap-3">
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,8.25rem),1fr))] gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] sm:gap-3">
                 {feed.items.map((it) => (
-                  <li key={it.id} className="grid min-w-0 content-start gap-2 rounded-xl border border-border bg-card p-1.5">
+                  <li key={it.id} className="grid min-w-0 grid-cols-1 content-start gap-2 rounded-xl border border-border bg-card p-1.5 transition-shadow hover:shadow-md focus-within:shadow-md">
                     <div className="relative h-32 overflow-hidden rounded-lg bg-subtle/70 sm:h-40">
                       {it.thumbnail && <FeedPreview image={it.thumbnail} caption={it.caption} kind={t.posts[`feedKind_${it.kind}`]} />}
                       <span className="pointer-events-none absolute top-2 right-2 rounded-full bg-background/90 px-2 py-0.5 text-xs font-medium">{t.posts[`feedKind_${it.kind}`]}</span>
@@ -272,7 +275,7 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
                       {it.stat.automations.length > 0 && (
                         <p className="flex flex-wrap gap-1">
                           {it.stat.automations.map((n) => (
-                            <OpsPill key={n} tone="blue" className="max-w-full truncate">
+                            <OpsPill key={n} tone="blue" className="max-w-full wrap-anywhere" title={n}>
                               {n}
                             </OpsPill>
                           ))}

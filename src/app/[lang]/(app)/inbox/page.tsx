@@ -327,12 +327,12 @@ function ConversationLink({ row, href, channel, active, time, now, c }: { row: I
       )}
     >
       <ContactAvatar name={name} src={row.profile_pic_url} channel={channel} />
-      <span className="grid min-w-0 flex-1 gap-0.5">
-        <span className="flex items-baseline justify-between gap-2">
-          <span className={cn("truncate text-sm", row.unread_count ? "font-bold" : "font-medium")}>{name}</span>
+      <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] gap-1">
+        <span className="flex min-w-0 items-baseline justify-between gap-2">
+          <span title={name} className={cn("min-w-0 truncate text-sm", row.unread_count ? "font-bold" : "font-medium")}>{name}</span>
           <span className={cn("shrink-0 text-xs", row.unread_count ? "font-semibold text-primary" : "text-muted-foreground")}>{time}</span>
         </span>
-        <span className="flex items-center gap-2">
+        <span className="flex min-w-0 items-center gap-2">
           <span className={cn("min-w-0 flex-1 truncate text-xs", row.unread_count ? "text-foreground" : "text-muted-foreground")}>
             {messagePreview(row.last_kind, row.last_body, row.last_direction, c.locale)}
           </span>

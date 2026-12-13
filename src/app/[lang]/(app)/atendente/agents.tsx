@@ -39,7 +39,7 @@ export function AgentCards({ agents, current }: { agents: AgentView[]; current: 
   const a = t.ai
   return (
     <nav aria-label={a.agentsTitle}>
-      <ul className="-m-1 grid max-h-52 grid-cols-1 gap-1 overflow-y-auto overscroll-contain p-1 sm:grid-cols-2 lg:max-h-[50svh] lg:grid-cols-1">
+      <ul className="grid max-h-52 grid-cols-1 gap-1 overflow-y-auto overscroll-contain p-1 sm:grid-cols-2 lg:max-h-[50svh] lg:grid-cols-1">
         {agents.map((ag) => {
           const active = ag.id === current
           return (
