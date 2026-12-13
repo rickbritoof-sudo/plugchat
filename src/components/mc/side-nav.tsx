@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
   BotIcon,
   ChartColumnIcon,
@@ -19,6 +19,7 @@ import {
   SettingsIcon,
   UsersIcon,
   WorkflowIcon,
+  XIcon,
 } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
@@ -101,12 +102,31 @@ export function SideNav({ username, picture, email, unread, logout, current }: T
   const here = current ?? path
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
+  const drawer = useRef<HTMLDetailsElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    function outside(e: PointerEvent) {
+      if (e.target instanceof Node && !drawer.current?.contains(e.target) && !document.querySelector('[role="menu"]')) setOpen(false)
+    }
+    function escape(e: KeyboardEvent) {
+      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector('[role="menu"]')) return
+      setOpen(false)
+      drawer.current?.querySelector("summary")?.focus()
+    }
+    document.addEventListener("pointerdown", outside)
+    document.addEventListener("keydown", escape)
+    return () => {
+      document.removeEventListener("pointerdown", outside)
+      document.removeEventListener("keydown", escape)
+    }
+  }, [open])
 
   const links = (onNavigate?: () => void) => (
-    <div className="grid gap-3.5">
+    <div className="workspace-nav grid gap-4">
       {NAV_GROUPS.map((g) => (
         <div key={g.label}>
-          <p className="px-3 pb-1.5 text-[0.6875rem] font-semibold tracking-wide text-muted-foreground uppercase">{t.common[g.label]}</p>
+          <p className="px-3 pb-1.5 text-[0.6875rem] font-semibold tracking-[0.07em] text-muted-foreground uppercase">{t.common[g.label]}</p>
           <ul className="grid gap-0.5">
             {g.items.map((item) => {
               const active = isActive(item.href, here)
@@ -118,7 +138,7 @@ export function SideNav({ username, picture, email, unread, logout, current }: T
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       "flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground md:min-h-9 motion-safe:transition-colors",
-                      active && "bg-brand-subtle text-on-brand-subtle hover:bg-brand-subtle hover:text-on-brand-subtle",
+                      active && "bg-brand-subtle font-semibold text-on-brand-subtle hover:bg-brand-subtle hover:text-on-brand-subtle",
                     )}
                   >
                     <item.icon className="size-4 shrink-0" aria-hidden />
@@ -141,7 +161,7 @@ export function SideNav({ username, picture, email, unread, logout, current }: T
       aria-current={isActive("/settings", here) ? "page" : undefined}
       className={cn(
         "flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground md:min-h-9 motion-safe:transition-colors",
-        isActive("/settings", here) && "bg-brand-subtle text-on-brand-subtle hover:bg-brand-subtle hover:text-on-brand-subtle",
+        isActive("/settings", here) && "bg-brand-subtle font-semibold text-on-brand-subtle hover:bg-brand-subtle hover:text-on-brand-subtle",
       )}
     >
       <SettingsIcon className="size-4" aria-hidden />
@@ -182,7 +202,7 @@ export function SideNav({ username, picture, email, unread, logout, current }: T
   return (
     <>
       {/* Desktop: fixed side bar */}
-      <aside className="sticky top-0 hidden h-svh w-[var(--tk-layout-sidebar)] shrink-0 flex-col border-r border-border bg-card/45 md:flex">
+      <aside className="sticky top-0 hidden h-svh w-[var(--tk-layout-sidebar)] shrink-0 flex-col border-r border-border bg-card md:flex">
         <div className="flex h-[var(--tk-layout-header)] shrink-0 items-center border-b border-border/70 px-5">
           <Link href="/" aria-label={t.common.goHome} className="rounded-sm">
             <Logo size="sm" />
@@ -203,13 +223,13 @@ export function SideNav({ username, picture, email, unread, logout, current }: T
           <Link href="/" aria-label={t.common.goHome} className="shrink-0 rounded-sm">
             <Logo size="sm" />
           </Link>
-          <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className="ml-auto">
+          <details ref={drawer} open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className="ml-auto">
             <summary className="relative grid size-11 cursor-pointer list-none place-items-center rounded-sm hover:bg-muted [&::-webkit-details-marker]:hidden">
-              <MenuIcon className="size-5" aria-hidden />
+              {open ? <XIcon className="size-5" aria-hidden /> : <MenuIcon className="size-5" aria-hidden />}
               {unread > 0 && <span className="absolute top-1.5 right-1.5 size-2.5 rounded-pill bg-primary" aria-hidden />}
               <span className="sr-only">{t.common.menu}</span>
             </summary>
-            <nav aria-label={t.common.navMain} className="absolute inset-x-0 top-full max-h-[calc(100svh-var(--tk-layout-header))] overflow-y-auto border-b border-border bg-card p-3 shadow-pop">
+            <nav aria-label={t.common.navMain} className="absolute inset-x-0 top-full max-h-[calc(100svh-var(--tk-layout-header))] overflow-y-auto overscroll-contain border-b border-border bg-card p-3 shadow-pop">
               {links(close)}
               <div className="mt-4 grid gap-1 border-t border-border pt-3">
                 {settings(close)}

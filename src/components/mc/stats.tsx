@@ -65,25 +65,27 @@ export function Funnel({ steps }: { steps: { label: string; value: number }[] })
           )
         })}
       </ol>
-      <table className="sr-only">
-        <caption>{t.common.funnelCaption}</caption>
-        <thead>
-          <tr>
-            <th>{t.common.funnelStep}</th>
-            <th>{t.common.funnelPeople}</th>
-            <th>{t.common.funnelVsPrev}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {steps.map((s, i) => (
-            <tr key={s.label}>
-              <td>{s.label}</td>
-              <td>{s.value}</td>
-              <td>{i > 0 && steps[i - 1].value ? `${Math.round((s.value / steps[i - 1].value) * 100)} %` : "—"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="sr-only">
+        <table>
+         <caption>{t.common.funnelCaption}</caption>
+         <thead>
+           <tr>
+             <th>{t.common.funnelStep}</th>
+             <th>{t.common.funnelPeople}</th>
+             <th>{t.common.funnelVsPrev}</th>
+           </tr>
+         </thead>
+         <tbody>
+           {steps.map((s, i) => (
+             <tr key={s.label}>
+               <td>{s.label}</td>
+               <td>{s.value}</td>
+               <td>{i > 0 && steps[i - 1].value ? `${Math.round((s.value / steps[i - 1].value) * 100)} %` : "—"}</td>
+             </tr>
+           ))}
+         </tbody>
+        </table>
+      </div>
     </div>
   )
 }

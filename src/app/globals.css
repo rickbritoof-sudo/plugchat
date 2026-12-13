@@ -47,8 +47,19 @@
   }
 }
 
-/* Animated background: very soft color blobs that move slowly behind the content.
-   It goes inside a container with isolate; with reduced motion they stay still. */
+/* Keep destinations within reach on laptop displays. */
+@media (min-width: 48rem) and (max-height: 50rem) {
+  .workspace-nav {
+    row-gap: 0.5rem;
+  }
+  .workspace-nav p {
+    padding-bottom: 0.125rem;
+  }
+  .workspace-nav a {
+    min-height: 2rem;
+  }
+}
+
 @layer components {
   .workspace-surface {
     @apply min-w-0 rounded-xl border border-border bg-card;
@@ -56,6 +67,32 @@
 
   .workspace-toolbar {
     @apply flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-2.5 sm:px-3;
+  }
+
+  .sample-canvas {
+    background-color: var(--tk-bg);
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--tk-text-muted) 21%, transparent) 0.8px, transparent 1px);
+    background-position: center;
+    background-size: 16px 16px;
+  }
+  .sample-node:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    height: 26px;
+    width: 2px;
+    background: var(--tk-brand);
+  }
+  @media (min-width: 40rem) {
+    .sample-node:first-child::after { transform: translateX(24px); }
+    .sample-node:nth-child(2)::after { transform: translateX(-24px); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .sample-node { animation: sample-appear 360ms var(--tk-motion-ease) backwards; }
+    @keyframes sample-appear {
+      from { opacity: 0; transform: translateY(8px); }
+    }
   }
 
   /* One highlighted word inside a title: <h1>Atenda mais, <em class="fc-accent">sem perder</em> ninguém</h1> */

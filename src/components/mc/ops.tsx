@@ -37,7 +37,7 @@ export function OpsPanel({
 }) {
   const headingId = id ? `${id}-title` : undefined
   return (
-    <section id={id} aria-labelledby={headingId} className={cn("overflow-hidden rounded-xl border border-border bg-card", className)}>
+    <section id={id} aria-labelledby={headingId} className={cn("min-w-0 overflow-hidden rounded-xl border border-border bg-card", className)}>
       <header
         className={cn(
           "flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border px-4 py-2.5",
@@ -46,10 +46,10 @@ export function OpsPanel({
           tone === "green" && "border-success/20 bg-success-subtle",
         )}
       >
-        <h2 id={headingId} className="text-[0.9375rem] leading-tight font-medium text-foreground">
+        <h2 id={headingId} className="min-w-0 text-base leading-tight font-semibold wrap-anywhere text-foreground">
           {title}
         </h2>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden">
           {meta && <span className="text-xs text-muted-foreground tabular-nums">{meta}</span>}
           {action}
         </div>
@@ -59,7 +59,7 @@ export function OpsPanel({
   )
 }
 
-/** Titled block without a card: micro-label over a hairline. For grids of cards
+/** Titled block without a card: section heading over a hairline. For grids of cards
     and canvas surfaces, where a second border would box the content twice. */
 export function OpsSection({
   id,
@@ -81,12 +81,12 @@ export function OpsSection({
   const headingId = id ? `${id}-title` : undefined
   const Heading = level === 2 ? "h2" : "h3"
   return (
-    <section id={id} aria-labelledby={headingId} className={cn("grid gap-3", className)}>
+    <section id={id} aria-labelledby={headingId} className={cn("grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3", className)}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-border pb-2">
-        <Heading id={headingId} className="text-[0.6875rem] leading-none font-medium tracking-wide text-muted-foreground uppercase">
+        <Heading id={headingId} className="text-base leading-snug font-semibold wrap-anywhere">
           {title}
         </Heading>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden">
           {meta && <span className="text-xs text-muted-foreground tabular-nums">{meta}</span>}
           {action}
         </div>
@@ -99,11 +99,11 @@ export function OpsSection({
 /** Header stat: a number with a quiet label, separated by a hairline. */
 export function OpsStat({ label, value, tone }: { label: string; value: ReactNode; tone?: OpsTone }) {
   return (
-    <div className="grid min-w-0 gap-0.5 px-3.5 py-2.5">
-      <span className="truncate text-[0.6875rem] leading-none tracking-wide text-muted-foreground uppercase">{label}</span>
+    <div className="grid min-w-0 flex-1 content-between gap-1 px-3.5 py-3">
+      <span className="text-xs leading-snug font-medium wrap-anywhere text-muted-foreground">{label}</span>
       <span
         className={cn(
-          "text-[0.9375rem] leading-tight font-medium tabular-nums",
+          "font-heading text-xl leading-tight font-semibold tabular-nums wrap-anywhere",
           tone === "red" && "text-destructive",
           tone === "amber" && "text-warning",
           tone === "green" && "text-success",

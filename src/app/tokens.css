@@ -1,10 +1,10 @@
 /* Plugchat design tokens: colors, typography, radii and shadows. The brand color is --tk-brand and the button color is --tk-accent. */
 
 :root {
-  --tk-bg: #f3f3f1;
+  --tk-bg: #f6f6f4;
   --tk-surface: #ffffff;
   --tk-subtle: #ecece8;
-  --tk-border: #e6e6e2;
+  --tk-border: #e3e4e7;
   --tk-border-input: #7d8590;
   --tk-text: #0b1020;
   --tk-text-muted: #5b6270;
@@ -46,7 +46,7 @@
   --tk-motion-fast: 120ms;
   --tk-motion-base: 200ms;
   --tk-motion-ease: cubic-bezier(.2,.8,.2,1);
-  --tk-layout-sidebar: 232px;
+  --tk-layout-sidebar: 244px;
   --tk-layout-header: 56px;
   --tk-layout-wizard-panel: 360px;
   --tk-layout-content-max: 1200px;
