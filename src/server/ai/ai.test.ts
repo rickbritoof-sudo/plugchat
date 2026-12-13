@@ -216,4 +216,53 @@ describe("OpenRouter client", () => {
     await expect(p).rejects.toBeInstanceOf(AiError)
     await expect(p).rejects.toMatchObject({ status: 402, permanent: true })
   })
+
+  it("falls back to the backup model when the main one times out", async () => {
+    const calls: string[] = []
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body)) as { model: string }
+      calls.push(body.model)
+      if (body.model === "provider/main-model") {
+        throw new DOMException("The operation was aborted due to timeout", "TimeoutError")
+      }
+      return new Response(JSON.stringify({ model: body.model, choices: [{ message: { content: "pelo reserva" } }], usage: { cost: 0.001 } }), { status: 200 })
+    }) as unknown as typeof fetch
+
+    const r = await httpOpenRouter({ fetchImpl }).chat({ apiKey: "k", models: ["provider/main-model", "provider/backup"], messages: [] })
+
+    expect(r.model).toBe("provider/backup")
+    expect(r.text).toBe("pelo reserva")
+    expect(calls).toEqual(["provider/main-model", "provider/backup"])
+  })
+
+  it("falls back when the main model was retired (404)", async () => {
+    const calls: string[] = []
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body)) as { model: string }
+      calls.push(body.model)
+      if (body.model === "provider/old-model") {
+        return new Response(JSON.stringify({ error: { message: "No endpoints found for provider/old-model." } }), { status: 404 })
+      }
+      return new Response(JSON.stringify({ model: body.model, choices: [{ message: { content: "ok" } }], usage: { cost: 0 } }), { status: 200 })
+    }) as unknown as typeof fetch
+
+    const r = await httpOpenRouter({ fetchImpl }).chat({ apiKey: "k", models: ["provider/old-model", "provider/new-model"], messages: [] })
+
+    expect(r.model).toBe("provider/new-model")
+    expect(calls).toEqual(["provider/old-model", "provider/new-model"])
+  })
+
+  it("reports a dead network as an AiError after every try", async () => {
+    let calls = 0
+    const fetchImpl = (async () => {
+      calls++
+      throw new TypeError("fetch failed")
+    }) as unknown as typeof fetch
+
+    const err = await httpOpenRouter({ fetchImpl }).chat({ apiKey: "k", models: ["provider/main-model"], messages: [] }).catch((e) => e)
+
+    expect(err).toBeInstanceOf(AiError)
+    expect(err).toMatchObject({ status: 502, retryable: true })
+    expect(calls).toBe(3)
+  })
 })

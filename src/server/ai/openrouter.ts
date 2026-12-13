@@ -24,10 +24,29 @@ export class AiError extends Error {
   get permanent() {
     return this.status === 401 || this.status === 402 || this.status === 403
   }
-  /** Empty answers and provider errors: worth one more try. Not 429, which only spends the daily quota. */
+  /**
+   * Empty answers, provider errors and a retired model id (404): worth one more try.
+   * Not 429, which only spends the daily quota.
+   */
   get retryable() {
-    return this.status >= 500
+    return this.status >= 500 || this.status === 404
   }
+}
+
+/** The provider did not answer within the timeout. */
+export const TIMEOUT_ANSWER = "timeout"
+/** The connection failed before the provider answered. */
+export const NETWORK_ANSWER = "network error"
+
+/**
+ * A fetch failure arrives as a DOMException, not an AiError, so the retry loop would
+ * rethrow it and the backup model would never be tried. This puts it back in the loop.
+ */
+export function asAiError(e: unknown): AiError {
+  if (e instanceof AiError) return e
+  const name = (e as { name?: string } | null)?.name
+  if (name === "TimeoutError" || name === "AbortError") return new AiError(TIMEOUT_ANSWER, 504)
+  return new AiError(NETWORK_ANSWER, 502)
 }
 
 export interface AiClient {
@@ -74,28 +93,34 @@ export function httpOpenRouter(opts: { appUrl?: string; fetchImpl?: typeof fetch
       throw last!
 
       async function once(list: string[]): Promise<ChatResult> {
-        const res = await fetchImpl(`${base()}/chat/completions`, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            "Content-Type": "application/json",
-            ...(opts.appUrl ? { "HTTP-Referer": opts.appUrl } : {}),
-            "X-Title": "Plugchat",
-          },
-          body: JSON.stringify({
-            // the first one is the main model; the others are tried if it fails
-            model: list[0],
-            ...(list.length > 1 ? { models: list } : {}),
-            messages,
-            temperature: 0.3,
-            // room for models that think before answering; the answer itself stays short
-            max_tokens: Math.max(maxTokens, 1500),
-            reasoning: { effort: "low", exclude: true },
-            // patient messages: by default only providers that do not store or train on the data
-            ...(privacy ? { provider: { data_collection: "deny" } } : {}),
-          }),
-          signal: AbortSignal.timeout(45_000),
-        })
+        let res: Response
+        try {
+          res = await fetchImpl(`${base()}/chat/completions`, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+              "Content-Type": "application/json",
+              ...(opts.appUrl ? { "HTTP-Referer": opts.appUrl } : {}),
+              "X-Title": "Plugchat",
+            },
+            body: JSON.stringify({
+              // the first one is the main model; the others are tried if it fails
+              model: list[0],
+              ...(list.length > 1 ? { models: list } : {}),
+              messages,
+              temperature: 0.3,
+              // room for models that think before answering; the answer itself stays short
+              max_tokens: Math.max(maxTokens, 1500),
+              reasoning: { effort: "low", exclude: true },
+              // patient messages: by default only providers that do not store or train on the data
+              ...(privacy ? { provider: { data_collection: "deny" } } : {}),
+            }),
+            signal: AbortSignal.timeout(45_000),
+          })
+        } catch (e) {
+          // timeout or dead network: the caller retries the next model
+          throw asAiError(e)
+        }
         const json = (await res.json().catch(() => ({}))) as {
           model?: string
           choices?: { message?: { content?: string | null } }[]

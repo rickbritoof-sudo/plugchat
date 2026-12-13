@@ -3,7 +3,7 @@
 // token counts but NOT the cost, so the cost is computed here from the Standard price table.
 // The cheaper "Contributor" tier (it trains on the content) is deliberately not offered.
 
-import { AiError, type AiClient, type ChatResult } from "./openrouter"
+import { AiError, asAiError, type AiClient, type ChatResult } from "./openrouter"
 
 export type MetaModel = {
   id: string
@@ -67,12 +67,18 @@ export function httpMeta(opts: { fetchImpl?: typeof fetch } = {}): AiClient {
       throw last!
 
       async function once(model: string): Promise<ChatResult> {
-        const res = await fetchImpl(`${base()}/chat/completions`, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ model, messages, max_tokens: Math.max(maxTokens, META_MIN_OUTPUT_TOKENS) }),
-          signal: AbortSignal.timeout(60_000),
-        })
+        let res: Response
+        try {
+          res = await fetchImpl(`${base()}/chat/completions`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ model, messages, max_tokens: Math.max(maxTokens, META_MIN_OUTPUT_TOKENS) }),
+            signal: AbortSignal.timeout(60_000),
+          })
+        } catch (e) {
+          // timeout or dead network: the caller retries, or the other provider answers
+          throw asAiError(e)
+        }
         const json = (await res.json().catch(() => ({}))) as {
           model?: string
           choices?: { message?: { content?: string | null } }[]
