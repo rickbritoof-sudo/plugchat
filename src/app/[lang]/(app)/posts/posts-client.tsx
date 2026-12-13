@@ -1,11 +1,12 @@
 "use client"
 
 import { useState, useTransition } from "react"
+import { ChevronDownIcon, CalendarClockIcon, SlidersHorizontalIcon } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
-import { OpsPanel } from "@/components/mc/ops"
+import { OpsPill } from "@/components/mc/ops"
 import { useT } from "@/components/i18n"
 import { fmt } from "@/lib/i18n/locale"
 import { zoneInputValue } from "@/lib/timezone"
@@ -17,12 +18,26 @@ export function Switches({ accountId, state, isPage }: { accountId: string; stat
   const { t } = useT()
   const [pending, start] = useTransition()
   return (
-    <OpsPanel title={t.posts.switchesTitle}>
-      <p className="mb-2 text-xs text-muted-foreground">{t.posts.switchesHint}</p>
-      <ul className="grid gap-2 sm:grid-cols-2">
+    <details className="workspace-surface group/switches">
+      <summary className="flex min-h-12 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-3 py-2.5 hover:bg-subtle/40 sm:px-4 [&::-webkit-details-marker]:hidden">
+        <span className="inline-flex flex-1 items-center gap-2 text-sm font-semibold">
+          <SlidersHorizontalIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          {t.posts.switchesTitle}
+        </span>
+        <span className="order-last flex w-full flex-wrap items-center gap-1.5 sm:order-none sm:w-auto">
+          {(["posts", "publishing"] as const).map((key) => (
+            <OpsPill key={key} tone={state[key] ? "green" : "amber"} className="whitespace-normal">
+              {t.posts[`switch_${key}`]} · {state[key] ? t.posts.on : t.posts.off}
+            </OpsPill>
+          ))}
+        </span>
+        <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground group-open/switches:rotate-180 motion-safe:transition-transform" aria-hidden />
+      </summary>
+      <p className="border-t border-border px-3 pt-3 text-xs leading-relaxed text-muted-foreground sm:px-4">{t.posts.switchesHint}</p>
+      <ul className="grid gap-2 p-3 sm:grid-cols-2 sm:px-4">
         {MODULES.filter((m) => m !== "like_comments" || isPage).map((m) => (
-          <li key={m} className="flex items-center justify-between gap-3 rounded-md bg-muted/50 px-3 py-2">
-            <label htmlFor={`sw-${m}`} className="grid gap-0.5 text-sm">
+          <li key={m} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg bg-subtle/50 px-3 py-2">
+            <label htmlFor={`sw-${m}`} className="grid min-h-11 min-w-0 flex-1 basis-32 cursor-pointer content-center gap-0.5 text-sm wrap-anywhere">
               <span className="font-medium">{t.posts[`switch_${m}`]}</span>
               <span className="text-xs text-muted-foreground">{t.posts[`switchHelp_${m}`]}</span>
             </label>
@@ -33,7 +48,7 @@ export function Switches({ accountId, state, isPage }: { accountId: string; stat
           </li>
         ))}
       </ul>
-    </OpsPanel>
+    </details>
   )
 }
 
@@ -51,7 +66,7 @@ export function ApproveButton({ accountId, postId, reviewVersion }: { accountId:
   const { t } = useT()
   const { pending, run } = useAction()
   return (
-    <Button size="sm" disabled={pending} onClick={() => run(() => approvePostAction(accountId, postId, reviewVersion))}>
+    <Button className="min-h-11" size="sm" disabled={pending} onClick={() => run(() => approvePostAction(accountId, postId, reviewVersion))}>
       {t.posts.approve}
     </Button>
   )
@@ -63,6 +78,7 @@ export function PublishButton({ accountId, postId }: { accountId: string; postId
   return (
     <Button
       size="sm"
+      className="min-h-11"
       disabled={pending}
       onClick={() =>
         confirm(t.posts.queueConfirm) &&
@@ -93,12 +109,14 @@ export function ScheduleForm({ accountId, postId, scheduledFor, timezone }: { ac
         setMin(zoneInputValue(new Date(nextMinute), timezone))
         setError("")
         setOpen(true)
-      }}>{scheduledFor ? t.posts.editSchedule : t.posts.schedule}</Button>
+      }}>
+        <CalendarClockIcon aria-hidden /> {scheduledFor ? t.posts.editSchedule : t.posts.schedule}
+      </Button>
     )
   }
   return (
     <form
-      className="grid gap-2 rounded-lg border p-3"
+      className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 rounded-lg bg-subtle/60 p-3"
       onSubmit={(e) => {
         e.preventDefault()
         if (!at || pending) return
@@ -115,7 +133,7 @@ export function ScheduleForm({ accountId, postId, scheduledFor, timezone }: { ac
         })
       }}
     >
-      <label className="grid gap-1 text-sm">
+      <label className="grid min-w-0 gap-1 text-sm font-medium wrap-anywhere">
         {fmt(t.posts.scheduleAtZone, { zone: timezone })}
         <Input type="datetime-local" value={at} min={min} onChange={(e) => setAt(e.target.value)} required disabled={pending} className="min-h-11 min-w-0 w-full" />
       </label>
@@ -133,7 +151,7 @@ export function CancelScheduleButton({ accountId, postId }: { accountId: string;
   const { t } = useT()
   const { pending, run } = useAction()
   return (
-    <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => cancelScheduleAction(accountId, postId))}>
+    <Button className="min-h-11" size="sm" variant="outline" disabled={pending} onClick={() => run(() => cancelScheduleAction(accountId, postId))}>
       {t.posts.cancelSchedule}
     </Button>
   )
@@ -143,7 +161,7 @@ export function DeleteButton({ accountId, postId }: { accountId: string; postId:
   const { t } = useT()
   const { pending, run } = useAction()
   return (
-    <Button size="sm" variant="outline" disabled={pending} onClick={() => confirm(t.posts.deleteConfirm) && run(() => deletePostAction(accountId, postId))}>
+    <Button className="min-h-11 text-destructive hover:bg-danger-subtle" size="sm" variant="ghost" disabled={pending} onClick={() => confirm(t.posts.deleteConfirm) && run(() => deletePostAction(accountId, postId))}>
       {t.posts.delete}
     </Button>
   )

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { UploadIcon } from "lucide-react"
+import { ChevronDownIcon, UploadIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { OpsPanel } from "@/components/mc/ops"
 import { useT } from "@/components/i18n"
@@ -188,23 +188,26 @@ export function UploadBatch({ accountId, username, platform }: { accountId: stri
   const uploadProgress = fmt(t.posts.batchProgress, { sent, total: items.length })
   const report = fmt(t.posts.batchResult, { saved, failed })
   return (
-    <section aria-label={t.posts.uploadOpen} className="grid gap-3"
+    <section aria-label={t.posts.uploadOpen} className={items.length || notice ? "grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-3" : "min-w-0 grow"}
       onDragOver={(e) => { if (!sending && e.dataTransfer.types.includes("Files")) e.preventDefault() }}
       onDrop={(e) => { e.preventDefault(); choose(e.dataTransfer.files) }}>
       <input ref={input} type="file" multiple hidden
         accept={platform === "facebook" ? ".jpg,.jpeg,.png,.gif,.mp4,.mov" : platform === "threads" ? ".jpg,.jpeg,.png,.mp4,.mov" : ".jpg,.jpeg,.mp4,.mov"}
         onChange={(e) => { choose(e.target.files); e.target.value = "" }} />
-      <Button className="min-h-11 w-fit" disabled={sending} onClick={() => input.current?.click()}>
-        <UploadIcon aria-hidden /> {items.length ? t.posts.batchAdd : t.posts.uploadOpen}
-      </Button>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Button className="min-h-11 w-fit" variant="outline" disabled={sending} onClick={() => input.current?.click()}>
+          <UploadIcon aria-hidden /> {items.length ? t.posts.batchAdd : t.posts.uploadOpen}
+        </Button>
+        <span className="hidden text-xs text-muted-foreground lg:inline">{fmt(t.posts.batchDropHint, { n: BATCH_MAX })}</span>
+      </div>
       {notice && <p role="alert" className="text-sm text-destructive">{notice}</p>}
       {items.length > 0 && (
-        <OpsPanel title={t.posts.batchTitle} meta={`@${username}`}>
-          <div className="grid gap-4">
+        <OpsPanel title={t.posts.batchTitle} meta={<span className="wrap-anywhere">@{username}</span>}>
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
           {supportsUploadCarousel(platform) && (
-            <label className="grid gap-1 justify-self-end text-sm">
+            <label className="grid min-w-0 items-center gap-1.5 text-sm font-medium sm:flex sm:gap-3">
               {t.posts.batchMode}
-              <select className="h-11 rounded-md border bg-background px-2" value={carousel ? "carousel" : "separate"}
+              <select className="h-11 min-w-0 rounded-lg border border-input bg-card px-3 font-normal" value={carousel ? "carousel" : "separate"}
                 disabled={sending || items.some((item) => item.ticket)} onChange={(e) => { setCarousel(e.target.value === "carousel"); setNotice("") }}>
                 <option value="separate">{t.posts.batchSeparate}</option>
                 <option value="carousel">{t.posts.batchCarousel}</option>
@@ -213,13 +216,14 @@ export function UploadBatch({ accountId, username, platform }: { accountId: stri
           )}
           {carousel && <p className={wrongCount ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>{t.posts.uploadError_carouselCount}</p>}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div role="status" className="grid gap-1 text-sm">
+            <div role="status" className="grid min-w-0 gap-1.5 text-sm font-medium tabular-nums">
               {uploadProgress}
-              {failed + saved > 0 && <span>{report}</span>}
+              <progress aria-label={uploadProgress} className="h-1.5 w-full max-w-64 accent-brand" max={items.length} value={sent} />
+              {failed + saved > 0 && <span className={failed > 0 ? "text-destructive" : "text-success"}>{report}</span>}
               {carouselDraft && <Link className="underline underline-offset-4" href={`${draftLink}&d=${carouselDraft}#post-${carouselDraft}`}>{t.posts.uploadView}</Link>}
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button className="min-h-11" disabled={!canSend} onClick={() => void send()}>
+              <Button className="h-auto min-h-11 max-w-full py-2 whitespace-normal" disabled={!canSend} loading={sending} onClick={() => void send()}>
                 {carousel
                   ? sent === items.length ? t.posts.batchCreateCarousel : t.posts.batchSaveCarousel
                   : items.length === 1 ? t.posts.uploadCreate : t.posts.batchSend}
@@ -229,7 +233,7 @@ export function UploadBatch({ accountId, username, platform }: { accountId: stri
               }}>{t.posts.batchClear}</Button>
             </div>
           </div>
-          <ol className="max-h-[32rem] divide-y overflow-y-auto border-y">
+          <ol className="max-h-[min(32rem,62svh)] min-w-0 divide-y overflow-y-auto border-y">
             {items.slice(visiblePage * BATCH_PREVIEW, (visiblePage + 1) * BATCH_PREVIEW).map((item) => {
               const types = uploadTypes(item.file.name, platform)
               const label = item.error ? t.posts[`uploadError_${item.error}`]
@@ -244,8 +248,11 @@ export function UploadBatch({ accountId, username, platform }: { accountId: stri
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                     <div className="min-w-0 grow">
                       <button type="button" disabled={!types.length} aria-expanded={types.length ? preview === item.id : undefined}
-                        className="min-h-11 max-w-full break-all text-left text-sm font-medium enabled:underline enabled:underline-offset-4"
-                        onClick={() => setPreview((current) => current === item.id ? null : item.id)}>{item.file.name}</button>
+                        className="group/file flex min-h-11 max-w-full items-center gap-2 text-left text-sm font-medium wrap-anywhere enabled:hover:text-link"
+                        onClick={() => setPreview((current) => current === item.id ? null : item.id)}>
+                        {types.length > 0 && <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground group-aria-expanded/file:rotate-180 motion-safe:transition-transform" aria-hidden />}
+                        {item.file.name}
+                      </button>
                       <p className={item.error ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>{label}</p>
                     </div>
                     {!carousel && types.length > 1 && (
@@ -256,7 +263,7 @@ export function UploadBatch({ accountId, username, platform }: { accountId: stri
                       </select>
                     )}
                     {item.postId && !carousel ? (
-                      <Link className="py-2 text-sm underline underline-offset-4" href={`${draftLink}&d=${item.postId}#post-${item.postId}`}>{t.posts.uploadView}</Link>
+                      <Link className="inline-flex min-h-11 items-center text-sm font-medium text-link hover:underline" href={`${draftLink}&d=${item.postId}#post-${item.postId}`}>{t.posts.uploadView}</Link>
                     ) : !item.postId && (
                       <Button className="min-h-11" size="sm" variant="ghost" disabled={sending}
                         aria-label={fmt(t.posts.batchRemoveNamed, { name: item.file.name })}

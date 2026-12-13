@@ -76,7 +76,6 @@ export function PostComposer({
   destinations = [],
   timezone,
   suggested = [],
-  secondary = false,
   duplicate = false,
   initial,
 }: {
@@ -87,7 +86,6 @@ export function PostComposer({
   timezone: string
   /** Hours ("18:00") from this account's own published history. */
   suggested?: string[]
-  secondary?: boolean
   /** "Duplicate" opens the same editor filled with an existing post. */
   duplicate?: boolean
   initial?: ComposerDraft
@@ -354,8 +352,8 @@ export function PostComposer({
   return (
     <>
       <Button
-        className="min-h-11 w-fit"
-        variant={duplicate ? "ghost" : secondary ? "outline" : "default"}
+        className={cn("min-h-11 w-fit", duplicate && "px-3 text-xs")}
+        variant={duplicate ? "ghost" : "default"}
         onClick={() => {
           if (!at) setAt(quick[0].value)
           setOpen(true)
@@ -371,24 +369,28 @@ export function PostComposer({
           setOpen(next)
         }}
       >
-        <DialogContent className="max-h-[92svh] overflow-y-auto sm:max-w-4xl">
-          <DialogHeader>
-            <DialogTitle>{duplicate ? p.duplicateTitle : p.composeTitle}</DialogTitle>
+        <DialogContent className="max-h-[94svh] grid-cols-[minmax(0,1fr)] overflow-y-auto overscroll-contain sm:max-w-[min(58rem,calc(100%-2rem))] sm:p-5 [&>button[data-slot=button]]:size-11">
+          <DialogHeader className="gap-1.5 border-b border-border pr-10 pb-4">
+            <DialogTitle className="text-xl leading-tight font-bold">{duplicate ? p.duplicateTitle : p.composeTitle}</DialogTitle>
             <DialogDescription>{p.composeHint}</DialogDescription>
+            <div className="flex min-w-0 items-center gap-2 text-sm font-medium">
+              <ChannelBadge channel={channelOf(account.platform)} className="size-5 shrink-0 rounded-md [&>svg]:size-3" />
+              <span className="truncate">{handleOf(account)}</span>
+            </div>
           </DialogHeader>
 
-          <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-[minmax(0,1fr)_18rem]">
             <form
-              className="grid content-start gap-3"
+              className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4"
               onSubmit={(event) => {
                 event.preventDefault()
                 submit(scheduled)
               }}
             >
-              <label className="grid gap-1 text-sm">
+              <label className="grid min-w-0 gap-1.5 text-sm font-medium">
                 {p.fieldType}
                 <select
-                  className="h-11 min-h-11 rounded-md border bg-background px-2"
+                  className="h-11 min-w-0 rounded-lg border border-input bg-card px-3 font-normal"
                   value={type}
                   onChange={(event) => setType(event.target.value)}
                   disabled={pending || uploading}
@@ -402,7 +404,7 @@ export function PostComposer({
               </label>
 
               <div
-                className="grid gap-1 text-sm"
+                className="grid min-w-0 gap-2 text-sm"
                 onDragOver={(event) => {
                   if (type !== "text" && event.dataTransfer.types.includes("Files")) event.preventDefault()
                 }}
@@ -413,7 +415,7 @@ export function PostComposer({
                   }
                 }}
               >
-                <span>{p.fieldMedia}</span>
+                <span className="font-medium">{p.fieldMedia}</span>
                 <Textarea
                   aria-label={p.fieldMedia}
                   value={mediaUrls}
@@ -423,12 +425,12 @@ export function PostComposer({
                   required={type !== "text"}
                   disabled={type === "text" || pending}
                 />
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-input bg-subtle/40 p-2">
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="min-h-9"
+                    className="min-h-11"
                     disabled={type === "text" || pending || uploading}
                     onClick={() => fileInput.current?.click()}
                   >
@@ -466,9 +468,9 @@ export function PostComposer({
                         {item.status === "error" && item.preview && (
                           <button
                             type="button"
-                            className="inline-flex size-8 items-center justify-center rounded-full hover:bg-muted disabled:opacity-40"
+                            className="inline-flex size-11 items-center justify-center rounded-full hover:bg-muted disabled:opacity-40"
                             aria-label={fmt(p.composeUploadRetry, { name: item.name })}
-                            title={p.composeUploadRetry}
+                            title={fmt(p.composeUploadRetry, { name: item.name })}
                             disabled={pending || uploading}
                             onClick={() => retryUpload(item)}
                           >
@@ -477,7 +479,7 @@ export function PostComposer({
                         )}
                         <button
                           type="button"
-                          className="inline-flex size-8 items-center justify-center rounded-full hover:bg-muted disabled:opacity-40"
+                          className="inline-flex size-11 items-center justify-center rounded-full hover:bg-muted disabled:opacity-40"
                           aria-label={fmt(p.composeUploadRemove, { name: item.name })}
                           disabled={pending || item.status === "uploading"}
                           onClick={() => removeUpload(item)}
@@ -491,8 +493,8 @@ export function PostComposer({
                 <span className="text-xs text-muted-foreground">{p.fieldMediaHint}</span>
               </div>
 
-              <label className="grid gap-1 text-sm">
-                <span className="flex items-baseline justify-between gap-2">
+              <label className="grid min-w-0 gap-1.5 text-sm">
+                <span className="flex flex-wrap items-baseline justify-between gap-2 font-medium">
                   {p.fieldCaption}
                   <span className={cn("text-xs tabular-nums", caption.length > limit ? "font-medium text-destructive" : "text-muted-foreground")}>
                     {fmt(p.composeCount, { n: caption.length, max: limit })}
@@ -501,25 +503,26 @@ export function PostComposer({
                 <Textarea value={caption} onChange={(event) => setCaption(event.target.value)} rows={5} disabled={pending} />
               </label>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="grid gap-1 text-sm">
+              <div className="grid min-w-0 items-end gap-3 sm:grid-cols-2">
+                <label className="grid min-w-0 gap-1.5 text-sm font-medium">
                   {p.fieldHashtags}
-                  <Input value={hashtags} onChange={(event) => setHashtags(event.target.value)} placeholder="#…" disabled={pending} />
+                  <Input className="min-h-11 font-normal" value={hashtags} onChange={(event) => setHashtags(event.target.value)} placeholder="#…" disabled={pending} />
                 </label>
-                <label className="grid gap-1 text-sm">
+                <label className="grid min-w-0 gap-1.5 text-sm font-medium">
                   {p.fieldFirstComment}
-                  <Input value={firstComment} onChange={(event) => setFirstComment(event.target.value)} disabled={pending} />
+                  <Input className="min-h-11 font-normal" value={firstComment} onChange={(event) => setFirstComment(event.target.value)} disabled={pending} />
                 </label>
               </div>
 
               {destinations.length > 0 && (
-                <fieldset className="grid gap-1 text-sm">
-                  <legend className="mb-1 font-medium">{p.destinations}</legend>
-                  <div className="grid gap-1">
+                <fieldset className="grid min-w-0 gap-2 text-sm">
+                  <legend className="mb-1.5 font-medium">{p.destinations}</legend>
+                  <div className="grid max-h-48 min-w-0 divide-y divide-border overflow-y-auto rounded-lg border border-border">
                     {destinations.map((d) => (
-                      <label key={d.id} className="flex min-h-11 items-center gap-2 rounded-md px-1 hover:bg-muted/60">
+                      <label key={d.id} className="flex min-h-12 min-w-0 cursor-pointer items-center gap-2 px-2.5 hover:bg-muted/60 has-checked:bg-brand-subtle/60">
                         <input
                           type="checkbox"
+                          className="size-4 shrink-0 accent-brand"
                           checked={dest.includes(d.id)}
                           onChange={(event) => {
                             const checked = event.currentTarget.checked
@@ -537,8 +540,8 @@ export function PostComposer({
                 </fieldset>
               )}
 
-              <div className="grid gap-2 rounded-lg border p-3">
-                <label className="flex items-center justify-between gap-3 text-sm font-medium">
+              <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 rounded-xl border border-border bg-subtle/30 px-3 py-2">
+                <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-semibold">
                   <span className="flex items-center gap-2">
                     <CalendarClockIcon className="size-4 text-muted-foreground" aria-hidden />
                     {p.composeSchedule}
@@ -546,12 +549,13 @@ export function PostComposer({
                   <Switch checked={scheduled} onCheckedChange={setScheduled} disabled={pending} />
                 </label>
                 {scheduled ? (
-                  <div className="grid gap-2">
+                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
                     <Input
                       type="datetime-local"
+                      aria-label={fmt(p.scheduleAtZone, { zone: timezone })}
                       value={at}
                       onChange={(event) => setAt(event.target.value)}
-                      className="min-h-11 w-full"
+                      className="min-h-11 w-full min-w-0 bg-card"
                       disabled={pending}
                       required
                     />
@@ -560,10 +564,11 @@ export function PostComposer({
                         <button
                           key={q.label}
                           type="button"
+                          aria-pressed={at === q.value}
                           onClick={() => setAt(q.value)}
                           className={cn(
-                            "rounded-full border px-2.5 py-1 text-xs font-medium hover:bg-muted",
-                            at === q.value && "border-primary bg-primary/10",
+                            "min-h-11 rounded-full border bg-card px-3 py-1 text-xs font-medium hover:bg-muted",
+                            at === q.value && "border-brand/30 bg-brand-subtle text-on-brand-subtle hover:bg-brand-subtle",
                           )}
                         >
                           {q.label}
@@ -581,10 +586,11 @@ export function PostComposer({
                               <button
                                 key={hhmm}
                                 type="button"
+                                aria-pressed={at === value}
                                 onClick={() => setAt(value)}
                                 className={cn(
-                                  "rounded-full border px-2.5 py-1 text-xs font-medium tabular-nums hover:bg-muted",
-                                  at === value && "border-primary bg-primary/10",
+                                  "min-h-11 rounded-full border bg-card px-3 py-1 text-xs font-medium tabular-nums hover:bg-muted",
+                                  at === value && "border-brand/30 bg-brand-subtle text-on-brand-subtle hover:bg-brand-subtle",
                                 )}
                               >
                                 {hhmm}
@@ -595,7 +601,7 @@ export function PostComposer({
                         <span className="text-xs text-muted-foreground">{p.composeBestTimesHint}</span>
                       </div>
                     )}
-                    <p className="text-xs text-muted-foreground">{p.composeApproveNote}</p>
+                    <p className="text-xs leading-relaxed font-medium text-foreground">{p.composeApproveNote}</p>
                   </div>
                 ) : (
                   <p className="text-xs text-muted-foreground">{p.composeDraftNote}</p>
@@ -608,7 +614,7 @@ export function PostComposer({
                 </p>
               )}
 
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-col gap-2 border-t border-border pt-3 sm:flex-row sm:flex-wrap">
                 <Button type="button" variant={scheduled ? "outline" : "default"} className="min-h-11" disabled={pending || uploading} onClick={() => submit(false)}>
                   {p.saveDraft}
                 </Button>
@@ -623,27 +629,26 @@ export function PostComposer({
               </div>
             </form>
 
-            <aside className="grid content-start gap-2">
-              <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{p.composePreview}</p>
-              <div className="flex flex-wrap gap-1" role="tablist" aria-label={p.composePreview}>
+            <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3 border-t border-border pt-4 md:sticky md:top-0 md:self-start md:border-t-0 md:pt-0">
+              <h3 className="text-base font-semibold">{p.composePreview}</h3>
+              {channels.length > 1 && <div className="flex max-h-36 flex-wrap gap-1 overflow-y-auto p-1" role="group" aria-label={p.composePreview}>
                 {channels.map((c) => (
                   <button
                     key={c.id}
                     type="button"
-                    role="tab"
-                    aria-selected={c.id === active.id}
+                    aria-pressed={c.id === active.id}
                     onClick={() => setTab(c.id)}
                     className={cn(
-                      "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium",
-                      c.id === active.id ? "border-primary bg-primary/10" : "hover:bg-muted",
+                      "inline-flex min-h-11 max-w-full min-w-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium",
+                      c.id === active.id ? "border-brand/30 bg-brand-subtle text-on-brand-subtle" : "hover:bg-muted",
                     )}
                   >
                     <ChannelBadge channel={channelOf(c.platform)} className="size-4 rounded-sm [&>svg]:size-3" />
-                    {handleOf(c)}
+                    <span className="truncate">{handleOf(c)}</span>
                   </button>
                 ))}
-              </div>
-              <article className="overflow-hidden rounded-xl border bg-card" aria-live="polite">
+              </div>}
+              <article className="min-w-0 overflow-hidden rounded-xl border bg-card" aria-label={p.composePreview}>
                 <header className="flex items-center gap-2 px-3 py-2">
                   <span
                     className={cn(
@@ -663,7 +668,7 @@ export function PostComposer({
                   <ChannelBadge channel={channel} className="ml-auto size-6 rounded-md [&>svg]:size-3.5" />
                 </header>
                 {type !== "text" && (
-                  <div className={cn("grid place-items-center overflow-hidden bg-subtle/60 text-xs text-muted-foreground", channel === "facebook" ? "aspect-video" : "aspect-[4/5]")}>
+                  <div className={cn("grid max-h-[38svh] grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center overflow-hidden bg-subtle/60 text-xs text-muted-foreground", channel === "facebook" ? "aspect-video" : "aspect-[4/5]")}>
                     {first ? (
                       firstIsVideo ? (
                         <video

@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react"
 import Link from "next/link"
 import { toast } from "sonner"
-import { CalendarDaysIcon, ClockIcon } from "lucide-react"
+import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { OpsSection } from "@/components/mc/ops"
 import { fmt } from "@/lib/i18n/locale"
@@ -39,6 +39,7 @@ export function PostCalendar({
     title: string
     hint: string
     empty: string
+    noCaption: string
     prev: string
     next: string
     today: string
@@ -54,13 +55,12 @@ export function PostCalendar({
   const [pending, start] = useTransition()
   const [dragId, setDragId] = useState<string | null>(null)
   const [target, setTarget] = useState<{ post: CalendarPost; day: string } | null>(null)
+  const [day, setDay] = useState<string | null>(null)
 
   const { year, month: monthNumber } = monthParts(month)
   const firstWeekday = new Date(Date.UTC(year, monthNumber - 1, 1)).getUTCDay()
   const daysInMonth = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()
   const cells = Math.ceil((firstWeekday + daysInMonth) / 7) * 7
-  // only the first letter: "dezembro de 2026" reads "Dezembro de 2026" (CSS::first-letter
-  // is skipped because the calendar icon comes first)
   const rawTitle = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(year, monthNumber - 1, 1)))
   const title = rawTitle.charAt(0).toUpperCase() + rawTitle.slice(1)
   const weekdays = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 7 + i))))
@@ -105,114 +105,169 @@ export function PostCalendar({
     })
   }
 
+  const selectedDay = day && byDay.has(day) ? day : byDay.keys().next().value
+  const date = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })
+  const scheduledLink = (id: string) => `/posts?a=${accountId}&v=panel&s=scheduled&d=${id}#post-${id}`
+  const postLink = (post: CalendarPost) => (
+    <div
+      key={post.id}
+      draggable
+      onDragStart={(event) => {
+        event.dataTransfer.setData("text/plain", post.id)
+        event.dataTransfer.effectAllowed = "move"
+        setDragId(post.id)
+      }}
+      onDragEnd={() => setDragId(null)}
+      className={cn("mb-1 min-w-0 cursor-grab last:mb-0 active:cursor-grabbing", dragId === post.id && "opacity-40")}
+    >
+      <Link
+        href={scheduledLink(post.id)}
+        draggable={false}
+        className="grid min-h-11 gap-0.5 rounded-md border border-transparent bg-brand-subtle/70 px-1.5 py-1.5 text-xs leading-snug text-on-brand-subtle hover:border-brand/40 hover:bg-brand-subtle"
+      >
+        <time dateTime={post.scheduledAt.toISOString()} className="font-semibold tabular-nums">{time.format(post.scheduledAt)}</time>
+        <span className="line-clamp-2 wrap-anywhere text-foreground">{post.caption || post.hashtags || labels.noCaption}</span>
+      </Link>
+    </div>
+  )
+
   return (
     <OpsSection
       id="calendario"
       title={title}
       action={
-        <nav className="flex items-center gap-1 text-sm">
-          <Link href={href(keyOf(prev))} className="inline-flex min-h-10 items-center rounded-full border px-3 hover:bg-muted">
-            ← {labels.prev}
+        <nav aria-label={labels.title} className="flex flex-wrap items-center gap-1 text-sm">
+          <Link href={href(keyOf(prev))} aria-label={labels.prev} title={labels.prev} className="grid size-11 place-items-center rounded-full border bg-card hover:bg-muted">
+            <ChevronLeftIcon className="size-4" aria-hidden />
           </Link>
-          <Link href={href(keyOf(next))} className="inline-flex min-h-10 items-center rounded-full border px-3 hover:bg-muted">
-            {labels.next} →
+          <Link href={href(todayKey.slice(0, 7))} className="inline-flex min-h-11 items-center rounded-full border bg-card px-4 font-medium hover:bg-muted">
+            <span className="first-letter:uppercase">{labels.today}</span>
+          </Link>
+          <Link href={href(keyOf(next))} aria-label={labels.next} title={labels.next} className="grid size-11 place-items-center rounded-full border bg-card hover:bg-muted">
+            <ChevronRightIcon className="size-4" aria-hidden />
           </Link>
         </nav>
       }
     >
-      <p className="-mt-1 flex items-center gap-2 text-sm text-muted-foreground">
-        <CalendarDaysIcon className="size-4 shrink-0" aria-hidden />
-        {labels.hint} · {fmt(labels.count, { n: posts.length })}
-      </p>
-      <div role="grid" aria-label={labels.title} className="overflow-hidden rounded-xl border bg-card">
-        <div role="row" className="grid grid-cols-7 border-b bg-muted/40 text-center text-xs font-medium text-muted-foreground">
-          {weekdays.map((day) => (
-            <span key={day} role="columnheader" className="py-2 first-letter:uppercase">
-              {day}
-            </span>
-          ))}
-        </div>
-        <div className="grid grid-cols-7">
-          {Array.from({ length: cells }, (_, i) => {
-            const day = i - firstWeekday + 1
-            const inMonth = day >= 1 && day <= daysInMonth
-            const key = inMonth ? `${year}-${String(monthNumber).padStart(2, "0")}-${String(day).padStart(2, "0")}` : ""
-            const dayPosts = key ? (byDay.get(key) ?? []) : []
-            const isToday = key === todayKey
-            const isDropTarget = canDropOn(key)
-            return (
-              <div
-                key={i}
-                role="gridcell"
-                aria-label={inMonth ? `${day} · ${fmt(labels.count, { n: dayPosts.length })}` : undefined}
-                onDragOver={(event) => {
-                  if (isDropTarget) {
-                    event.preventDefault()
-                    event.dataTransfer.dropEffect = "move"
-                  }
-                }}
-                onDrop={(event) => {
-                  event.preventDefault()
-                  const post = posts.find((x) => x.id === event.dataTransfer.getData("text/plain"))
-                  if (post && canDropOn(key)) setTarget({ post, day: key })
-                  setDragId(null)
-                }}
-                className={cn(
-                  "min-h-24 min-w-0 border-r border-b p-1.5 last:border-r-0 [&:nth-child(7n)]:border-r-0",
-                  !inMonth && "bg-muted/20",
-                  isToday && "bg-primary/5",
-                  isDropTarget && "outline-2 -outline-offset-2 outline-dashed outline-primary/30",
-                  target?.day === key && "bg-primary/10 outline-2 -outline-offset-2 outline-primary/60",
-                )}
-              >
-                {inMonth && (
-                  <>
-                    <p className={cn("mb-1 flex items-center gap-1 text-xs font-medium text-muted-foreground", isToday && "text-primary")}>
-                      {day}
-                      {isToday && <span className="rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">{labels.today}</span>}
-                    </p>
-                    <ul className="grid gap-1">
-                      {dayPosts.slice(0, 3).map((post) => (
-                        <li
-                            key={post.id}
-                            draggable
-                            onDragStart={(event) => {
-                              event.dataTransfer.setData("text/plain", post.id)
-                              event.dataTransfer.effectAllowed = "move"
-                              setDragId(post.id)
-                            }}
-                            onDragEnd={() => setDragId(null)}
-                            className={cn("min-w-0 cursor-grab active:cursor-grabbing", dragId === post.id && "opacity-40")}
-                          >
-                            <Link
-                              href={`/posts?a=${accountId}&v=panel&s=scheduled#post-${post.id}`}
-                              draggable={false}
-                              className="grid gap-0.5 rounded-md border border-border/70 bg-background px-1.5 py-1 text-[11px] leading-tight hover:border-primary/60 hover:bg-muted"
-                            >
-                              <span className="flex items-center gap-1 font-semibold tabular-nums">
-                                <ClockIcon className="size-3" aria-hidden />
-                                {time.format(post.scheduledAt)}
-                              </span>
-                              <span className="line-clamp-2 text-muted-foreground">{post.caption || post.hashtags || labels.empty}</span>
-                            </Link>
-                          </li>
-                      ))}
-                      {dayPosts.length > 3 && (
-                        <li>
-                          <Link href={`/posts?a=${accountId}&v=panel&s=scheduled`} className="text-[11px] font-medium underline">
-                            {fmt(labels.more, { n: dayPosts.length - 3 })}
-                          </Link>
-                        </li>
-                      )}
-                    </ul>
-                  </>
-                )}
-              </div>
-            )
-          })}
-        </div>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span className="inline-flex min-w-0 items-center gap-2 wrap-anywhere">
+          <CalendarDaysIcon className="size-4 shrink-0" aria-hidden />
+          {labels.hint} · {timezone}
+        </span>
+        <span className="font-semibold text-foreground tabular-nums">{fmt(labels.count, { n: posts.length })}</span>
       </div>
-      <p className="text-xs text-muted-foreground">{labels.dragHint}</p>
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <table aria-label={labels.title} className="w-full table-fixed border-collapse text-center">
+          <thead className="border-b bg-subtle/60 text-xs font-medium text-muted-foreground">
+            <tr>
+              {weekdays.map((day) => (
+                <th key={day} scope="col" className="py-2.5 font-medium first-letter:uppercase">{day}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {Array.from({ length: cells / 7 }, (_, week) => (
+              <tr key={week} className="divide-x divide-border">
+                {Array.from({ length: 7 }, (_, col) => {
+                  const day = week * 7 + col - firstWeekday + 1
+                  const inMonth = day >= 1 && day <= daysInMonth
+                  const key = inMonth ? `${month}-${String(day).padStart(2, "0")}` : ""
+                  const dayPosts = byDay.get(key) ?? []
+                  const isToday = key === todayKey
+                  const isDropTarget = canDropOn(key)
+                  const dateLabel = inMonth ? date.format(new Date(Date.UTC(year, monthNumber - 1, day))) : ""
+                  const dayNumber = (
+                    <span
+                      aria-current={isToday ? "date" : undefined}
+                      className={cn("inline-grid size-6 place-items-center rounded-full text-xs font-semibold tabular-nums", isToday && "bg-foreground text-background")}
+                    >
+                      {day}
+                    </span>
+                  )
+                  return (
+                    <td
+                      key={col}
+                      onDragOver={(event) => {
+                        if (isDropTarget) {
+                          event.preventDefault()
+                          event.dataTransfer.dropEffect = "move"
+                        }
+                      }}
+                      onDrop={(event) => {
+                        event.preventDefault()
+                        const post = posts.find((x) => x.id === event.dataTransfer.getData("text/plain"))
+                        if (post && canDropOn(key)) setTarget({ post, day: key })
+                        setDragId(null)
+                      }}
+                      className={cn(
+                        "p-0 align-top lg:p-1.5",
+                        !inMonth && "bg-subtle/40",
+                        isToday && "bg-brand-subtle/40",
+                        isDropTarget && "outline-2 -outline-offset-2 outline-dashed outline-brand/60",
+                        target?.day === key && "bg-brand-subtle outline-2 -outline-offset-2 outline-brand",
+                      )}
+                    >
+                      {inMonth && (
+                        <>
+                          {dayPosts.length > 0 ? (
+                            <button
+                              type="button"
+                              aria-controls="calendar-day-posts"
+                              aria-pressed={selectedDay === key}
+                              aria-label={`${dateLabel} · ${fmt(labels.count, { n: dayPosts.length })}`}
+                              onClick={() => setDay(key)}
+                              className="flex min-h-14 w-full flex-col items-center gap-0.5 pt-1 text-link hover:bg-muted focus-visible:-outline-offset-2 aria-pressed:bg-brand-subtle aria-pressed:text-on-brand-subtle lg:hidden"
+                            >
+                              {dayNumber}
+                              <span className="rounded-full bg-brand px-1.5 text-[11px] leading-4 font-semibold text-white tabular-nums">{dayPosts.length}</span>
+                            </button>
+                          ) : (
+                            <div className="min-h-14 pt-1 text-muted-foreground lg:hidden">{dayNumber}</div>
+                          )}
+                          <div className={cn("hidden min-h-14 text-left lg:block", posts.length > 0 && "lg:min-h-24")}>
+                            <div className="flex flex-wrap items-center gap-1 pb-1">
+                              {dayNumber}
+                              {isToday && <span className="text-xs font-medium text-muted-foreground">{labels.today}</span>}
+                            </div>
+                            {dayPosts.slice(0, 3).map(postLink)}
+                            {dayPosts.length > 3 && (
+                              <details className="mt-1">
+                                <summary className="cursor-pointer rounded-md px-1 py-2 text-xs font-medium text-link hover:bg-muted">
+                                  {fmt(labels.more, { n: dayPosts.length - 3 })}
+                                </summary>
+                                {dayPosts.slice(3).map(postLink)}
+                              </details>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {selectedDay && (
+          <div id="calendar-day-posts" className="border-t border-border lg:hidden">
+            <h3 className="bg-subtle/50 px-3 py-2.5 text-sm font-semibold first-letter:uppercase" aria-live="polite">
+              {date.format(new Date(`${selectedDay}T00:00:00Z`))}
+            </h3>
+            <ul className="divide-y divide-border">
+              {byDay.get(selectedDay)?.map((post) => (
+                <li key={post.id}>
+                  <Link href={scheduledLink(post.id)} className="flex min-h-12 items-center gap-3 px-3 py-2 text-sm hover:bg-muted">
+                    <time dateTime={post.scheduledAt.toISOString()} className="shrink-0 font-semibold text-link tabular-nums">{time.format(post.scheduledAt)}</time>
+                    <span className="line-clamp-2 min-w-0 flex-1 wrap-anywhere">{post.caption || post.hashtags || labels.noCaption}</span>
+                    <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+      {posts.length > 0 && <p className="hidden text-xs text-muted-foreground lg:block">{labels.dragHint}</p>}
       {posts.length === 0 && <p className="rounded-lg border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">{labels.empty}</p>}
       {confirmText && target && (
         <div
@@ -221,11 +276,11 @@ export function PostCalendar({
           className="sticky bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 shadow-lg"
         >
           <ClockIcon className="size-4 text-muted-foreground" aria-hidden />
-          <p className="min-w-0 flex-1 text-sm">{confirmText}</p>
-          <Button className="min-h-10" disabled={pending} loading={pending} onClick={move}>
+          <p className="min-w-0 flex-1 basis-52 text-sm">{confirmText}</p>
+          <Button className="min-h-11" disabled={pending} loading={pending} onClick={move}>
             {labels.move}
           </Button>
-          <Button className="min-h-10" variant="ghost" disabled={pending} onClick={() => setTarget(null)}>
+          <Button className="min-h-11" variant="ghost" disabled={pending} onClick={() => setTarget(null)}>
             {labels.cancel}
           </Button>
         </div>

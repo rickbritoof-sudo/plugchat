@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { Suspense } from "react"
-import { BookmarkIcon, EyeIcon, HeartIcon, ImageIcon, MessageCircleIcon, RadioIcon, SendIcon, UsersIcon } from "lucide-react"
+import { BookmarkIcon, CalendarClockIcon, ClockIcon, EyeIcon, HeartIcon, ImageIcon, MessageCircleIcon, RadioIcon, SendIcon, UsersIcon } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { AccountPicker } from "@/components/mc/account-picker"
 import { FeedPreview } from "./feed-preview"
@@ -9,7 +9,7 @@ import { Page, PageHeader } from "@/components/mc/page-header"
 import { OpsPill } from "@/components/mc/ops"
 import { StatusBadge, type Status } from "@/components/mc/status-badge"
 import { cn } from "@/lib/utils"
-import { fmt } from "@/lib/i18n/locale"
+import { fmt, intlLocale } from "@/lib/i18n/locale"
 import { accountChannel, accountLabel } from "@/lib/account-label"
 import { privatePostMediaPath } from "@/lib/post-upload"
 import { getDb } from "@/server/db"
@@ -54,9 +54,9 @@ function Preview({ post, username, t }: { post: PostView; username: string; t: A
   const first = media[0]
   const caption = previewCaption(post)
   return (
-    <article className="overflow-hidden rounded-xl border bg-card" aria-label={t.posts.previewTitle}>
+    <article className="min-w-0 overflow-hidden" aria-label={t.posts.previewTitle}>
       {post.type !== "text" && (
-      <div className="relative grid h-44 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center overflow-hidden bg-muted text-sm text-muted-foreground">
+      <div className="relative grid h-44 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center overflow-hidden rounded-lg bg-muted text-sm text-muted-foreground">
         {post.type === "carousel" ? (
           <CarouselPreview mediaUrls={media} />
         ) : first ? (
@@ -64,14 +64,14 @@ function Preview({ post, username, t }: { post: PostView; username: string; t: A
         ) : (
           t.posts.noMedia
         )}
-        <span className="absolute top-2 right-2 rounded-pill bg-background/90 px-2 py-0.5 text-xs font-medium">
+        <span className="pointer-events-none absolute top-2 right-2 rounded-pill bg-background/90 px-2 py-0.5 text-xs font-medium">
           {t.posts[`type_${post.type as "image"}`]}
           {post.type === "carousel" ? ` · ${fmt(t.posts.items, { n: post.mediaUrls.length })}` : ""}
         </span>
       </div>
       )}
-      {caption && <p className="line-clamp-3 px-3 py-2 text-sm whitespace-pre-line">{caption}</p>}
-      <p className="border-t px-3 py-2 text-xs text-muted-foreground">{fmt(t.posts.previewDestination, { account: username })}</p>
+      {caption && <p className="mt-2 line-clamp-3 text-sm font-medium whitespace-pre-line wrap-anywhere">{caption}</p>}
+      <p className="mt-1 text-xs wrap-anywhere text-muted-foreground">{fmt(t.posts.previewDestination, { account: username })}</p>
     </article>
   )
 }
@@ -93,10 +93,11 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
   const status = (POST_STATUSES as readonly string[]).includes(p.s ?? "") ? (p.s as PostStatus) : null
   const orderBySchedule = status === "scheduled"
   const cursor = orderBySchedule && typeof p.cursor === "string" && p.cursor.length < 300 ? decodeCursor(p.cursor) : null
-  const draftId = p.v === "panel" && status === "draft" && typeof p.d === "string" && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(p.d) ? p.d : null
-  const draft = draftId ? await getPost(db, user.id, account.id, draftId) : null
-  const { posts, next } = draftId
-    ? { posts: draft?.status === "draft" ? [draft] : [], next: null }
+  // A calendar link can target a scheduled post beyond the first page of the list.
+  const focusId = view === "panel" && (status === "draft" || status === "scheduled") && typeof p.d === "string" && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(p.d) ? p.d : null
+  const focused = focusId ? await getPost(db, user.id, account.id, focusId) : null
+  const { posts, next } = focusId
+    ? { posts: focused && focused.status === status ? [focused] : [], next: null }
     : view === "panel"
       ? await listPosts(db, user.id, account.id, { statuses: status ? [status] : undefined, limit: 50, orderBySchedule, cursor: cursor ?? undefined })
       : { posts: [], next: null }
@@ -144,9 +145,9 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
     [user.id, account.id, drafts],
   )).map((row) => row.post_id) : [])
   const feed = view === "feed" ? await loadFeed(db, user.id, account.id, p.after) : null
-  const pill = (active: boolean) => cn("inline-flex min-h-11 items-center rounded-full border px-3 text-sm hover:bg-muted", active && "border-primary bg-primary text-primary-foreground hover:bg-primary-hover")
+  const pill = (active: boolean) => cn("inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground", active && "bg-brand-subtle text-on-brand-subtle hover:bg-brand-subtle hover:text-on-brand-subtle")
   return (
-    <div className="grid gap-4">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
       <div className="workspace-toolbar justify-between">
         <AccountPicker currentId={account.id} accounts={accounts.map((a) => ({
           id: a.id,
@@ -154,13 +155,13 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
           platform: accountChannel(a.platform),
           href: `/posts?a=${a.id}${view === "feed" ? "" : `&v=${view}`}`,
         }))} />
-        <nav className="inline-flex w-fit rounded-full bg-muted p-1" aria-label={t.posts.title}>
+        <nav className="flex w-full min-w-0 rounded-full bg-muted p-1 sm:w-fit" aria-label={t.posts.title}>
           {(["feed", "panel", "calendar"] as const).map((v) => (
             <Link
               key={v}
               href={`/posts?a=${account.id}${v === "feed" ? "" : `&v=${v}`}`}
               aria-current={view === v ? "page" : undefined}
-              className={cn("inline-flex min-h-11 items-center rounded-full px-4 text-sm font-medium", view === v ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}
+              className={cn("inline-flex min-h-11 min-w-0 grow items-center justify-center rounded-full px-1.5 text-center text-xs leading-tight font-semibold sm:px-4 sm:text-sm", view === v ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}
             >
               {v === "feed" ? t.posts.tabFeed : v === "panel" ? t.posts.tabPanel : t.posts.tabCalendar}
             </Link>
@@ -221,11 +222,11 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
                       {it.thumbnail && <FeedPreview image={it.thumbnail} caption={it.caption} kind={t.posts[`feedKind_${it.kind}`]} />}
                       <span className="pointer-events-none absolute top-2 right-2 rounded-full bg-background/90 px-2 py-0.5 text-xs font-medium">{t.posts[`feedKind_${it.kind}`]}</span>
                     </div>
-                    <div className="grid gap-1.5 px-1 pb-1">
-                      <p className="line-clamp-2 text-sm font-medium">{it.caption || t.posts.feedNoCaption}</p>
-                      <p className="text-xs text-muted-foreground">{new Date(it.timestamp).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</p>
+                    <div className="grid min-w-0 gap-1.5 px-1 pb-1">
+                      <p className="line-clamp-2 text-sm font-medium wrap-anywhere">{it.caption || t.posts.feedNoCaption}</p>
+                      <time dateTime={it.timestamp} className="text-xs text-muted-foreground">{new Date(it.timestamp).toLocaleDateString(intlLocale(locale), { timeZone, day: "numeric", month: "short", year: "numeric" })}</time>
                       {it.metrics && (
-                        <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
+                        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs tabular-nums">
                           {[
                             [EyeIcon, t.posts.feedViews, it.metrics.views],
                             [RadioIcon, t.posts.feedReach, it.metrics.reach],
@@ -239,13 +240,17 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
                               const I = Icon as typeof EyeIcon
                               return (
                                 <span key={label as string} className="inline-flex items-center gap-1 font-medium" title={label as string}>
-                                  <I className="size-3.5" aria-hidden /> {(n as number).toLocaleString("pt-BR")}
+                                  <I className="size-3.5" aria-hidden />
+                                  <span className="sr-only">{label as string} </span>
+                                  {(n as number).toLocaleString(intlLocale(locale))}
                                 </span>
                               )
                             })}
                           {it.metrics.avgWatchSeconds !== null && (
-                            <span className="text-muted-foreground" title={t.posts.feedWatch}>
-                              ⏱ {it.metrics.avgWatchSeconds}s
+                            <span className="inline-flex items-center gap-1 text-muted-foreground" title={t.posts.feedWatch}>
+                              <ClockIcon className="size-3.5" aria-hidden />
+                              <span className="sr-only">{t.posts.feedWatch} </span>
+                              {it.metrics.avgWatchSeconds.toLocaleString(intlLocale(locale))}s
                             </span>
                           )}
                         </p>
@@ -253,12 +258,12 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
                       {it.metricsProblem === "unavailable" && it.metrics?.views == null && (
                         <p className="text-xs text-muted-foreground">{t.posts.feedMetricsUnavailable}</p>
                       )}
-                      <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
+                      <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-border pt-1.5 text-xs tabular-nums">
                         <span className="inline-flex items-center gap-1" title={t.posts.feedComments}>
-                          <MessageCircleIcon className="size-3.5" aria-hidden /> {it.stat.comments}
+                          <MessageCircleIcon className="size-3.5" aria-hidden /> <span className="sr-only">{t.posts.feedComments} </span>{it.stat.comments.toLocaleString(intlLocale(locale))}
                         </span>
                         <span className="inline-flex items-center gap-1" title={t.posts.feedContacts}>
-                          <UsersIcon className="size-3.5" aria-hidden /> {it.stat.contacts}
+                          <UsersIcon className="size-3.5" aria-hidden /> <span className="sr-only">{t.posts.feedContacts} </span>{it.stat.contacts.toLocaleString(intlLocale(locale))}
                         </span>
                         <OpsPill tone="green" className="font-medium" title={t.posts.feedLeadsHint}>
                           {fmt(t.posts.feedLeads, { n: it.stat.leads })}
@@ -274,7 +279,7 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
                         </p>
                       )}
                       {it.permalink && (
-                        <a href={it.permalink} target="_blank" rel="noreferrer" className="text-xs underline">
+                        <a href={it.permalink} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-xs font-medium text-link hover:underline sm:min-h-6">
                           {t.posts.viewOnInstagram}
                         </a>
                       )}
@@ -302,7 +307,6 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
               destinations={destinations}
               timezone={timeZone}
               suggested={suggested}
-              secondary
             />
           </div>
           <PostCalendar
@@ -315,6 +319,7 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
               title: t.posts.tabCalendar,
               hint: t.posts.calendarHint,
               empty: t.posts.calendarEmpty,
+              noCaption: t.posts.feedNoCaption,
               prev: t.posts.calendarPrev,
               next: t.posts.calendarNext,
               today: t.posts.calendarToday,
@@ -332,8 +337,7 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
       {view === "panel" && (
         <>
       <Switches accountId={account.id} state={swState} isPage={account.platform === "facebook"} />
-      <div className="grid gap-3">
-        {canUpload && <UploadBatch key={account.id} accountId={account.id} platform={account.platform} username={account.username} />}
+      <div className="flex min-w-0 flex-wrap items-start gap-3">
         <PostComposer
           key={account.id}
           accountId={account.id}
@@ -342,10 +346,10 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
           destinations={destinations}
           timezone={timeZone}
           suggested={suggested}
-          secondary={canUpload}
         />
+        {canUpload && <UploadBatch key={`batch-${account.id}`} accountId={account.id} platform={account.platform} username={account.username} />}
       </div>
-      <nav className="flex flex-wrap gap-1" aria-label={t.posts.filterAll}>
+      <nav className="flex flex-wrap gap-1 border-b border-border pb-2" aria-label={t.posts.filterAll}>
         <Link href={link(null)} aria-current={!status ? "page" : undefined} className={pill(!status)}>
           {t.posts.filterAll}
         </Link>
@@ -355,23 +359,25 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
           </Link>
         ))}
       </nav>
-      {draftId && <Link href={link("draft")} className={pill(false)}>{t.posts.batchAllDrafts}</Link>}
-      <p className="text-sm text-muted-foreground">{t.posts.previewHint}</p>
+      {focusId && <Link href={link(status)} className="inline-flex min-h-11 w-fit items-center text-sm font-semibold text-link hover:underline">{status === "scheduled" ? t.posts.allScheduled : t.posts.batchAllDrafts}</Link>}
       {!posts.length ? (
         <EmptyState icon={ImageIcon} illustration="person" title={t.posts.title} description={t.posts.empty} />
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">{fmt(t.posts.total, { n: posts.length })}</p>
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+            {(!status || status === "draft") && <p>{t.posts.previewHint}</p>}
+            <span className="font-medium tabular-nums">{fmt(t.posts.total, { n: posts.length })}</span>
+          </div>
+          <ul className={cn("grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] items-start gap-3", focusId && "max-w-lg grid-cols-1")}>
             {posts.map((row) => ({ ...postView(row), reviewVersion: row.updated_at.getTime() })).map((post) => (
-              <li key={post.id} id={`post-${post.id}`} className="grid min-w-0 scroll-mt-4 content-start gap-2">
-                <div className="flex flex-wrap items-center gap-2">
+              <li key={post.id} id={`post-${post.id}`} className="workspace-surface grid min-w-0 scroll-mt-4 grid-cols-[minmax(0,1fr)] content-start gap-3 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <StatusBadge status={BADGE[post.status as PostStatus]} label={t.posts[`status_${post.status as PostStatus}`]} />
                   <span className="text-xs text-muted-foreground">{t.posts[`createdBy_${post.createdBy as "panel"}`]}</span>
                 </div>
-                <Preview post={post} username={account.username} t={t} />
-                <div className="grid gap-0.5 text-xs text-muted-foreground">
-                  {post.scheduledAt && post.status === "scheduled" && <p>{fmt(t.posts.scheduledFor, { date: when(post.scheduledAt, locale, timeZone) })}</p>}
+                <Preview post={post} username={accountLabel(account.username, account.platform)} t={t} />
+                <div className="grid gap-1 text-xs wrap-anywhere text-muted-foreground">
+                  {post.scheduledAt && post.status === "scheduled" && <p className="flex items-center gap-1.5 font-semibold text-foreground"><CalendarClockIcon className="size-4 shrink-0 text-link" aria-hidden />{fmt(t.posts.scheduledFor, { date: when(post.scheduledAt, locale, timeZone) })}</p>}
                   {post.publishedAt && <p>{fmt(t.posts.publishedAt, { date: when(post.publishedAt, locale, timeZone) })}</p>}
                   {post.approvedBy && <p>{fmt(t.posts.approvedBy, { who: post.approvedBy === "panel" ? t.common.navPanel : post.approvedBy })}</p>}
                   {post.status === "failed" && post.error && <p className="text-destructive">{fmt(t.posts.failedWhy, { error: post.error })}</p>}
@@ -401,7 +407,7 @@ async function Posts({ searchParams }: { searchParams: Promise<Params> }) {
                   <ScheduleForm accountId={account.id} postId={post.id} timezone={timeZone} scheduledFor={inputValue(post.scheduledAt, timeZone)} />
                 )}
                 {uploadedDrafts.has(post.id) && <UploadedDraftEditor accountId={account.id} post={post} platform={account.platform} />}
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-2">
                   {post.status !== "published" && post.status === "draft" && <ApproveButton accountId={account.id} postId={post.id} reviewVersion={post.reviewVersion} />}
                   {post.status !== "published" && !noPermission && (post.status === "approved" || post.status === "failed" || post.status === "scheduled") && post.approvedAt && <PublishButton accountId={account.id} postId={post.id} />}
                   {post.status !== "published" && post.status === "scheduled" && <CancelScheduleButton accountId={account.id} postId={post.id} />}
