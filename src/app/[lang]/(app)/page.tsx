@@ -66,7 +66,7 @@ async function Overview() {
   return (
     <>
       <HomeHero
-        title={rich(fmt(t.hello, { name: firstName }), { name: (name) => <span className="fc-accent">{name}</span> })}
+        title={rich(fmt(t.hello, { name: firstName }), { name: (name) => <span className="text-link">{name}</span> })}
         channels={
           <Link href="/conectar" className="inline-flex min-h-11 items-center gap-1.5 hover:text-foreground hover:underline">
             {fmt(summary.accounts === 1 ? t.channelsOne : t.channelsOther, { n: metric(summary.accounts) })}
@@ -107,8 +107,8 @@ async function Overview() {
       )}
 
       <section aria-labelledby="week-summary" className="grid min-w-0 gap-3">
-        <h2 id="week-summary" className="text-lg font-bold">{t.weekTitle}</h2>
-        <div className="workspace-surface grid grid-cols-2 gap-px overflow-hidden bg-border lg:grid-cols-4">
+        <h2 id="week-summary" className="text-[1.1875rem] font-bold tracking-tight">{t.weekTitle}</h2>
+        <div className="workspace-surface grid grid-cols-2 gap-px overflow-hidden bg-border/80 lg:grid-cols-4">
           {stats.map(({ label, count, icon }) => (
             <MetricTile
               key={label}
@@ -140,7 +140,8 @@ async function Overview() {
             caption={t.weekTitle}
           />
         </OpsPanel>
-        <nav aria-label={t.shortcuts} className="workspace-surface grid gap-0.5 p-2 sm:grid-cols-2 lg:grid-cols-1">
+        <nav aria-label={t.shortcuts} className="workspace-surface grid gap-0.5 p-2.5 sm:grid-cols-2 lg:grid-cols-1">
+          <h2 className="px-2.5 pt-2 pb-1 text-base font-bold sm:col-span-2 lg:col-span-1">{t.shortcuts}</h2>
           {shortcuts.map(({ href, title, text, icon, count }) => (
             <ActionTile
               key={href}

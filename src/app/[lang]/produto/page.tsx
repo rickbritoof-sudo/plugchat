@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { ArrowRightIcon, CalendarDaysIcon, MessagesSquareIcon, UsersIcon } from "lucide-react"
+import { Horizon } from "@/components/mc/horizon"
 import { Logo } from "@/components/mc/logo"
 import { buttonVariants } from "@/components/ui/button"
 import { rich } from "@/lib/i18n/rich"
@@ -32,29 +33,31 @@ export default async function ProductPage() {
       </header>
 
       <main>
-        <section className="mx-auto grid max-w-7xl items-center gap-9 px-4 py-12 sm:px-8 sm:py-16 lg:grid-cols-[minmax(0,.95fr)_minmax(0,1.05fr)] lg:gap-14 lg:py-20">
-          <div className="grid min-w-0 content-center gap-6">
-            <h1 className="max-w-[15ch] text-balance text-[clamp(2.35rem,5.8vw,4.75rem)] leading-[1.04] font-bold tracking-[-0.055em] wrap-anywhere">
+        <section className="pc-public-hero">
+          <Horizon />
+          <div className="pc-public-intro relative mx-auto grid max-w-7xl content-center gap-5 px-5 pt-10 sm:gap-6 sm:px-8 sm:pt-16 lg:min-h-[min(39vw,36rem)] lg:py-16">
+            <h1 className="max-w-[16ch] text-balance text-[clamp(2.4rem,5.3vw,4.7rem)] leading-[1.07] font-bold tracking-[-0.05em] wrap-anywhere lg:max-w-[49%]">
               {rich(t.headline, { em: (word) => <em className="fc-accent text-link">{word}</em> })}
             </h1>
-            <p className="max-w-[40ch] text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg sm:leading-relaxed">{t.intro}</p>
-            <div className="mt-1 flex flex-wrap items-center gap-2.5">
+            <p className="max-w-[39ch] text-pretty text-base leading-relaxed text-slate-600 sm:text-lg sm:leading-relaxed lg:max-w-[min(42%,39ch)]">{t.intro}</p>
+            <div className="mt-1 flex flex-wrap items-center gap-2.5 lg:max-w-[48%]">
               <Link href="/login" className={cn(buttonVariants({ size: "lg" }), "min-h-12")}>
                 {t.signIn}<ArrowRightIcon aria-hidden />
               </Link>
               <a href="#demonstracao" className={cn(buttonVariants({ variant: "ghost" }), "min-h-11")}>{t.demoLink}</a>
             </div>
           </div>
-          <ProductDemo />
+
         </section>
 
-        <section className="border-y border-border bg-background" aria-labelledby="como-funciona">
-          <div className="mx-auto grid max-w-7xl gap-6 px-4 py-10 sm:px-8 sm:py-14">
+        <section className="mx-auto grid max-w-7xl items-center gap-8 px-5 py-12 sm:px-8 lg:grid-cols-[minmax(0,.85fr)_minmax(0,1.15fr)] lg:gap-16 lg:py-20" aria-labelledby="como-funciona">
+          <ProductDemo />
+          <div className="grid gap-6 lg:order-first">
             <h2 id="como-funciona" className="text-[1.65rem] leading-tight font-bold tracking-[-0.025em] sm:text-3xl">{t.featureTitle}</h2>
-            <ul className="grid gap-5 sm:grid-cols-3 sm:gap-8">
+            <ul className="grid divide-y divide-border">
               {features.map(({ icon: Icon, title, description }) => (
-                <li key={title} className="grid content-start gap-2.5 border-t border-border pt-5">
-                  <Icon className="size-5 text-link" aria-hidden />
+                <li key={title} className="grid grid-cols-[auto_minmax(0,1fr)] content-start gap-x-4 gap-y-1 py-5">
+                  <span className="row-span-2 grid size-11 place-items-center rounded-lg bg-brand-subtle text-link"><Icon className="size-5" aria-hidden /></span>
                   <h3 className="text-lg font-semibold">{title}</h3>
                   <p className="max-w-[40ch] text-[0.9375rem] leading-relaxed text-muted-foreground">{description}</p>
                 </li>
@@ -64,7 +67,7 @@ export default async function ProductPage() {
         </section>
       </main>
 
-      <footer className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-5 sm:px-8">
+      <footer className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-5 sm:px-8">
         <Logo size="sm" />
         <nav className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground" aria-label={t.title}>
           <Link href="/privacy" className="inline-flex min-h-11 items-center hover:underline">{all.legal.privacyTitle}</Link>
