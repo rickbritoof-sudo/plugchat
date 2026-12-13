@@ -13,18 +13,18 @@ import {
 } from "./catalogo"
 
 describe("catálogo do estúdio", () => {
-  it("só oferece formato que o publicador aceita", () => {
+  it("só oferece formato que existe no contrato", () => {
     for (const i of CATALOGO) {
       if (i.formato === null) continue
       expect(Object.hasOwn(FORMATOS, i.formato)).toBe(true)
     }
   })
 
-  it("tem os oito prontos no topo, na ordem do produto", () => {
-    expect(CATALOGO.slice(0, 8).map((i) => i.id)).toEqual([
-      "post", "carrossel", "quadrado", "panorama", "banner", "cartaz", "flyer", "encarte",
+  it("tem os nove prontos no topo, na ordem do produto", () => {
+    expect(CATALOGO.slice(0, 9).map((i) => i.id)).toEqual([
+      "post", "carrossel", "quadrado", "panorama", "banner", "cartaz", "flyer", "encarte", "texto",
     ])
-    expect(CATALOGO.slice(0, 8).every(estaPronto)).toBe(true)
+    expect(CATALOGO.slice(0, 9).every(estaPronto)).toBe(true)
   })
 
   it("não repete id", () => {
@@ -82,6 +82,14 @@ describe("catálogo do estúdio", () => {
     expect(slidesDoItem({ ...banner, slides: 3 })).toBe(1)
   })
 
+  it("o fio abre com cinco partes, no formato de texto", () => {
+    const fio = itemPorId("fio")!
+    expect(fio.formato).toBe("text-fio")
+    expect(fio.slides).toBe(5)
+    expect(slidesDoItem(fio)).toBe(5)
+    expect(FORMATOS["text-fio"].destino).toBe("texto")
+  })
+
   it("o link da peça carrega formato, slides e ideia", () => {
     const carrossel = itemPorId("carrossel")!
     const url = new URL(linkDaPeca("abc", carrossel, "sexta, pão quente"), "https://x.test")
@@ -112,5 +120,7 @@ describe("catálogo do estúdio", () => {
     expect(inicialDaPeca({ formato: "feed-191x100", slides: "4" }).slides).toBe(1)
     expect(inicialDaPeca({ formato: "print-a3", slides: "4" }).slides).toBe(1)
     expect(inicialDaPeca({ formato: "print-a3", slides: "4" }).formato).toBe("print-a3")
+    expect(inicialDaPeca({ formato: "text-fio", slides: "1" }).slides).toBe(2)
+    expect(inicialDaPeca({ formato: "text-fio", slides: "7" }).slides).toBe(7)
   })
 })

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
-  FORMATOS, contratoMarca, formatoPorId, lerCopy, marcaView, pedidoArte, pedidoCopy, publicavel, zonaDa,
+  FIO_MAX, FORMATOS, contratoMarca, formatoPorId, geraImagem, lerCopy, lerFio, marcaView, pedidoArte, pedidoCopy,
+  pedidoFio, publicavel, zonaDa,
   type BrandKitRow, type Marca,
 } from "./brand-contract"
 
@@ -203,5 +204,53 @@ describe("lerCopy", () => {
     expect(c?.slides).toHaveLength(3)
     expect(c?.slides[0].body).toHaveLength(300)
     expect(c?.hashtags).toHaveLength(8)
+  })
+})
+
+describe("fio", () => {
+  it("não é imagem: o compositor nunca é chamado", () => {
+    expect(geraImagem(FORMATOS["text-fio"])).toBe(false)
+    expect(publicavel(FORMATOS["text-fio"])).toBe(false)
+  })
+
+  it("o pedido de fio traz a marca, a pauta e o teto de 280", () => {
+    const p = pedidoFio(marca(), "5 erros do café amargo", 5)
+    expect(p).toContain("Marca: Padaria do Bairro")
+    expect(p).toContain("Pauta: 5 erros do café amargo")
+    expect(p).toContain("Partes: 5.")
+    expect(p).toContain("280 caracteres")
+    expect(p).toContain('{"partes"')
+    // A thread has no canvas, so the prompt must not talk about safe zone or format.
+    expect(p).not.toContain("Zona segura")
+    expect(p).not.toContain("Formato:")
+  })
+
+  it("lê as partes do JSON, mesmo dentro de cerca", () => {
+    const texto = "```json\n" + JSON.stringify({ partes: ["gancho", "resposta"] }) + "\n```"
+    const c = lerFio(texto, 5)
+    expect(c?.slides.map((s) => s.headline)).toEqual(["gancho", "resposta"])
+    expect(c?.caption).toBe("")
+  })
+
+  it("aceita a chave slides, que um modelo reutiliza", () => {
+    const c = lerFio(JSON.stringify({ slides: [{ headline: "um" }, { texto: "dois" }] }), 5)
+    expect(c?.slides.map((s) => s.headline)).toEqual(["um", "dois"])
+  })
+
+  it("corta o que passa de 280 na última palavra inteira", () => {
+    const longa = Array.from({ length: 80 }, (_, i) => `palavra${i}`).join(" ")
+    const c = lerFio(JSON.stringify({ partes: [longa] }), 3)
+    const parte = c!.slides[0].headline
+    expect(parte.length).toBeLessThanOrEqual(FIO_MAX)
+    expect(parte.endsWith("…")).toBe(true)
+    expect(parte).toContain(" ")
+  })
+
+  it("não inventa partes além do pedido e devolve null quando não há texto", () => {
+    const c = lerFio(JSON.stringify({ partes: ["a", "b", "c", "d", "e"] }), 2)
+    expect(c?.slides).toHaveLength(2)
+    expect(lerFio("desculpe, não posso ajudar", 3)).toBeNull()
+    expect(lerFio(JSON.stringify({ partes: [] }), 3)).toBeNull()
+    expect(lerFio(JSON.stringify({ partes: ["", "  "] }), 3)).toBeNull()
   })
 })

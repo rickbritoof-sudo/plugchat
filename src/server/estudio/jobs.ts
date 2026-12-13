@@ -8,7 +8,8 @@
 import type { Db } from "../db"
 import type { Actor } from "../coordinator-agents"
 import {
-  FORMATOS, formatoPorId, lerCopy, marcaView, pedidoArte, pedidoCopy, publicavel, type BrandKitRow, type Copy, type Marca,
+  FORMATOS, formatoPorId, geraImagem, lerCopy, lerFio, marcaView, pedidoArte, pedidoCopy, pedidoFio, publicavel,
+  type BrandKitRow, type Copy, type Marca,
 } from "@/lib/brand-contract"
 import { portas as portasReais, type Portas } from "./portas"
 
@@ -113,9 +114,13 @@ export async function criarJob(
   if (ideia.length < 3) return { ok: false, status: 400, code: "idea_required", message: "write the idea" }
 
   const slides = Math.min(10, Math.max(1, Math.round(Number(input.slideCount) || 1)))
-  // A wide or printed piece is one sheet: a second slide has nowhere to go.
-  if (slides > 1 && (!publicavel(formato) || formato.ratio === "1.91:1")) {
+  // A wide or printed piece is one sheet: a second slide has nowhere to go. A thread is the
+  // opposite — one part would not be a thread, so it needs at least two.
+  if (slides > 1 && (!publicavel(formato) && geraImagem(formato) || formato.ratio === "1.91:1")) {
     return { ok: false, status: 400, code: "bad_slides", message: "this format holds one slide" }
+  }
+  if (!geraImagem(formato) && slides < 2) {
+    return { ok: false, status: 400, code: "bad_slides", message: "a thread needs at least two parts" }
   }
 
   const contaId = String(input.accountId ?? "").slice(0, 40)
@@ -144,11 +149,14 @@ export async function criarJob(
 
   const jobId = criado[0].id
   const marca: Marca = marcaView(kit)
-  const pedido = pedidoCopy(marca, formato, ideia, slides)
+  // A thread has no photo and no caption: the copy door gets a different contract and a
+  // different reader. Everything else — ceiling, ownership, status — is the same machine.
+  const ehFio = !geraImagem(formato)
+  const pedido = ehFio ? pedidoFio(marca, ideia, slides) : pedidoCopy(marca, formato, ideia, slides)
 
   try {
-    const texto = await deps.portas.texto(pedido)
-    const copy = lerCopy(texto, slides)
+    const resposta = await deps.portas.texto(pedido)
+    const copy = ehFio ? lerFio(resposta, slides) : lerCopy(resposta, slides)
     if (!copy) {
       await db.query(
         `update generation_jobs set status = 'failed', prompt = $2, error = $3 where id = $1`,
@@ -235,6 +243,9 @@ export async function gerarArte(
 
   const formato = formatoPorId(job.format)
   if (!formato) return { ok: false, status: 400, code: "bad_format", message: "format not supported" }
+  if (!geraImagem(formato)) {
+    return { ok: false, status: 400, code: "no_art", message: "a thread has no image" }
+  }
 
   const kit = await kitDaMarca(db, actor, job.brand_kit_id)
   if (!kit) return { ok: false, status: 404, code: "not_found", message: "brand not found" }

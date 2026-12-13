@@ -167,6 +167,28 @@ describe("studio jobs", () => {
     }
   })
 
+  it("o fio pede partes de texto e nunca pede foto", async () => {
+    const partes = { partes: ["O pão sai às 6h.", "Fermentação natural, sem pressa.", "Traga o café."] }
+    const { portas, pedidos } = porta([JSON.stringify(partes)])
+    const r = await criarJob(db, actor, { ...base(), format: "text-fio", slideCount: 5 }, { portas })
+    if (!r.ok) throw new Error(r.message)
+
+    expect(r.job.copy?.slides.map((s) => s.headline)).toEqual(partes.partes)
+    expect(pedidos[0]).toContain("Partes: 5.")
+    expect(pedidos[0]).not.toContain("Zona segura")
+
+    const arte = await gerarArte(db, actor, { id: r.job.id }, { portas })
+    expect(!arte.ok && arte.code).toBe("no_art")
+    // And the art door was never called.
+    expect(pedidos).toHaveLength(1)
+  })
+
+  it("o fio exige ao menos duas partes", async () => {
+    const { portas } = porta()
+    const r = await criarJob(db, actor, { ...base(), format: "text-fio", slideCount: 1 }, { portas })
+    expect(!r.ok && r.code).toBe("bad_slides")
+  })
+
   it("marca o job como failed quando a porta devolve lixo ou erro", async () => {
     const lixo = porta(["desculpe, não posso ajudar"])
     const r = await criarJob(db, actor, base(), { portas: lixo.portas })

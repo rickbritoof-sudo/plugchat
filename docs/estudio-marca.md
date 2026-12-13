@@ -1867,3 +1867,71 @@ impresso.
 - `vitest src/lib/i18n src/lib/estudio src/lib/brand-contract.test.ts src/server/estudio
   src/server/brand-kits`: **8 arquivos, 132 testes, 0 falhas**.
 
+---
+
+## 17.14 O fio não é uma imagem com N slides
+
+O card "Fio" pedia "várias partes, uma respondendo a outra". O compositor desenha uma peça
+por slide sobre a mesma foto — um fio não tem foto, não tem legenda e não tem canvas. Ele é
+**N textos**, e cada um precisa caber num post.
+
+### 17.14.1 Um formato de texto no mesmo contrato
+
+`destino` ganhou o terceiro valor, `"texto"`, e `FORMATOS` ganhou `text-fio`. O formato
+carrega 1080×1350 porque o tipo exige, mas **nunca chega ao compositor**: `geraImagem(f)` é
+a porta que separa os dois caminhos, do mesmo jeito que `publicavel(f)` separa feed de
+impresso.
+
+| formato | destino | compositor | arte | rascunho |
+|---|---|---|---|---|
+| `feed-*` | feed | sim | sim | sim |
+| `print-*` | impresso | sim | sim | não (download) |
+| `text-fio` | texto | não | não | não (cópia) |
+
+### 17.14.2 O prompt e o leitor
+
+`pedidoFio` reusa o DNA da marca — extraído de `contratoMarca` para `dnaDaMarca` e `fecho`,
+porque um fio não tem zona segura nem formato para anunciar. O que ele pede:
+
+- JSON estrito `{"partes":["...","..."]}`
+- cada parte com no máximo **280 caracteres** (o teto do X, a rede mais apertada)
+- a primeira é o gancho e se sustenta sozinha
+- cada seguinte continua ou responde a anterior
+- sem numeração, sem hashtag no meio, sem markdown
+
+`lerFio` corta o que passa de 280 **na última palavra inteira** e marca com reticências.
+Menos partes que o pedido é resposta válida: quatro boas vencem cinco com enchimento. A
+chave `slides` também é aceita, porque um modelo treinado no prompt de peça reusa o nome.
+
+### 17.14.3 O banco não mudou
+
+O fio é gravado no mesmo `copy` jsonb, no mesmo `generation_jobs`, com o mesmo teto mensal.
+Cada parte vira um `CopySlide` cujo `headline` é o texto inteiro e cujo `body` é vazio. Um
+shape, duas telas — a de peça lê `slides[].headline` para desenhar, a de fio lê o mesmo
+campo para copiar.
+
+`gerarArte` recusa o fio com `no_art` antes de chamar a porta: nenhum crédito de imagem é
+gasto num texto.
+
+### 17.14.4 A tela, e a verdade sobre publicar
+
+`EstudioFio` tem a marca à esquerda, a pauta e o número de partes (2 a 8), e os cartões à
+direita — cada um com contador `n/280`, edição e botão de copiar. Acima deles: "Copiar tudo"
+e "Baixar .txt"; se qualquer parte passar de 280, o "Copiar tudo" trava e a linha vermelha
+diz quantas passaram.
+
+O rodapé diz o que ninguém gosta de ler: **fio não vira rascunho**. O Plugchat publica post
+único; thread multi-parte não está no publicador. Prometer um botão "publicar fio" e entregar
+um tweet seria pior que a frase honesta.
+
+### 17.14.5 Provas desta fatia
+
+- `brand-contract.test.ts` — 26 testes: `text-fio` não gera imagem, o pedido traz marca e
+  teto de 280 sem falar de zona ou formato, o leitor aceita `slides`, corta na palavra,
+  não inventa partes.
+- `catalogo.test.ts` — 14 testes: o fio abre com cinco partes, `initialDaPeca` sobe para no
+  mínimo dois e aceita até oito.
+- `jobs.test.ts` — 19 testes: o fio pede partes, a arte recusa com `no_art` e a porta de
+  imagem nunca é chamada; um slide só é `bad_slides`.
+- `tsc --noEmit` limpo, `eslint` limpo, `next build` compilado.
+

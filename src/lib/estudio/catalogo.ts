@@ -5,7 +5,7 @@
 // carry their own formats and never reach the publisher: they are downloaded as JPEG.
 // A card that is not built says "em breve" instead of opening a flow that would fail at the end.
 
-import { FORMATOS, publicavel } from "@/lib/brand-contract"
+import { FORMATOS } from "@/lib/brand-contract"
 
 export type Filtro = "todos" | "imagem" | "texto" | "video" | "impresso"
 
@@ -61,11 +61,11 @@ export const CATALOGO: readonly ItemCatalogo[] = [
   item("flyer", "impresso", "print-a5"),
   item("encarte", "impresso", "print-a4p"),
   item("texto", "texto", "feed-4x5"),
+  item("fio", "texto", "text-fio", 5),
   item("campanha", "imagem", null),
   item("fotos", "imagem", null),
   item("editavel", "imagem", null),
   item("adaptar", "imagem", null),
-  item("fio", "texto", null),
   item("email", "texto", null),
   item("site", "texto", null),
   item("video", "video", null),
@@ -98,11 +98,14 @@ export function formatoDoItem(i: ItemCatalogo): FormatoId {
   return i.formato && Object.hasOwn(FORMATOS, i.formato) ? i.formato : "feed-4x5"
 }
 
+/** A sheet is one: print, or the wide 1.91:1. A thread is the opposite — at least two parts. */
+const umaSo = (f: { destino: string; ratio: string }) => f.destino === "impresso" || f.ratio === "1.91:1"
+
 /** Slides accepted by the job: 1 to 6, and a single-sheet format only takes one. */
 export function slidesDoItem(i: ItemCatalogo): number {
-  const n = Math.min(Math.max(Math.round(i.slides), 1), 6)
   const f = i.formato ? FORMATOS[i.formato] : null
-  return f && (!publicavel(f) || f.ratio === "1.91:1") ? 1 : n
+  const n = Math.min(Math.max(Math.round(i.slides), 1), f?.destino === "texto" ? 8 : 6)
+  return f && umaSo(f) ? 1 : n
 }
 
 /** The piece URL a card opens, with the format, the slides and the typed idea. */
@@ -118,7 +121,9 @@ export function inicialDaPeca(sp: { formato?: unknown; slides?: unknown; ideia?:
   const formato = typeof sp.formato === "string" && Object.hasOwn(FORMATOS, sp.formato) ? sp.formato : "feed-4x5"
   const f = FORMATOS[formato]
   const n = Number(sp.slides)
-  const pedidos = Number.isFinite(n) ? Math.min(Math.max(Math.round(n), 1), 6) : 1
+  const teto = f.destino === "texto" ? 8 : 6
+  const pedidos = Number.isFinite(n) ? Math.min(Math.max(Math.round(n), 1), teto) : 1
   const ideia = typeof sp.ideia === "string" ? sp.ideia.trim().slice(0, 240) : ""
-  return { formato, slides: !publicavel(f) || f.ratio === "1.91:1" ? 1 : pedidos, ideia }
+  const slides = umaSo(f) ? 1 : f.destino === "texto" ? Math.max(2, pedidos) : pedidos
+  return { formato, slides, ideia }
 }

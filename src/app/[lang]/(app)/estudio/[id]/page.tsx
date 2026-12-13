@@ -11,7 +11,9 @@ import { getBrandKit } from "@/server/brand-kits"
 import { restantes } from "@/server/estudio/jobs"
 import { postUploadsEnabled } from "@/server/post-uploads"
 import { inicialDaPeca } from "@/lib/estudio/catalogo"
+import { FORMATOS } from "@/lib/brand-contract"
 import { EstudioPeca, type Conta } from "./estudio-peca"
+import { EstudioFio } from "./estudio-fio"
 
 export const generateMetadata = pageTitle((t) => t.estudio.title)
 
@@ -37,6 +39,7 @@ async function Estudio({ params, searchParams }: { params: PageProps<"/[lang]/es
 
   const primeira = contas[0]?.id
   const restam = primeira ? await restantes(db, primeira) : 0
+  const inicial = inicialDaPeca(sp)
 
   return (
     <>
@@ -44,7 +47,16 @@ async function Estudio({ params, searchParams }: { params: PageProps<"/[lang]/es
         <ArrowLeftIcon className="size-3.5" />
         {t.estudio.title}
       </Link>
-      <EstudioPeca kit={kit} contas={contas} restantesIniciais={restam} canUpload={postUploadsEnabled()} inicial={inicialDaPeca(sp)} />
+      {FORMATOS[inicial.formato]?.destino === "texto" ? (
+        <EstudioFio
+          kit={kit}
+          contaId={primeira ?? ""}
+          restantesIniciais={restam}
+          inicial={{ partes: inicial.slides, ideia: inicial.ideia }}
+        />
+      ) : (
+        <EstudioPeca kit={kit} contas={contas} restantesIniciais={restam} canUpload={postUploadsEnabled()} inicial={inicial} />
+      )}
     </>
   )
 }

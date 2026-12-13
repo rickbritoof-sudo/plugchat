@@ -42,8 +42,8 @@ export type Formato = {
   height: number
   ratio: string
   zone: "feed" | "square" | "wide" | "print"
-  /** Where the file can be published. A print piece is downloaded, never uploaded. */
-  destino: "feed" | "impresso"
+  /** Where the file goes. A print piece is downloaded; a thread is text, never an image. */
+  destino: "feed" | "impresso" | "texto"
 }
 
 export const CORES_PADRAO: Cores = { primary: "#0B1020", secondary: "#3D5BF5", accent: "#F58A3C" }
@@ -67,10 +67,16 @@ export const FORMATOS: Record<string, Formato> = {
   "print-a5": { id: "print-a5", width: 1748, height: 2480, ratio: "148:210", zone: "print", destino: "impresso" },
   // 297 × 210 mm, the offers insert: a landscape sheet.
   "print-a4p": { id: "print-a4p", width: 3508, height: 2480, ratio: "297:210", zone: "print", destino: "impresso" },
+  // A thread is not a canvas. The size is the text card the studio draws in CSS; the job
+  // never asks for art and the composer is never called with this format.
+  "text-fio": { id: "text-fio", width: 1080, height: 1350, ratio: "texto", zone: "feed", destino: "texto" },
 }
 
 /** A print piece is downloaded; a feed piece is published. One predicate, used everywhere. */
 export const publicavel = (f: Formato): boolean => f.destino === "feed"
+
+/** A thread has no photo. The art door must never be asked for one. */
+export const geraImagem = (f: Formato): boolean => f.destino !== "texto"
 
 /** Kept apart from the type so a stale id from an old draft fails at the edge, not later. */
 export function formatoPorId(id: string): Formato | null {
@@ -196,15 +202,11 @@ export function zonaDa(m: Marca, f: Formato): Zona {
 }
 
 /**
- * The prefix. The same block goes to the copy model and to the art model: if one asked for
- * "playful" and the other for "serious", two brands would come out of one kit.
- *
- * The labels stay in Portuguese because that is the shape the reference product proved;
- * the language of the piece is a field of its own, and the model follows it.
+ * The brand DNA, without format or safe zone. Shared by the copy request, the art request and
+ * the thread request: a thread has no canvas, but it still has to sound like the client.
  */
-export function contratoMarca(m: Marca, f: Formato, opcoes: { slide?: number; total?: number } = {}): string {
-  const z = zonaDa(m, f)
-  const linhas: (string | null)[] = [
+function dnaDaMarca(m: Marca): (string | null)[] {
+  return [
     `Marca: ${m.name}${m.description ? ` — ${m.description}` : ""}`,
     m.sector ? `Setor: ${m.sector}` : null,
     m.ideal_customer ? `Público: ${m.ideal_customer}` : null,
@@ -217,11 +219,32 @@ export function contratoMarca(m: Marca, f: Formato, opcoes: { slide?: number; to
     m.words_avoid ? `Evitar: ${m.words_avoid}` : null,
     `Cores: ${m.colors.primary} / ${m.colors.secondary} / ${m.colors.accent}`,
     m.visual_style ? `Estilo: ${m.visual_style}${m.visual_description ? ` — ${m.visual_description}` : ""}` : null,
-    `Zona segura: topo ${z.top}% · base ${z.bottom}% · laterais ${z.left}%`,
-    `Formato: ${f.width}×${f.height} (${f.ratio})`,
+  ]
+}
+
+/** The closing lines every request carries. */
+function fecho(m: Marca): (string | null)[] {
+  return [
     `Objetivo: ${m.objective === "sell" ? "vender" : "engajar"}`,
     `Idioma da peça: ${m.language}`,
     m.design_directives.length ? `Diretrizes: ${m.design_directives.join(" · ")}` : null,
+  ]
+}
+
+/**
+ * The prefix. The same block goes to the copy model and to the art model: if one asked for
+ * "playful" and the other for "serious", two brands would come out of one kit.
+ *
+ * The labels stay in Portuguese because that is the shape the reference product proved;
+ * the language of the piece is a field of its own, and the model follows it.
+ */
+export function contratoMarca(m: Marca, f: Formato, opcoes: { slide?: number; total?: number } = {}): string {
+  const z = zonaDa(m, f)
+  const linhas: (string | null)[] = [
+    ...dnaDaMarca(m),
+    `Zona segura: topo ${z.top}% · base ${z.bottom}% · laterais ${z.left}%`,
+    `Formato: ${f.width}×${f.height} (${f.ratio})`,
+    ...fecho(m),
     opcoes.slide ? `Slide ${opcoes.slide} de ${opcoes.total ?? opcoes.slide}: mantenha paleta, tipografia e luz dos outros.` : null,
     "Sem texto renderizado na imagem: o texto é desenhado por nós, em camada.",
   ]
@@ -267,6 +290,29 @@ export function pedidoArte(m: Marca, f: Formato, cena: string, slide: number, to
 }
 
 /**
+ * A thread: N parts that answer each other. No canvas, no headline, no caption — the text is
+ * the whole piece. The 280-character ceiling is X's, which is the tightest of the networks
+ * a thread can be pasted into.
+ */
+export function pedidoFio(m: Marca, ideia: string, partes: number): string {
+  return [
+    ...dnaDaMarca(m).filter((l): l is string => Boolean(l)),
+    ...fecho(m).filter((l): l is string => Boolean(l)),
+    "",
+    `Pauta: ${ideia}`,
+    `Partes: ${partes}.`,
+    "",
+    "Responda em JSON estrito, sem markdown, neste formato:",
+    '{"partes":["primeira parte","segunda parte"]}',
+    "Regras: cada parte com no máximo 280 caracteres, contando espaços;",
+    "a primeira parte é o gancho e precisa se sustentar sozinha no feed;",
+    "cada parte seguinte continua ou responde a anterior, sem repetir a anterior;",
+    "nada de numeração no texto (1/5, parte 2), nada de hashtag no meio;",
+    "texto puro: sem markdown, sem negrito, sem emoji decorativo.",
+  ].join("\n")
+}
+
+/**
  * Reads the strict JSON out of whatever the model wrapped it in — a fence, a preamble, or
  * nothing. Returns null instead of throwing: a malformed answer must fail the job, with a
  * message the owner can read, not crash the request.
@@ -308,4 +354,53 @@ export function lerCopy(texto: string, slides: number): Copy | null {
     .slice(0, 8)
 
   return { headline, slides: lidos, caption, hashtags: [...new Set(hashtags)] }
+}
+
+/** The most a thread part may carry. X is the tightest network a thread gets pasted into. */
+export const FIO_MAX = 280
+
+/**
+ * Reads the thread answer. A part over 280 characters is cut at the last whole word, not in
+ * the middle of a letter: the owner sees a complete sentence and can trim it by hand. Fewer
+ * parts than asked is a valid answer — four good parts beat five with a filler.
+ */
+export function lerFio(texto: string, partes: number): Copy | null {
+  const inicio = texto.indexOf("{")
+  const fim = texto.lastIndexOf("}")
+  if (inicio === -1 || fim <= inicio) return null
+  let bruto: unknown
+  try {
+    bruto = JSON.parse(texto.slice(inicio, fim + 1))
+  } catch {
+    return null
+  }
+  if (!bruto || typeof bruto !== "object") return null
+  const c = bruto as Record<string, unknown>
+  // `partes` is the contract; `slides` is accepted because a model taught by the art prompt
+  // sometimes reuses the other key.
+  const lista = Array.isArray(c.partes) ? c.partes : Array.isArray(c.slides) ? c.slides : []
+  const lidas: string[] = []
+  for (const item of lista.slice(0, Math.min(10, Math.max(1, partes)))) {
+    const bruta = typeof item === "string" ? item : item && typeof item === "object" ? (item as Record<string, unknown>).texto ?? (item as Record<string, unknown>).headline : null
+    if (typeof bruta !== "string") continue
+    const limpa = bruta.trim().replace(/\s+/g, " ")
+    if (!limpa) continue
+    if (limpa.length <= FIO_MAX) {
+      lidas.push(limpa)
+      continue
+    }
+    const corte = limpa.slice(0, FIO_MAX - 1)
+    const espaco = corte.lastIndexOf(" ")
+    lidas.push(`${(espaco > 40 ? corte.slice(0, espaco) : corte).trimEnd()}…`)
+  }
+  if (!lidas.length) return null
+
+  // Stored as a Copy so the job table and the screen keep one shape: a thread part is a
+  // slide whose headline is the whole text and whose body is empty.
+  return {
+    headline: lidas[0],
+    slides: lidas.map((p) => ({ headline: p, body: "" })),
+    caption: "",
+    hashtags: [],
+  }
 }
