@@ -42,8 +42,11 @@ export type Formato = {
   height: number
   ratio: string
   zone: "feed" | "square" | "wide" | "print"
-  /** Where the file goes. A print piece is downloaded; a thread is text, never an image. */
-  destino: "feed" | "impresso" | "texto"
+  /**
+   * Where the file goes. A print piece is downloaded; a thread is text; a photo is a photo —
+   * it has no headline to draw and no draft to become, so the composer never sees it.
+   */
+  destino: "feed" | "impresso" | "texto" | "foto"
 }
 
 export const CORES_PADRAO: Cores = { primary: "#0B1020", secondary: "#3D5BF5", accent: "#F58A3C" }
@@ -70,10 +73,16 @@ export const FORMATOS: Record<string, Formato> = {
   // A thread is not a canvas. The size is the text card the studio draws in CSS; the job
   // never asks for art and the composer is never called with this format.
   "text-fio": { id: "text-fio", width: 1080, height: 1350, ratio: "texto", zone: "feed", destino: "texto" },
+  // A photo is the product of the piece, not a canvas for text: the scene is generated and
+  // the flow ends with a download, like print. Same 4:5 as the feed post it may become.
+  "foto-4x5": { id: "foto-4x5", width: 1080, height: 1350, ratio: "4:5", zone: "feed", destino: "foto" },
 }
 
 /** A print piece is downloaded; a feed piece is published. One predicate, used everywhere. */
 export const publicavel = (f: Formato): boolean => f.destino === "feed"
+
+/** The composer draws text over a photo. A thread and a photo piece have neither. */
+export const componivel = (f: Formato): boolean => f.destino === "feed" || f.destino === "impresso"
 
 /** A thread has no photo. The art door must never be asked for one. */
 export const geraImagem = (f: Formato): boolean => f.destino !== "texto"
@@ -272,6 +281,37 @@ export function pedidoCopy(m: Marca, f: Formato, ideia: string, slides: number):
     "no máximo 8 hashtags, cada uma começando com #; nada de emoji no headline;",
     "a legenda fala com uma pessoa, não com um público.",
   ].join("\n")
+}
+
+/**
+ * A new photo of the same thing. The free image door cannot see an upload — measured: an
+ * image passed in `content` is ignored and the model draws something unrelated. So the
+ * subject travels as words: `visao` reads the photo, this prompt rebuilds it somewhere else.
+ *
+ * `descricao` is what the vision door answered; `cena` is the owner's wish. The line that
+ * names the subject comes first because a model weights the opening of the prompt.
+ */
+export function pedidoCena(m: Marca, descricao: string, cena: string, variacao: number): string {
+  const enquadramentos = [
+    "Medium shot, product centred, eye level.",
+    "Close-up, product filling two thirds of the frame.",
+    "Wide shot, product small in the scene, room to breathe.",
+  ]
+  return [
+    // No safe zone and no format: there is no headline to protect and no canvas to fill.
+    ...dnaDaMarca(m).filter((l): l is string => Boolean(l)),
+    ...fecho(m).filter((l): l is string => Boolean(l)),
+    "",
+    // The rebuilt subject, before the scene: the model must not invent a new object.
+    `Assunto: exatamente este produto — ${descricao}`,
+    `Cena: ${cena}`,
+    enquadramentos[Math.min(2, Math.max(0, Math.round(variacao)))],
+    m.visual_style ? `Estilo visual da marca: ${m.visual_style}.` : null,
+    "Fotografia realista, luz coerente com a cena, sombra sob o produto.",
+    "Sem texto, sem letra, sem logotipo, sem marca d'água, sem pessoas.",
+  ]
+    .filter((l): l is string => Boolean(l))
+    .join("\n")
 }
 
 /**

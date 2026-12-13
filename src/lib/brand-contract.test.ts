@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
-  FIO_MAX, FORMATOS, contratoMarca, formatoPorId, geraImagem, lerCopy, lerFio, marcaView, pedidoArte, pedidoCopy,
-  pedidoFio, publicavel, zonaDa,
+  FIO_MAX, FORMATOS, componivel, contratoMarca, formatoPorId, geraImagem, lerCopy, lerFio, marcaView, pedidoArte,
+  pedidoCena, pedidoCopy, pedidoFio, publicavel, zonaDa,
   type BrandKitRow, type Marca,
 } from "./brand-contract"
 
@@ -252,5 +252,39 @@ describe("fio", () => {
     expect(lerFio("desculpe, não posso ajudar", 3)).toBeNull()
     expect(lerFio(JSON.stringify({ partes: [] }), 3)).toBeNull()
     expect(lerFio(JSON.stringify({ partes: ["", "  "] }), 3)).toBeNull()
+  })
+})
+
+describe("fotos", () => {
+  it("não é peça: não publica e não compõe", () => {
+    const f = FORMATOS["foto-4x5"]
+    expect(f.destino).toBe("foto")
+    expect(publicavel(f)).toBe(false)
+    expect(componivel(f)).toBe(false)
+    // It does ask the image door — the photo is the whole product.
+    expect(geraImagem(f)).toBe(true)
+  })
+
+  it("o pedido de cena reconstrói o assunto antes de descrever o lugar", () => {
+    const p = pedidoCena(marca(), "turquoise octopus teapot, glossy glaze", "mesa de madeira", 0)
+    expect(p).toContain("Marca: Padaria do Bairro")
+    expect(p).toContain("Assunto: exatamente este produto — turquoise octopus teapot, glossy glaze")
+    expect(p).toContain("Cena: mesa de madeira")
+    expect(p).toContain("Sem texto")
+    // The subject must come before the scene, or the model invents a new object.
+    expect(p.indexOf("Assunto:")).toBeLessThan(p.indexOf("Cena:"))
+    // A photo has no headline, so no safe zone and no format.
+    expect(p).not.toContain("Zona segura")
+    expect(p).not.toContain("Formato:")
+  })
+
+  it("cada variação pede um enquadramento diferente", () => {
+    const a = pedidoCena(marca(), "xícara branca", "jardim", 0)
+    const b = pedidoCena(marca(), "xícara branca", "jardim", 1)
+    const c = pedidoCena(marca(), "xícara branca", "jardim", 2)
+    expect(new Set([a, b, c]).size).toBe(3)
+    // Junk index falls back to a valid framing instead of leaving a hole.
+    expect(pedidoCena(marca(), "xícara branca", "jardim", 99)).toBe(c)
+    expect(pedidoCena(marca(), "xícara branca", "jardim", -3)).toBe(a)
   })
 })

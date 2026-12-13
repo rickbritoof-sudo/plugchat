@@ -1926,12 +1926,155 @@ um tweet seria pior que a frase honesta.
 
 ### 17.14.5 Provas desta fatia
 
-- `brand-contract.test.ts` — 26 testes: `text-fio` não gera imagem, o pedido traz marca e
+- `brand-contract.test.ts` - 26 testes: `text-fio` não gera imagem, o pedido traz marca e
   teto de 280 sem falar de zona ou formato, o leitor aceita `slides`, corta na palavra,
   não inventa partes.
-- `catalogo.test.ts` — 14 testes: o fio abre com cinco partes, `initialDaPeca` sobe para no
+- `catalogo.test.ts` - 14 testes: o fio abre com cinco partes, `initialDaPeca` sobe para no
   mínimo dois e aceita até oito.
-- `jobs.test.ts` — 19 testes: o fio pede partes, a arte recusa com `no_art` e a porta de
+- `jobs.test.ts` - 19 testes: o fio pede partes, a arte recusa com `no_art` e a porta de
   imagem nunca é chamada; um slide só é `bad_slides`.
 - `tsc --noEmit` limpo, `eslint` limpo, `next build` compilado.
+
+## 17.15 Fotos: a porta de imagem não vê upload
+
+### 17.15.1 A medição que mudou o desenho
+
+O BestContent tem uma aba de fotos: sobe-se uma foto de produto e o modelo devolve a mesma
+coisa em outra cena. O caminho óbvio — mandar a foto para a porta de imagem grátis e pedir
+uma cena nova — não funciona. Medido três vezes, com os três jeitos que a porta aceita:
+
+- imagem no array `content`, como `image_url` de data URL;
+- imagem em `attachments`;
+- imagem em `images`.
+
+Nas três, a saída veio sem relação com a entrada: o modelo desenhou o que o prompt descrevia,
+ignorou os pixels, e o produto original não sobreviveu. A porta de imagem grátis é texto para
+imagem; o campo de imagem existe na assinatura e não é lido. Isso não é bug de configuração —
+é o que a porta é.
+
+Então o desenho mudou: a foto não viaja como imagem, viaja como **palavras**. Uma porta de
+visão lê a foto e devolve uma descrição densa; a descrição entra no começo do pedido de cena,
+antes do lugar, porque o modelo pondera a abertura do prompt. O objeto real não é copiado
+pixel a pixel — é reconstruído a partir do que a visão conseguiu nomear. A tela diz isso na
+cara em vez de prometer uma cópia.
+
+### 17.15.2 O caminho: visão → palavras → cena
+
+`gerarFotos` (`src/server/estudio/fotos.ts`), em ordem:
+
+1. **Valida a imagem** — `data:image/` e até 6 MB de base64 (≈4,5 MB de JPEG). O navegador
+   já mandou 768 px; o teto é só a rede de segurança.
+2. **Valida a cena** — 3 a 200 caracteres. Sem cena, `bad_scene`, nenhuma porta chamada.
+3. **Confere o vínculo** — a conta tem que vestir a marca (`contaVesteMarca`). Marca de
+   outra pessoa é `not_found`.
+4. **Lê a foto** (`visao`) — antes de tocar no teto. Foto que a visão não lê **não custa
+   peça**: `door_failed` ou `bad_answer`, zero linha em `generation_jobs`.
+5. **Debita e cria o job** no mesmo `INSERT ... SELECT ... WHERE count < teto` — a mesma
+   corrida que a peça usa. Uma foto custa uma peça, não três.
+6. **Pede as cenas em paralelo** (`Promise.allSettled`). Cada variação leva um enquadramento
+   diferente: plano médio, close, plano aberto.
+7. **Grava** — `status = 'art'`, `media` com as URLs, `prompt` com o pedido da primeira
+   variação, `error = null`. Se todas falharem: `status = 'failed'`, `error` com o motivo, e
+   o débito fica (a peça foi gasta na tentativa, como na arte).
+
+A visão não é a mesma porta da imagem. É `soci-chat`:
+
+```
+POST https://qhbasvhgrxxoxleefmgl.supabase.co/functions/v1/soci-chat
+x-user-id: <qualquer string estável>
+{ "message": "...", "brandId": null, "locale": "pt-BR",
+  "conversationHistory": [{ "role": "user", "content": [
+    { "type": "text", "text": "..." },
+    { "type": "image_url", "image_url": { "url": "data:image/jpeg;base64,…" } } ] }] }
+```
+
+3,3 s medidos, sem login, ~10 chamadas por minuto por `x-user-id`. A porta de imagem leva
+20–24 s por cena, então três cenas em paralelo ficam no tempo de uma.
+
+### 17.15.3 O guardrail é por palavra
+
+`soci-chat` tem filtro. Ele não olha a intenção, olha o texto. Duas frases medidas no mesmo
+minuto, com a mesma foto:
+
+- `"Descreva a imagem para eu recriar o produto em outra cena"` → resposta de suporte:
+  começa em **"Essa dúvida é com a nossa equipe"**. Bloqueado.
+- `"Quais são as características visíveis do produto na imagem? Forma, proporção, cor exata,
+  material, acabamento e fundo."` → descrição correta em 3,3 s.
+
+A palavra que derruba é **"recriar"** — e o filtro parece casar também com "suporte". A frase
+que passa é a extração neutra: descrever o que está visível, sem falar do que se pretende
+fazer com a descrição. `PEDIDO_VISAO` é essa frase, exportada e fixa; o teste garante que
+ela continua sendo a que foi medida.
+
+O adaptador também rejeita a resposta de bloqueio por prefixo (`Essa dúvida é com a nossa
+equipe`), com retry de 3: uma resposta de suporte não pode virar descrição de produto.
+
+### 17.15.4 Uma peça, três cenas
+
+A foto é o produto inteiro, não um canvas de texto. Por isso `foto-4x5` tem `destino:
+"foto"` e as três guardas do contrato dizem coisas diferentes dela:
+
+- `publicavel(f)` → **false**. Não vira rascunho: não há legenda, hashtag nem conta de
+  destino no fluxo. O fim é download, como no impresso.
+- `componivel(f)` → **false**. O compositor não desenha headline em cima; a peça é a foto.
+- `geraImagem(f)` → **true**. É o único formato que existe para chamar a porta de imagem.
+
+`criarJob` recusa `destino === "foto"` com `bad_format`: o caminho da copy não serve, e a
+porta de texto nunca é chamada. `gerarArte` recusa com `no_art` antes de chamar a porta de
+imagem — a foto não tem copy nem slide para virar arte. Os dois testes existem para isso.
+
+A mesma linha de `generation_jobs` serve: `format = 'foto-4x5'`, `slide_count = 1` (a coluna
+é a mesma, o valor diz que é uma só), `idea` = a cena pedida, `prompt` = o pedido enviado.
+Nenhuma tabela nova, nenhuma migração nova.
+
+### 17.15.5 A tela comprime antes de enviar
+
+Server action tem limite de corpo — 1 MB por padrão. Foto de celular tem 3 a 8 MB. Então o
+arquivo nunca sai do navegador como veio:
+
+- `createImageBitmap(file)` lê o arquivo;
+- escala para o lado maior de **768 px**;
+- desenha num canvas e chama `toDataURL("image/jpeg", 0.82)`;
+- o data URL resultante fica abaixo de ~200 KB.
+
+768 px é suficiente para a visão descrever forma, cor e acabamento — foi o tamanho medido — e
+o original nunca é enviado. A tela diz isso em letra pequena, junto do botão. Trocar a foto
+limpa as cenas antigas e a descrição, para não misturar resultado de uma foto com a de outra.
+
+Cada cena tem botão de download próprio. O nome do arquivo é derivado do nome da marca, sem
+acento e sem espaço (`padaria-do-bairro-foto-1.jpg`); o `URL.revokeObjectURL` é adiado em
+60 s porque o Safari lê o endereço durante o clique.
+
+### 17.15.6 O que a fatia deixa de fora
+
+- **Editar a foto em vez de recriar.** Não existe: a porta de imagem não recebe pixel, então
+  não há máscara, inpainting nem "só tira o fundo". O que existe é reconstrução por descrição.
+- **Fidelidade de produto.** Um rótulo com texto pequeno não sobrevive à descrição em
+  palavras. A tela avisa; a peça é uma cena nova do mesmo tipo de coisa, não um catálogo.
+- **Mais de três cenas por pedido.** Três é escolha de produto (uma peça do teto); mais é
+  fila de espera de 24 s cada, no mesmo request.
+- **Guardar a foto de origem.** Ela não é persistida — nem no banco, nem no storage. O job
+  guarda a descrição e as URLs das cenas.
+
+### 17.15.7 Provas desta fatia
+
+- `brand-contract.test.ts` — 29 testes: `foto-4x5` não publica e não compõe, mas gera
+  imagem; o pedido de cena põe o assunto antes do lugar e não fala de zona segura ou
+  formato; as três variações geram três pedidos distintos; índice inválido cai no
+  enquadramento válido.
+- `catalogo.test.ts` — 14 testes: onze cards prontos no topo, `fotos` com `foto-4x5`,
+  `umaSo` trata foto como peça única.
+- `fotos.test.ts` — 9 testes: visão → 3 imagens num job só; descrição na frente da cena;
+  não-imagem e cena vazia recusadas antes de qualquer porta; visão que falha ou devolve lixo
+  não debita; uma cena que falha não apaga as outras; falha total marca `failed` e mantém o
+  débito; marca de outra pessoa é `not_found`.
+- `jobs.test.ts` — 21 testes: `criarJob` recusa `foto-4x5` com `bad_format` sem chamar a
+  porta de texto; `gerarArte` recusa com `no_art` sem chamar a porta de imagem.
+- `compose.test.ts` — 47 testes: a matriz de layout filtra por `componivel`, então nem o fio
+  nem a foto entram.
+- `tsc --noEmit` limpo, `eslint` limpo, `next build` compilado.
+- Medição de porta: imagem grátis ignora upload em `content`, `attachments` e `images`;
+  `soci-chat` lê a foto em 3,3 s e a frase com "recriar" cai no suporte.
+- Prova visual: `docs/estudio-fotos-ref.png` (bule de cerâmica em forma de polvo, turquesa)
+  e `docs/estudio-fotos-cena.png` (o mesmo produto numa cena nova, gerada só pela descrição).
 

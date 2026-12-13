@@ -339,12 +339,14 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload, inicial
 
         <div className="flex w-full max-w-[420px] flex-wrap items-center justify-center gap-1 rounded-full bg-muted p-1">
           {Object.values(FORMATOS)
-            .filter((f) => publicavel(f) !== impresso)
+            // Only the formats of the same kind reach this screen: a feed piece never sees a
+            // print or a photo; an impresso piece never sees a feed.
+            .filter((f) => (impresso ? f.destino === "impresso" : f.destino === "feed"))
             .map((f) => (
               <button
                 key={f.id}
                 type="button"
-                onClick={() => { setFormatoId(f.id); if (f.ratio === "1.91:1" || !publicavel(f)) setSlides(1) }}
+                onClick={() => { setFormatoId(f.id); if (f.ratio === "1.91:1") setSlides(1) }}
                 className="min-h-10 rounded-full px-3 py-1 text-xs font-medium text-muted-foreground data-[on=true]:bg-background data-[on=true]:text-foreground data-[on=true]:shadow-sm"
                 data-on={f.id === formatoId}
                 aria-pressed={f.id === formatoId}

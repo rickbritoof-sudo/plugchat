@@ -3,7 +3,6 @@ import { FORMATOS } from "@/lib/brand-contract"
 import {
   CATALOGO,
   FILTROS,
-  estaPronto,
   inicialDaPeca,
   itemPorId,
   itensDoFiltro,
@@ -20,11 +19,11 @@ describe("catálogo do estúdio", () => {
     }
   })
 
-  it("tem os nove prontos no topo, na ordem do produto", () => {
-    expect(CATALOGO.slice(0, 9).map((i) => i.id)).toEqual([
-      "post", "carrossel", "quadrado", "panorama", "banner", "cartaz", "flyer", "encarte", "texto",
+  it("tem os onze prontos no topo, na ordem do produto", () => {
+    expect(CATALOGO.slice(0, 11).map((i) => i.id)).toEqual([
+      "post", "carrossel", "quadrado", "panorama", "banner", "cartaz", "flyer", "encarte", "texto", "fio", "fotos",
     ])
-    expect(CATALOGO.slice(0, 9).every(estaPronto)).toBe(true)
+    expect(CATALOGO.slice(0, 11).every((i) => i.formato !== null)).toBe(true)
   })
 
   it("não repete id", () => {
@@ -122,5 +121,6 @@ describe("catálogo do estúdio", () => {
     expect(inicialDaPeca({ formato: "print-a3", slides: "4" }).formato).toBe("print-a3")
     expect(inicialDaPeca({ formato: "text-fio", slides: "1" }).slides).toBe(2)
     expect(inicialDaPeca({ formato: "text-fio", slides: "7" }).slides).toBe(7)
+    expect(inicialDaPeca({ formato: "foto-4x5", slides: "4" }).slides).toBe(1)
   })
 })

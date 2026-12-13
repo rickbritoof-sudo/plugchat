@@ -8,7 +8,7 @@
 import type { Db } from "../db"
 import type { Actor } from "../coordinator-agents"
 import {
-  FORMATOS, formatoPorId, geraImagem, lerCopy, lerFio, marcaView, pedidoArte, pedidoCopy, pedidoFio, publicavel,
+  FORMATOS, componivel, formatoPorId, geraImagem, lerCopy, lerFio, marcaView, pedidoArte, pedidoCopy, pedidoFio, publicavel,
   type BrandKitRow, type Copy, type Marca,
 } from "@/lib/brand-contract"
 import { portas as portasReais, type Portas } from "./portas"
@@ -46,7 +46,7 @@ export async function restantes(db: Db, accountId: string): Promise<number> {
   return Math.max(0, teto - usadas)
 }
 
-async function kitDaMarca(db: Db, actor: Actor, brandKitId: string): Promise<BrandKitRow | null> {
+export async function kitDaMarca(db: Db, actor: Actor, brandKitId: string): Promise<BrandKitRow | null> {
   const [kit] = await db.query<BrandKitRow>(
     `select ${ROW} from brand_kits
      where id = $1 and user_id = $2 and archived_at is null`,
@@ -56,7 +56,7 @@ async function kitDaMarca(db: Db, actor: Actor, brandKitId: string): Promise<Bra
 }
 
 /** The kit must dress the account that will carry the piece, otherwise a draft lands on the wrong client. */
-async function contaVesteMarca(db: Db, actor: Actor, accountId: string, brandKitId: string): Promise<boolean> {
+export async function contaVesteMarca(db: Db, actor: Actor, accountId: string, brandKitId: string): Promise<boolean> {
   const [linha] = await db.query<{ id: string }>(
     `select a.id from ig_accounts a
      join brand_kit_accounts l on l.ig_account_id = a.id
@@ -109,6 +109,11 @@ export async function criarJob(
 ): Promise<{ ok: true; job: JobCriado } | EstudioError> {
   const formato = formatoPorId(String(input.format))
   if (!formato) return { ok: false, status: 400, code: "bad_format", message: "format not supported" }
+  // A photo piece has no headline and no draft: it is built by `gerarFotos`, which asks the
+  // vision door first. Accepting it here would produce copy nobody reads.
+  if (formato.destino === "foto") {
+    return { ok: false, status: 400, code: "bad_format", message: "use the photo flow" }
+  }
 
   const ideia = String(input.idea ?? "").trim().slice(0, 600)
   if (ideia.length < 3) return { ok: false, status: 400, code: "idea_required", message: "write the idea" }
@@ -243,8 +248,8 @@ export async function gerarArte(
 
   const formato = formatoPorId(job.format)
   if (!formato) return { ok: false, status: 400, code: "bad_format", message: "format not supported" }
-  if (!geraImagem(formato)) {
-    return { ok: false, status: 400, code: "no_art", message: "a thread has no image" }
+  if (!componivel(formato)) {
+    return { ok: false, status: 400, code: "no_art", message: "this format has no canvas" }
   }
 
   const kit = await kitDaMarca(db, actor, job.brand_kit_id)

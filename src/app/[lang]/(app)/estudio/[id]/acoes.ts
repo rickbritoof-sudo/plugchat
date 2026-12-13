@@ -6,6 +6,7 @@ import { requireUser } from "@/server/session"
 import type { Actor } from "@/server/coordinator-agents"
 import { createDraft } from "@/server/posts-write"
 import { criarJob, gerarArte, marcarRascunho, type JobCriado } from "@/server/estudio/jobs"
+import { gerarFotos, type FotosCriadas } from "@/server/estudio/fotos"
 import { beginPostUpload, claimPostUpload, discardPostUpload } from "@/server/post-uploads"
 
 export type Result = { ok: true } | { ok: false; error: string; code?: string }
@@ -78,6 +79,32 @@ export async function reivindicarUploadAction(accountId: string, uploadId: strin
 export async function descartarUploadAction(accountId: string, uploadId: string) {
   const { db, actor } = await dono()
   return discardPostUpload(db, actor, String(accountId ?? "").slice(0, 40), String(uploadId ?? "").slice(0, 40))
+}
+
+export type FotosResult =
+  | { ok: true; fotos: FotosCriadas }
+  | { ok: false; error: string; code?: string }
+
+/**
+ * The scene photo. The image travels as a data URL already downscaled in the browser: the
+ * server never receives a 6 MB file, and the vision door reads 768 px as well as 4000.
+ */
+export async function gerarFotosAction(input: {
+  accountId: string
+  brandKitId: string
+  imagem: string
+  cena: string
+}): Promise<FotosResult> {
+  const { db, actor } = await dono()
+  const r = await gerarFotos(db, actor, {
+    accountId: String(input.accountId ?? "").slice(0, 40),
+    brandKitId: String(input.brandKitId ?? "").slice(0, 40),
+    imagem: String(input.imagem ?? ""),
+    cena: String(input.cena ?? "").slice(0, 200),
+  })
+  refresh()
+  if (!r.ok) return { ok: false, error: r.message, code: r.code }
+  return { ok: true, fotos: r.fotos }
 }
 
 /**

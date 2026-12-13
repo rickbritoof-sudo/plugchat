@@ -14,6 +14,7 @@ import { inicialDaPeca } from "@/lib/estudio/catalogo"
 import { FORMATOS } from "@/lib/brand-contract"
 import { EstudioPeca, type Conta } from "./estudio-peca"
 import { EstudioFio } from "./estudio-fio"
+import { EstudioFotos } from "./estudio-fotos"
 
 export const generateMetadata = pageTitle((t) => t.estudio.title)
 
@@ -53,6 +54,12 @@ async function Estudio({ params, searchParams }: { params: PageProps<"/[lang]/es
           contaId={primeira ?? ""}
           restantesIniciais={restam}
           inicial={{ partes: inicial.slides, ideia: inicial.ideia }}
+        />
+      ) : FORMATOS[inicial.formato]?.destino === "foto" ? (
+        <EstudioFotos
+          kit={kit}
+          contaId={primeira ?? ""}
+          restantesIniciais={restam}
         />
       ) : (
         <EstudioPeca kit={kit} contas={contas} restantesIniciais={restam} canUpload={postUploadsEnabled()} inicial={inicial} />

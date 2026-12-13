@@ -189,6 +189,28 @@ describe("studio jobs", () => {
     expect(!r.ok && r.code).toBe("bad_slides")
   })
 
+  it("o formato de foto não entra pelo caminho da copy", async () => {
+    const { portas, pedidos } = porta()
+    const r = await criarJob(db, actor, { ...base(), format: "foto-4x5" }, { portas })
+    expect(!r.ok && r.code).toBe("bad_format")
+    expect(pedidos).toHaveLength(0)
+    expect(await restantes(db, conta)).toBe(20)
+  })
+
+  it("a arte recusa formato sem canvas antes de chamar a porta", async () => {
+    const { portas } = porta()
+    const criado = await criarJob(db, actor, base(), { portas })
+    if (!criado.ok) throw new Error(criado.message)
+    await db.query(`update generation_jobs set format = 'foto-4x5' where id = $1`, [criado.job.id])
+
+    let chamou = 0
+    const r = await gerarArte(db, actor, { id: criado.job.id }, {
+      portas: { texto: portas.texto, imagem: async () => { chamou++; return "https://cdn.example.com/x.png" } },
+    })
+    expect(!r.ok && r.code).toBe("no_art")
+    expect(chamou).toBe(0)
+  })
+
   it("marca o job como failed quando a porta devolve lixo ou erro", async () => {
     const lixo = porta(["desculpe, não posso ajudar"])
     const r = await criarJob(db, actor, base(), { portas: lixo.portas })

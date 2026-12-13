@@ -62,8 +62,8 @@ export const CATALOGO: readonly ItemCatalogo[] = [
   item("encarte", "impresso", "print-a4p"),
   item("texto", "texto", "feed-4x5"),
   item("fio", "texto", "text-fio", 5),
+  item("fotos", "imagem", "foto-4x5"),
   item("campanha", "imagem", null),
-  item("fotos", "imagem", null),
   item("editavel", "imagem", null),
   item("adaptar", "imagem", null),
   item("email", "texto", null),
@@ -98,8 +98,8 @@ export function formatoDoItem(i: ItemCatalogo): FormatoId {
   return i.formato && Object.hasOwn(FORMATOS, i.formato) ? i.formato : "feed-4x5"
 }
 
-/** A sheet is one: print, or the wide 1.91:1. A thread is the opposite — at least two parts. */
-const umaSo = (f: { destino: string; ratio: string }) => f.destino === "impresso" || f.ratio === "1.91:1"
+/** A sheet is one: print, foto or the wide 1.91:1. A thread is the opposite — at least two parts. */
+const umaSo = (f: { destino: string; ratio: string }) => f.destino === "impresso" || f.destino === "foto" || f.ratio === "1.91:1"
 
 /** Slides accepted by the job: 1 to 6, and a single-sheet format only takes one. */
 export function slidesDoItem(i: ItemCatalogo): number {

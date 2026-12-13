@@ -6,7 +6,7 @@
 // reticências em vez de vazar por cima do CTA.
 
 import { describe, expect, it } from "vitest"
-import { FORMATOS, geraImagem, zonaDa, type CopySlide, type Marca } from "@/lib/brand-contract"
+import { FORMATOS, componivel, zonaDa, type CopySlide, type Marca } from "@/lib/brand-contract"
 import { LAYOUTS, contraste, luminancia, planejar, type Layout } from "./compose"
 
 /**
@@ -74,19 +74,20 @@ const zonaGrafada = (formato: { width: number; height: number; zone: string }) =
 }
 
 describe("planejar", () => {
-  // A thread has no canvas: the composer never sees `text-fio`, so it is not part of the
-  // layout matrix. The filter is the same predicate the job uses.
+  // A thread and a photo have no canvas: the composer never sees them, so they are not part
+  // of the layout matrix. The filter is the same predicate the job uses.
   const combinacoes = Object.values(FORMATOS)
-    .filter(geraImagem)
+    .filter(componivel)
     .flatMap((f) => LAYOUTS.map((layout) => [f.id, layout, f] as const))
 
   it("cobre 6 formatos x 3 layouts", () => {
     expect(combinacoes).toHaveLength(18)
   })
 
-  it("o formato de texto não pede imagem", () => {
-    expect(geraImagem(FORMATOS["text-fio"])).toBe(false)
-    expect(combinacoes.some(([id]) => id === "text-fio")).toBe(false)
+  it("o formato de texto e o de foto não entram na matriz", () => {
+    expect(componivel(FORMATOS["text-fio"])).toBe(false)
+    expect(componivel(FORMATOS["foto-4x5"])).toBe(false)
+    expect(combinacoes.some(([id]) => id === "text-fio" || id === "foto-4x5")).toBe(false)
   })
 
   for (const [id, layout, formato] of combinacoes) {

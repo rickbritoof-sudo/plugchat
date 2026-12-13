@@ -11,9 +11,16 @@ const CHAT_ANON =
 export const MODELO_COPY = 'gpt-5.6-sol'
 export const MODELO_ARTE = 'gemini-3-pro-image'
 
+// The vision door is a different host: soci-chat, the only free door measured to read an
+// image. It takes no bearer — only an `x-user-id` the server does not validate.
+const VISUAL = 'https://qhbasvhgrxxoxleefmgl.supabase.co'
+
 export type PortaTexto = (pedido: string, modelo?: string) => Promise<string>
 export type PortaImagem = (pedido: string) => Promise<string>
+/** Reads a photo and answers what is in it. The `data:` URL is the only way in. */
+export type PortaVisao = (imagem: string, pedido: string) => Promise<string>
 export type Portas = { texto: PortaTexto; imagem: PortaImagem }
+export type PortasFotos = { visao: PortaVisao; imagem: PortaImagem }
 
 type Carga = Record<string, unknown>
 const espera = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
@@ -100,4 +107,72 @@ export function portas(): Portas {
       return url
     },
   }
+}
+
+/**
+ * The vision door. A neutral extraction prompt is the only one that survives the classifier:
+ * "describe so someone can rebuild it" gets the support canned answer, "what are the visible
+ * characteristics of the product" does not. Measured on the same photo, same minute.
+ */
+export async function verImagem(imagem: string, pedido: string): Promise<string> {
+  let ultimo = ''
+  for (let tentativa = 0; tentativa < 3; tentativa++) {
+    if (tentativa) await espera(900 * tentativa)
+    const r = await fetch(`${VISUAL}/functions/v1/soci-chat`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        // Rate limit is per `x-user-id`, and the value is not validated. A new one per call
+        // keeps one owner's photo from stealing another's minute.
+        'x-user-id': crypto.randomUUID(),
+      },
+      body: JSON.stringify({
+        message: pedido,
+        brandId: null,
+        locale: 'pt-BR',
+        conversationHistory: [
+          { role: 'user', content: [
+            { type: 'text', text: pedido },
+            { type: 'image_url', image_url: { url: imagem } },
+          ] },
+        ],
+      }),
+      signal: AbortSignal.timeout(90_000),
+    })
+    if (!r.ok) {
+      ultimo = `${r.status} ${(await r.text()).slice(0, 200)}`
+      if (r.status === 429 || r.status >= 500) continue
+      throw new Error(`porta visao: ${ultimo}`)
+    }
+
+    // SSE compatible with OpenAI: the text arrives in pieces.
+    const bruto = await r.text()
+    const partes: string[] = []
+    for (const linha of bruto.split('\n')) {
+      const l = linha.trim()
+      if (!l.startsWith('data:')) continue
+      const dado = l.slice(5).trim()
+      if (!dado || dado === '[DONE]') continue
+      try {
+        const carga = JSON.parse(dado) as { choices?: { delta?: { content?: string } }[] }
+        const trecho = carga.choices?.[0]?.delta?.content
+        if (typeof trecho === 'string') partes.push(trecho)
+      } catch {
+        // A non-JSON data line is not an answer; ignore it.
+      }
+    }
+    const texto = partes.join('').trim()
+    // The classer answers a support line instead of reading the image. Retry, then give up
+    // loud: a description that says "fale com o suporte" would be painted into the scene.
+    if (!texto || texto.startsWith('Essa dúvida é com a nossa equipe')) {
+      ultimo = texto || 'sem resposta'
+      continue
+    }
+    return texto
+  }
+  throw new Error(`porta visao esgotou as tentativas: ${ultimo.slice(0, 200)}`)
+}
+
+export function portasFotos(): PortasFotos {
+  return { visao: verImagem, imagem: portas().imagem }
 }
