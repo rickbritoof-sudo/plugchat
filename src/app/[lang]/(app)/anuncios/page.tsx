@@ -222,8 +222,8 @@ async function Ads({ searchParams }: { searchParams: Promise<Params> }) {
             ))}
           </OpsStats>
           {report.rows.length ? (
-            <div className="workspace-surface overflow-hidden">
-              <table className="w-full text-sm">
+            <div className="workspace-surface overflow-x-auto overscroll-x-contain">
+              <table className="w-full min-w-max text-sm">
                 <thead className="text-left text-[0.6875rem] tracking-wide text-muted-foreground uppercase">
                   <tr>
                     {[
@@ -248,7 +248,7 @@ async function Ads({ searchParams }: { searchParams: Promise<Params> }) {
                 <tbody>
                   {report.rows.map((c) => (
                     <tr key={c.id} className="border-t border-border">
-                      <td className="px-3 py-2">
+                      <td className="max-w-60 px-3 py-2 wrap-anywhere">
                         {c.level === "ad" ? (
                           c.name
                         ) : (
@@ -262,7 +262,7 @@ async function Ads({ searchParams }: { searchParams: Promise<Params> }) {
                         )}
                       </td>
                       <td className="px-3 py-2 text-xs">{c.status ?? "—"}</td>
-                      <td className="px-3 py-2">{c.level === "ad" ? "—" : budget(c, report.currency)}</td>
+                      <td className="max-w-60 px-3 py-2 wrap-anywhere">{c.level === "ad" ? "—" : budget(c, report.currency)}</td>
                       <td className="px-3 py-2 tabular-nums">{money(c.spend, report.currency)}</td>
                       <td className="px-3 py-2 tabular-nums">{int(c.reach)}</td>
                       <td className="px-3 py-2 tabular-nums">{int(c.clicks)}</td>
@@ -270,7 +270,7 @@ async function Ads({ searchParams }: { searchParams: Promise<Params> }) {
                       <td className="px-3 py-2 tabular-nums">{c.costPerLead != null ? money(c.costPerLead, report.currency) : "—"}</td>
                       <td className="px-3 py-2 tabular-nums">{int(c.conversations)}</td>
                       <td className="px-3 py-2 tabular-nums">{c.costPerConversation != null ? money(c.costPerConversation, report.currency) : "—"}</td>
-                      <td className="px-3 py-2">{resultLabel(c.result)}</td>
+                      <td className="max-w-60 px-3 py-2 wrap-anywhere">{resultLabel(c.result)}</td>
                     </tr>
                   ))}
                 </tbody>

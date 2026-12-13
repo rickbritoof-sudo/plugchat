@@ -30,9 +30,9 @@ export function PasswordForm() {
     </label>
   )
   return (
-    <form ref={ref} onSubmit={keepValues(action)} className="grid gap-4 workspace-surface p-4 sm:p-5" noValidate>
+    <form ref={ref} onSubmit={keepValues(action)} className="grid grid-cols-1 gap-4" noValidate>
       {field("current", t.settings.currentPassword, "current-password")}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid items-start gap-4 sm:grid-cols-2">
         {field("password", t.settings.newPassword, "new-password", t.settings.newPasswordHint)}
         {field("confirm", t.settings.confirmPassword, "new-password")}
       </div>
@@ -42,7 +42,7 @@ export function PasswordForm() {
         </p>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" loading={pending}>
+        <Button type="submit" className="max-sm:min-h-11" loading={pending}>
           {t.settings.changePassword}
         </Button>
         {state.ok && (

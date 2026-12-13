@@ -67,7 +67,7 @@ export function ConfigForm(p: {
           {e.consentHint}
         </span>
       </label>
-      <label className="grid gap-1.5 text-sm font-medium sm:max-w-40">
+      <label className="grid gap-1.5 text-sm font-medium">
         {e.dailyLimit}
         <Input
           name="dailyLimit"
@@ -75,14 +75,15 @@ export function ConfigForm(p: {
           min={1}
           max={500}
           defaultValue={p.dailyLimit}
+          className="tabular-nums sm:max-w-40"
         />
         <span className="text-xs font-normal text-muted-foreground">
           {e.dailyHint}
         </span>
       </label>
       <Status s={s} />
-      <div className="flex items-center gap-3">
-        <Button type="submit" loading={pending}>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" className="max-sm:min-h-11" loading={pending}>
           {e.save}
         </Button>
         {s.ok && (
@@ -111,11 +112,11 @@ export function CampaignForm({
       action={action}
       className="grid gap-4"
     >
-      <label className="grid gap-1.5 text-sm font-medium sm:max-w-72">
+      <label className="grid min-w-0 grid-cols-1 gap-1.5 text-sm font-medium">
         {e.account}
         <select
           name="account"
-          className="h-9 rounded-md border bg-background px-2 text-sm"
+          className="h-11 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring"
         >
           {accounts.map((a) => (
             <option key={a.id} value={a.id}>
@@ -137,7 +138,7 @@ export function CampaignForm({
       </label>
       <Status s={s} />
       <div>
-        <Button type="submit" loading={pending}>
+        <Button type="submit" className="max-sm:min-h-11" loading={pending}>
           {e.create}
         </Button>
       </div>
@@ -160,7 +161,7 @@ export function CampaignButtons({
   );
   const go = (fn: () => Promise<EmailState>) => start(() => run(fn));
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2 max-sm:[&_button]:min-h-11">
       {status === "draft" && (
         <>
           <Button

@@ -12,6 +12,7 @@ export function RevokeSessionButton({ sessionId, current }: { sessionId: string;
   return (
     <Button
       size="sm"
+      className="ml-auto max-sm:min-h-11"
       variant={current ? "ghost" : "outline"}
       loading={pending}
       onClick={() =>
@@ -36,6 +37,7 @@ export function RevokeOthersButton() {
   return (
     <Button
       variant="outline"
+      className="max-w-full whitespace-normal max-sm:h-auto max-sm:min-h-11"
       loading={pending}
       onClick={() =>
         start(async () => {

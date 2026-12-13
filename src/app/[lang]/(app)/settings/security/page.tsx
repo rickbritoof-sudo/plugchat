@@ -2,7 +2,7 @@ import Link from "next/link"
 import { Suspense } from "react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Banner } from "@/components/mc/feedback"
-import { OpsPanel, OpsRow } from "@/components/mc/ops"
+import { OpsPanel, OpsPill, OpsRow } from "@/components/mc/ops"
 import { Page, PageHeader } from "@/components/mc/page-header"
 import { deviceLabel } from "@/lib/device"
 import { timeAgo } from "@/lib/format"
@@ -32,13 +32,13 @@ async function Sessions() {
         {rows.map((r) => {
           const current = r.id === user.sessionId
           return (
-            <OpsRow key={r.id} className="flex flex-wrap items-center gap-3">
-              <div className="grid min-w-0 flex-1 gap-1">
-                <span className="font-medium">
+            <OpsRow key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <div className="grid min-w-0 flex-1 basis-48 gap-1">
+                <span className="flex flex-wrap items-center gap-2 font-semibold">
                   {deviceLabel(r.user_agent, locale)}
-                  {current && <span className="ml-2 text-xs font-normal text-success">{t.settings.thisSession}</span>}
+                  {current && <OpsPill tone="green">{t.settings.thisSession}</OpsPill>}
                 </span>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs leading-relaxed wrap-anywhere text-muted-foreground">
                   {fmt(t.settings.sessionMeta, {
                     ip: r.ip ?? t.common.unknown,
                     created: timeAgo(r.created_at, locale),
@@ -64,7 +64,7 @@ async function Password() {
   const [user, { t }] = await Promise.all([requireUser(), getT()])
   const fromEnv = passwordFromEnv(user.email)
   return (
-    <OpsPanel id="clave" className="md:max-w-2xl" title={t.settings.passwordTitle}>
+    <OpsPanel id="clave" title={t.settings.passwordTitle}>
       {fromEnv ? (
         <Banner tone="info" title={t.settings.passwordFromEnvTitle}>
           {t.settings.passwordFromEnvText}
@@ -81,21 +81,26 @@ export default async function SecurityPage() {
   const s = t.settings
   return (
     <Page>
-      <Link href="/settings" className="w-fit text-sm text-muted-foreground hover:text-foreground">
-        {s.backToSettings}
-      </Link>
-      <PageHeader title={s.securityTitle} description={s.securityDescription} />
-      <Banner tone="info" title={s.securityHowTitle}>
-        {s.securityHowText}
-      </Banner>
-      <OpsPanel id="sesiones" className="md:max-w-2xl" title={s.sessionsTitle}>
-        <Suspense fallback={<Skeleton className="h-24 bg-muted" />}>
-          <Sessions />
+      <PageHeader
+        title={s.securityTitle}
+        description={s.securityDescription}
+        action={<Link href="/settings" className="inline-flex min-h-11 items-center text-sm font-medium text-muted-foreground hover:text-foreground">{s.backToSettings}</Link>}
+      />
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-4">
+          <OpsPanel id="sesiones" title={s.sessionsTitle}>
+            <Suspense fallback={<Skeleton className="h-24 bg-muted" />}>
+              <Sessions />
+            </Suspense>
+          </OpsPanel>
+          <Banner tone="info" title={s.securityHowTitle}>
+            {s.securityHowText}
+          </Banner>
+        </div>
+        <Suspense fallback={<Skeleton className="h-48 bg-muted" />}>
+          <Password />
         </Suspense>
-      </OpsPanel>
-      <Suspense fallback={<Skeleton className="h-48 bg-muted md:max-w-2xl" />}>
-        <Password />
-      </Suspense>
+      </div>
     </Page>
   )
 }

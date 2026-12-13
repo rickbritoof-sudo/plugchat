@@ -40,7 +40,7 @@ export function LanguageSelect() {
           }
         })
       }}
-      className="h-9 rounded-md border border-input bg-card px-2 text-sm"
+      className="h-11 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
     >
       <option value="auto">{t.settings.languageAuto}</option>
       {Object.entries(NAMES).map(([k, name]) => (

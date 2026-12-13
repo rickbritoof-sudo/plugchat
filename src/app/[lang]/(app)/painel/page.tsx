@@ -31,7 +31,7 @@ function Pills({ items }: { items: { href: string; label: string; on: boolean }[
           key={i.href}
           href={i.href}
           aria-current={i.on ? "page" : undefined}
-          className={cn("rounded-full border px-3 py-1 text-sm hover:bg-muted", i.on && "border-primary bg-primary text-primary-foreground hover:bg-primary-hover")}
+          className={cn("inline-flex min-h-10 items-center rounded-full border px-3 py-1 text-sm font-medium hover:bg-muted", i.on && "border-primary bg-primary text-primary-foreground hover:bg-primary-hover")}
         >
           {i.label}
         </Link>
@@ -54,7 +54,7 @@ function Rows({ rows, empty }: { rows: [string, number][]; empty: string }) {
   return (
     <ul className="grid divide-y divide-border text-sm">
       {rows.map(([label, n]) => (
-        <li key={label} className="flex justify-between gap-4 py-1.5">
+        <li key={label} className="flex justify-between gap-4 py-2 wrap-anywhere">
           <span>{label}</span>
           <span className="tabular-nums">{n}</span>
         </li>
@@ -111,12 +111,12 @@ async function Panel({ searchParams }: { searchParams: Promise<Params> }) {
         </div>
       </div>
 
-      <div className="workspace-surface grid grid-cols-2 gap-px overflow-hidden bg-border sm:grid-cols-3 xl:grid-cols-5">
+      <div className="workspace-surface grid grid-cols-2 gap-px overflow-hidden bg-border sm:grid-cols-3 xl:grid-cols-6">
         <StatTile label={t.conversations} value={r.conversations} delta={d(r.conversations, b.conversations)} className="rounded-none" />
         <StatTile label={t.comments} value={r.comments} delta={d(r.comments, b.comments)} className="rounded-none" />
         <StatTile label={t.newContacts} value={r.newContacts.total} delta={d(r.newContacts.total, b.newContacts.total)} className="rounded-none" />
         <StatTile label={t.leads} value={r.leads.total} delta={d(r.leads.total, b.leads.total)} className="rounded-none" />
-        <StatTile label={t.handoffs} value={r.handoffs.total} delta={d(r.handoffs.total, b.handoffs.total)} className="rounded-none max-sm:col-span-2 sm:max-xl:col-span-2" />
+        <StatTile label={t.handoffs} value={r.handoffs.total} delta={d(r.handoffs.total, b.handoffs.total)} className="rounded-none" />
         <div className="grid gap-1 bg-card p-4">
           <span className="text-xs text-muted-foreground">{t.aiSpend}</span>
           <span className="text-xl tabular-nums">{usd(r.aiSpendUsd)}</span>
