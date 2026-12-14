@@ -15,9 +15,11 @@ import {
   SparklesIcon,
   SquareIcon,
   VideoIcon,
+  Wand2Icon,
 } from "lucide-react"
 import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { CardImage } from "@/components/estudio/card-image"
 import type { Messages } from "@/lib/i18n"
 import {
   FILTROS,
@@ -120,12 +122,15 @@ export function Catalogo({
   q,
   tipo,
   marcas,
+  imagens = {},
 }: {
   t: Messages
   filtro: Filtro
   q: string
   tipo: ItemCatalogo | null
   marcas: { id: string; name: string }[]
+  /** Card art already generated, keyed by card id. A missing key is generated on demand. */
+  imagens?: Partial<Record<ItemId, string>>
 }) {
   const e = t.estudio
   const itens = itensDoFiltro(filtro)
@@ -190,17 +195,20 @@ export function Catalogo({
 
           const corpo = (
             <>
-              <span className="flex items-start justify-between gap-2">
-                <span className="grid size-9 place-items-center rounded-lg bg-muted text-muted-foreground">
-                  <Icone className="size-4" aria-hidden />
-                </span>
+              <span className="relative block">
+                <CardImage
+                  item={i.id}
+                  alt={nome}
+                  initialSrc={imagens[i.id]}
+                  fallback={<Icone className="size-6" aria-hidden />}
+                />
                 {!pronto && (
-                  <span className="rounded-full border border-border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <span className="absolute right-2 top-2 rounded-full border border-border bg-background/90 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                     {e.hubSoon}
                   </span>
                 )}
               </span>
-              <span className="grid gap-1">
+              <span className="grid gap-1 px-3 pb-3">
                 <span className="text-sm font-bold">{nome}</span>
                 <span className="line-clamp-2 text-xs text-muted-foreground">{desc}</span>
               </span>
@@ -211,12 +219,12 @@ export function Catalogo({
             <Link
               key={i.id}
               href={destino}
-              className="workspace-surface flex flex-col gap-3 p-3 transition-colors hover:border-foreground/20 hover:bg-muted/40"
+              className="workspace-surface flex flex-col overflow-hidden p-0 transition-colors hover:border-foreground/20 hover:bg-muted/40"
             >
               {corpo}
             </Link>
           ) : (
-            <div key={i.id} aria-disabled className="workspace-surface flex flex-col gap-3 p-3 opacity-55">
+            <div key={i.id} aria-disabled className="workspace-surface flex flex-col overflow-hidden p-0 opacity-55">
               {corpo}
             </div>
           )
@@ -231,17 +239,32 @@ export function EscolhaMarca({
   t,
   tipo,
   q,
+  banners = {},
 }: {
   t: Messages
   tipo: ItemCatalogo | null
   q: string
+  /** Wide card art for the chosen format, when one was generated. */
+  banners?: Partial<Record<ItemId, string>>
 }) {
   const titulo = tipo ? rotulos(t, tipo.id)[0] : t.estudio.hubSearchTitle
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2">
-      <div className="grid gap-0.5">
-        <p className="text-sm font-semibold">{t.estudio.hubPickTitle.replace("{tipo}", titulo)}</p>
-        <p className="line-clamp-1 text-xs text-muted-foreground">{q.trim() || t.estudio.hubPickText}</p>
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 px-3 py-2">
+      <div className="flex min-w-0 items-center gap-3">
+        {tipo && (
+          <CardImage
+            item={tipo.id}
+            tipo="banner"
+            alt={titulo}
+            initialSrc={banners[tipo.id]}
+            fallback={<Wand2Icon className="size-4" aria-hidden />}
+            className="hidden h-12 w-28 shrink-0 sm:grid"
+          />
+        )}
+        <div className="grid min-w-0 gap-0.5">
+          <p className="text-sm font-semibold">{t.estudio.hubPickTitle.replace("{tipo}", titulo)}</p>
+          <p className="line-clamp-1 text-xs text-muted-foreground">{q.trim() || t.estudio.hubPickText}</p>
+        </div>
       </div>
       <Link href="/estudio" className={buttonVariants({ size: "sm", variant: "ghost" })}>
         {t.estudio.hubClear}

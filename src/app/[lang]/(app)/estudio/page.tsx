@@ -7,6 +7,7 @@ import { Page, PageHeader } from "@/components/mc/page-header"
 import { EmptyState } from "@/components/mc/feedback"
 import { Catalogo, EscolhaMarca } from "@/components/estudio/catalogo"
 import { getDb } from "@/server/db"
+import { cartoesSalvos } from "@/server/estudio/card-images"
 import { getT, pageTitle } from "@/server/i18n"
 import { requireUser } from "@/server/session"
 import { listBrandKits, type KitView } from "@/server/brand-kits"
@@ -128,12 +129,16 @@ async function Estudio({ searchParams }: { searchParams: PageProps<"/[lang]/estu
   const listaDeContas: ContaLigavel[] = contas.map((c) => ({ id: c.id, username: c.username, platform: c.platform }))
   const marcas = kits.map((k) => ({ id: k.id, name: k.name }))
   const escolhendo = Boolean(tipo || q)
+  // Card art already generated. One select; a missing card is fetched lazily by the browser.
+  const cartoes = await cartoesSalvos(db)
 
   return (
     <div className="grid gap-5">
-      <Catalogo t={t} filtro={filtro} q={q} tipo={tipo} marcas={marcas} />
+      <Catalogo t={t} filtro={filtro} q={q} tipo={tipo} marcas={marcas} imagens={cartoes.thumb} />
 
-      {escolhendo && kits.length > 1 && <EscolhaMarca t={t} tipo={tipo} q={q} />}
+      {escolhendo && kits.length > 1 && (
+        <EscolhaMarca t={t} tipo={tipo} q={q} banners={cartoes.banner} />
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
         <p className="text-xs text-muted-foreground">{fmt(t.estudio.brandCount, { n: kits.length })}</p>

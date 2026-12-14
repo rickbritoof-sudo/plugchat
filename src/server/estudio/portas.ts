@@ -10,13 +10,16 @@ const CHAT_ANON =
 
 export const MODELO_COPY = 'gpt-5.6-sol'
 export const MODELO_ARTE = 'gemini-3-pro-image'
+// Card art is small and many: the fast image model measured ~11 s against ~24 s for the pro one.
+export const MODELO_CARTAO = 'gemini-2.5-flash-image'
 
 // The vision door is a different host: soci-chat, the only free door measured to read an
 // image. It takes no bearer — only an `x-user-id` the server does not validate.
 const VISUAL = 'https://qhbasvhgrxxoxleefmgl.supabase.co'
 
 export type PortaTexto = (pedido: string, modelo?: string) => Promise<string>
-export type PortaImagem = (pedido: string) => Promise<string>
+/** Generates one image and answers its URL. The model is a hint: the door may fall back to text. */
+export type PortaImagem = (pedido: string, modelo?: string) => Promise<string>
 /** Reads a photo and answers what is in it. The `data:` URL is the only way in. */
 export type PortaVisao = (imagem: string, pedido: string) => Promise<string>
 export type Portas = { texto: PortaTexto; imagem: PortaImagem }
@@ -100,8 +103,8 @@ async function chat(mensagens: { role: string; content: string }[], modelo: stri
 export function portas(): Portas {
   return {
     texto: async (pedido, modelo = MODELO_COPY) => (await chat([{ role: 'user', content: pedido }], modelo, false)).texto,
-    imagem: async (pedido) => {
-      const { imagens } = await chat([{ role: 'user', content: pedido }], MODELO_ARTE, true)
+    imagem: async (pedido, modelo = MODELO_ARTE) => {
+      const { imagens } = await chat([{ role: 'user', content: pedido }], modelo, true)
       const [url] = imagens
       if (!url) throw new Error('porta imagem: nenhuma URL')
       return url
