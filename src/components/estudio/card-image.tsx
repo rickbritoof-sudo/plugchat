@@ -2,14 +2,17 @@
 
 // The picture on a catalogue card, with a placeholder that never jumps and never blocks.
 //
-// The card is a server component, so this is the client island that talks to the route. It asks
-// for the image only when it enters the viewport (IntersectionObserver, 200 px of head start)
-// and keeps the previous surface while it loads. When the door fails, the fallback — usually the
-// card's lucide glyph — stays put; the card never renders a broken image.
+// A card with an animated preview (scraped from the studio catalogue and built by
+// tools/cards/build-cards.mjs) plays it straight from /public: `<picture>` prefers the animated
+// WebP and falls back to the GIF, both lazy. A card without one keeps the generated still, which
+// is the client island that talks to the route: it asks for the image only when it enters the
+// viewport (IntersectionObserver, 200 px of head start) and keeps the previous surface while it
+// loads. When the door fails, the fallback — usually the card's lucide glyph — stays put; the card
+// never renders a broken image.
 
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
-import type { ItemId } from "@/lib/estudio/catalogo"
+import type { ArteAnimada, ItemId } from "@/lib/estudio/catalogo"
 import type { TipoCartao } from "@/lib/estudio/card-images"
 import { useCardImage } from "@/hooks/use-card-image"
 
@@ -19,6 +22,7 @@ export function CardImage({
   alt,
   initialSrc,
   fallback,
+  animacao,
   className,
 }: {
   item: ItemId
@@ -29,15 +33,22 @@ export function CardImage({
   initialSrc?: string
   /** Shown while idle, loading or after a failure. */
   fallback: ReactNode
+  /** Animated preview on disk. Skips the route, the cache and the provider entirely. */
+  animacao?: ArteAnimada
   className?: string
 }) {
   const [visivel, setVisivel] = useState(false)
   const alvo = useRef<HTMLDivElement>(null)
-  const { src, estado, falhar } = useCardImage({ item, tipo, initialSrc, enabled: visivel })
+  const { src, estado, falhar } = useCardImage({
+    item,
+    tipo,
+    initialSrc,
+    enabled: visivel && !animacao,
+  })
 
   useEffect(() => {
     const el = alvo.current
-    if (!el || visivel) return
+    if (!el || visivel || animacao) return
     const observador = new IntersectionObserver(
       ([entrada]) => {
         if (entrada?.isIntersecting) {
@@ -49,9 +60,9 @@ export function CardImage({
     )
     observador.observe(el)
     return () => observador.disconnect()
-  }, [visivel])
+  }, [visivel, animacao])
 
-  const carregando = estado === "loading" || (!src && estado !== "error")
+  const carregando = !animacao && (estado === "loading" || (!src && estado !== "error"))
 
   return (
     <div
@@ -69,7 +80,19 @@ export function CardImage({
         />
       )}
 
-      {src ? (
+      {animacao ? (
+        <picture>
+          <source srcSet={animacao.webp} type="image/webp" />
+          <img
+            src={animacao.gif}
+            alt={alt}
+            loading="lazy"
+            decoding="async"
+            fetchPriority="low"
+            className="absolute inset-0 size-full object-cover"
+          />
+        </picture>
+      ) : src ? (
         // The source is a redirect to the provider's storage and its size is chosen by the model.
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -86,7 +109,7 @@ export function CardImage({
       )}
 
       {/* A faint bottom shade keeps the label above the picture readable whatever the model drew. */}
-      {src && (
+      {(animacao || src) && (
         <span
           aria-hidden
           className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/25 to-transparent"

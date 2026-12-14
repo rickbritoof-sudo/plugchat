@@ -31,6 +31,10 @@
 .DS_Store
 *.pem
 
+# raw screen recording used to build the animated card art; the built files are committed
+# under public/estudio/cards, the recording is not (see tools/cards/README.md)
+/tools/cards/capture/
+
 # debug
 npm-debug.log*
 yarn-debug.log*

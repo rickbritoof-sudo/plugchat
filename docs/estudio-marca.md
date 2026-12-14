@@ -2487,5 +2487,84 @@ painel de camadas aparece quando a arte existe. Teste novo em `catalogo.test.ts`
 trava a regra: `estaPronto` continua falso, `abreFluxo` verdadeiro, destino
 `/estudio/<marca>?formato=feed-4x5&slides=1`. Captura: `docs/estudio-hub-editavel.png`.
 
+## 17.20 A arte animada dos cards veio da tela, não de uma API
+
+Os cards do catálogo mostram uma animação; a versão anterior gerava uma arte parada por modelo de
+imagem. O site de referência anima os mesmos quatro cards em CSS, e não existe endpoint público com
+o resultado: a arte só aparece depois do login. O caminho foi gravar a tela autenticada e recortar.
+
+### 17.20.1 O que a tela mostra, medido
+
+Onze `button.smallCard` em três linhas. Coordenadas de `span.smallArt` por `getBoundingClientRect()`
+numa janela 1536 × 673,6 (dpr 1,25):
+
+| card | x | y | largura × altura |
+| --- | --- | --- | --- |
+| cartaz | 312,8 | 33,7 | 221,9 × 123,8 |
+| banner | 552,3 | 33,7 | 221,9 × 123,8 |
+| e-mail | 791,8 | 33,7 | 221,9 × 123,8 |
+| encarte | 312,8 | 260,9 | 221,9 × 123,8 |
+
+Os outros sete: dois cards de marca na primeira linha, `Em breve` na segunda e na terceira. Nenhum
+deles tem animação própria — os cinco "em breve" são estáticos.
+
+Períodos, medidos por diferença entre quadros consecutivos a 10 fps e conferidos no DOM:
+
+- **cartaz**: o desenrolar (`bc-unroll`, 900 ms) recomeça a cada ~3,2 s;
+- **banner**: o herói troca de imagem a cada ~2,8 s, indo e voltando;
+- **encarte**: as três ofertas trocam a cada ~2,8 s — ciclo completo de 8,4 s;
+- **e-mail**: rolagem contínua e lenta; o ciclo real passa de 14 s e não cabe numa gravação curta.
+
+### 17.20.2 A gravação
+
+Uma passada de 13,267 s a 30 fps, 398 quadros, 1524 × 672, 3,1 MB. O codificador arredonda o
+viewport: as coordenadas CSS do manifesto são convertidas por `video.width / viewport.width` e
+`video.height / viewport.height`, então nada é fixado em pixel de vídeo.
+
+O script `tools/cards/build-cards.mjs` lê `tools/cards/cards.json`, corta a caixa de cada card,
+extrai os quadros, escreve o WebP animado e monta o GIF agrupando quadros parados (diferença média
+de cinza abaixo de `hold`). O GIF usa duração variável por quadro; é o que mantém o cartaz em 21 KB
+apesar dos 2 s parados depois do desenrolar.
+
+### 17.20.3 O que ficou em `public/estudio/cards`
+
+| card | janela | WebP | GIF |
+| --- | --- | --- | --- |
+| cartaz | 2,6 s + 3,2 s | 7 KB, 17 quadros, 300 px | 21 KB, 11 quadros, 240 px |
+| banner | 2,6 s + 5,6 s | 27 KB, 28 quadros, 300 px | 69 KB, 21 quadros, 240 px |
+| e-mail | 0 s + 7 s | 29 KB, 41 quadros, 240 px | 47 KB, 43 quadros, 200 px |
+| encarte | 3,3 s + 8,4 s | 96 KB, 33 quadros, 300 px | 104 KB, 38 quadros, 240 px |
+
+O total é 159 KB de WebP e 241 KB de GIF, os dois lazy. O teto de nitidez é a própria tela: o crop
+nativo tem ~218 px de largura, então 300 px já é ampliação.
+
+### 17.20.4 Como o app usa
+
+`ARTE_ANIMADA` em `src/lib/estudio/catalogo.ts` mapeia os quatro ids para `{ webp, gif }`. O
+`CardImage` recebe `animacao`; quando ela existe, renderiza `<picture>` com `<source
+type="image/webp">` e o GIF no `<img>`, sem IntersectionObserver, sem rota `/api/estudio/cards` e
+sem cache de sessão. Os demais cards continuam com a arte gerada. A sombra de leitura no rodapé do
+card vale para os dois caminhos.
+
+### 17.20.5 O que esta fatia não é
+
+- Não é arte gerada: são pixels da tela de referência, recortados. Mudar o catálogo do site exige
+  regravar — o manifesto é a única coisa a editar.
+- Não é público: a gravação usa a sessão autenticada de `rickbritoof@gmail.com`. Sem login, a página
+  aberta é a de marketing.
+- Não anima Anúncios, Catálogo, Apresentação, Embalagem e Blog: no site eles são `Em breve`, como no
+  nosso catálogo.
+
+### 17.20.6 Provas desta fatia
+
+- `node tools/cards/build-cards.mjs` sem argumentos gera os oito arquivos; `--only <id>` gera um.
+- Larguras e páginas lidas pelo `sharp` em modo animado; tamanhos por `statSync`, na tabela acima.
+- `sharp().metadata()` do GIF devolve 240 × 136 (cartaz, banner, encarte) e 200 × 112 (e-mail);
+  WebP devolve 300 × 168 e 240 × 136.
+- No hub, os quatro `<picture>` carregam `banner.webp`, `cartaz.webp`, `encarte.webp` e
+  `email.webp`; caixa 289 × 217 com `object-cover`, sem corte visível no conteúdo.
+- `npx tsc --noEmit` e `npx eslint` limpos nos arquivos tocados; `node --check` limpo no script.
+
+
 
 

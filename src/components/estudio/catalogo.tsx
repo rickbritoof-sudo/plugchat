@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils"
 import { CardImage } from "@/components/estudio/card-image"
 import type { Messages } from "@/lib/i18n"
 import {
+  ARTE_ANIMADA,
   FILTROS,
   abreFluxo,
   itensDoFiltro,
@@ -200,6 +201,7 @@ export function Catalogo({
                   item={i.id}
                   alt={nome}
                   initialSrc={imagens[i.id]}
+                  animacao={ARTE_ANIMADA[i.id]}
                   fallback={<Icone className="size-6" aria-hidden />}
                 />
                 {!pronto && (

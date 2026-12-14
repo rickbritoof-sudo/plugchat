@@ -1,0 +1,48 @@
+{
+  "source": "capture/criar.webm",
+  "viewport": { "width": 1536, "height": 673.6 },
+  "capture": { "fps": 30, "width": 320 },
+  "webp": { "fps": 14, "quality": 58, "width": 300 },
+  "gif": { "fps": 12, "width": 240, "colors": 32, "hold": 0.05 },
+  "output": "public/estudio/cards",
+  "cards": [
+    {
+      "id": "cartaz",
+      "label": "Cartaz",
+      "crop": [313, 34, 222, 124],
+      "start": 2.6,
+      "duration": 3.2,
+      "gif": { "hold": 0.12 },
+      "note": "poster unrolls, then holds until the next roll"
+    },
+    {
+      "id": "banner",
+      "label": "Banner",
+      "crop": [552, 34, 222, 124],
+      "start": 2.6,
+      "duration": 5.6,
+      "gif": { "fps": 10 },
+      "note": "hero slides to the second image and back"
+    },
+    {
+      "id": "email",
+      "label": "E-mail",
+      "crop": [792, 34, 222, 124],
+      "start": 0,
+      "duration": 7,
+      "webp": { "fps": 8, "quality": 46, "width": 240 },
+      "gif": { "fps": 8, "width": 200, "colors": 16, "hold": 0.1 },
+      "note": "slow page scroll; restarts at the top"
+    },
+    {
+      "id": "encarte",
+      "label": "Encarte de ofertas",
+      "crop": [313, 261, 222, 124],
+      "start": 3.3,
+      "duration": 8.4,
+      "webp": { "quality": 52 },
+      "gif": { "colors": 32 },
+      "note": "three offers, one swap every 2.8 s"
+    }
+  ]
+}

@@ -34,6 +34,21 @@ export type ItemId =
 
 export type FormatoId = keyof typeof FORMATOS
 
+/** A card whose preview is an animated file scraped from the catalogue, not generated art. */
+export type ArteAnimada = { webp: string; gif: string }
+
+/**
+ * Animated previews, keyed by card. The WebP is what the app shows; the GIF is the fallback for
+ * anything that cannot read animated WebP. Both are built by `tools/cards/build-cards.mjs` from a
+ * recording of the catalogue; a card absent from this map keeps the generated still.
+ */
+export const ARTE_ANIMADA: Partial<Record<ItemId, ArteAnimada>> = {
+  cartaz: { webp: "/estudio/cards/cartaz.webp", gif: "/estudio/cards/cartaz.gif" },
+  banner: { webp: "/estudio/cards/banner.webp", gif: "/estudio/cards/banner.gif" },
+  email: { webp: "/estudio/cards/email.webp", gif: "/estudio/cards/email.gif" },
+  encarte: { webp: "/estudio/cards/encarte.webp", gif: "/estudio/cards/encarte.gif" },
+}
+
 export type ItemCatalogo = {
   id: ItemId
   filtro: Exclude<Filtro, "todos">
