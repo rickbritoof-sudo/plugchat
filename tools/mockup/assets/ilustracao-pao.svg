@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="440" viewBox="0 0 440 440" fill="none">
+  <!-- steam -->
+  <g stroke="#C97B3C" stroke-width="10" stroke-linecap="round" opacity="0.55">
+    <path d="M150 150c-22-22 22-44 0-70"/>
+    <path d="M220 132c-22-22 22-44 0-70"/>
+    <path d="M290 150c-22-22 22-44 0-70"/>
+  </g>
+
+  <!-- loaf body -->
+  <ellipse cx="220" cy="330" rx="190" ry="52" fill="#2B1B12" opacity="0.10"/>
+  <path d="M40 300c0-70 62-128 180-128s180 58 180 128c0 56-80 86-180 86S40 356 40 300Z" fill="#C97B3C"/>
+  <path d="M40 300c0-70 62-128 180-128s180 58 180 128c0 20-10 36-28 49-24-26-84-43-152-43s-128 17-152 43c-18-13-28-29-28-49Z" fill="#D98D4E"/>
+
+  <!-- scoring -->
+  <g stroke="#F2D7B6" stroke-width="13" stroke-linecap="round">
+    <path d="M136 262c18-22 38-32 58-30"/>
+    <path d="M204 248c18-22 38-32 58-30"/>
+    <path d="M272 262c18-22 38-32 58-30"/>
+  </g>
+
+  <!-- flour specks -->
+  <g fill="#F2D7B6" opacity="0.85">
+    <circle cx="120" cy="330" r="5"/>
+    <circle cx="182" cy="352" r="4"/>
+    <circle cx="248" cy="338" r="6"/>
+    <circle cx="312" cy="356" r="4"/>
+    <circle cx="352" cy="322" r="5"/>
+  </g>
+</svg>

@@ -1,0 +1,200 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://fchat.local/schemas/mockup/config.json",
+  "title": "Mockup generator config",
+  "description": "Composição de um mockup: fundo, logotipo, frase e figura. Cores aceitam hex (#rgb, #rrggbb, #rrggbbaa) ou referência à paleta (@nome).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["width", "height"],
+  "definitions": {
+    "cor": {
+      "type": "string",
+      "pattern": "^(#[0-9a-fA-F]{3,8}|@[A-Za-z0-9_.-]+)$"
+    },
+    "numeroPositivo": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 8192
+    },
+    "sombra": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "color": { "$ref": "#/definitions/cor", "default": "#000000" },
+        "opacity": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.18 },
+        "blur": { "type": "number", "minimum": 0, "maximum": 200, "default": 16 },
+        "offsetX": { "type": "number", "minimum": -400, "maximum": 400, "default": 0 },
+        "offsetY": { "type": "number", "minimum": -400, "maximum": 400, "default": 12 }
+      }
+    },
+    "texto": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text"],
+      "properties": {
+        "text": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "font": { "type": "string", "minLength": 1, "default": "Segoe UI, Arial, sans-serif" },
+        "size": { "type": "integer", "minimum": 8, "maximum": 600, "default": 72 },
+        "weight": { "type": "integer", "minimum": 100, "maximum": 900, "default": 700 },
+        "italic": { "type": "boolean", "default": false },
+        "lineHeight": { "type": "number", "minimum": 0.9, "maximum": 3, "default": 1.1 },
+        "letterSpacing": { "type": "number", "minimum": -20, "maximum": 80, "default": 0 },
+        "color": { "$ref": "#/definitions/cor" },
+        "align": { "type": "string", "enum": ["left", "center", "right"] },
+        "uppercase": { "type": "boolean", "default": false },
+        "maxLines": { "type": "integer", "minimum": 1, "maximum": 12, "default": 3 },
+        "shadow": {
+          "oneOf": [
+            { "type": "boolean" },
+            { "$ref": "#/definitions/sombra" }
+          ]
+        }
+      }
+    },
+    "camada": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["src"],
+      "properties": {
+        "src": { "type": "string", "minLength": 1 },
+        "width": { "type": "integer", "minimum": 8, "maximum": 8192 },
+        "height": { "type": "integer", "minimum": 8, "maximum": 8192 },
+        "anchor": {
+          "type": "string",
+          "enum": [
+            "top-left", "top-center", "top-right",
+            "middle-left", "center", "middle-right",
+            "bottom-left", "bottom-center", "bottom-right"
+          ]
+        },
+        "opacity": { "type": "number", "minimum": 0, "maximum": 1, "default": 1 },
+        "bleed": { "type": "boolean", "default": false },
+        "tint": { "$ref": "#/definitions/cor" },
+        "shadow": {
+          "oneOf": [
+            { "type": "boolean" },
+            { "$ref": "#/definitions/sombra" }
+          ]
+        }
+      }
+    }
+  },
+  "properties": {
+    "width": { "type": "integer", "minimum": 64, "maximum": 8192 },
+    "height": { "type": "integer", "minimum": 64, "maximum": 8192 },
+    "palette": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": { "type": "string", "pattern": "^#[0-9a-fA-F]{3,8}$" }
+        },
+        {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^#[0-9a-fA-F]{3,8}$" },
+          "minItems": 1,
+          "maxItems": 32
+        }
+      ]
+    },
+    "padding": {
+      "oneOf": [
+        { "type": "integer", "minimum": 0, "maximum": 1200 },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "top": { "type": "integer", "minimum": 0, "maximum": 1200, "default": 64 },
+            "right": { "type": "integer", "minimum": 0, "maximum": 1200, "default": 64 },
+            "bottom": { "type": "integer", "minimum": 0, "maximum": 1200, "default": 64 },
+            "left": { "type": "integer", "minimum": 0, "maximum": 1200, "default": 64 }
+          }
+        }
+      ]
+    },
+    "background": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": { "type": "string", "enum": ["solid", "gradient", "image"], "default": "solid" },
+        "color": { "$ref": "#/definitions/cor" },
+        "from": { "$ref": "#/definitions/cor" },
+        "to": { "$ref": "#/definitions/cor" },
+        "angle": { "type": "number", "minimum": 0, "maximum": 360, "default": 135 },
+        "src": { "type": "string" },
+        "fit": { "type": "string", "enum": ["cover", "contain", "fill"], "default": "cover" },
+        "position": { "type": "string", "enum": ["top", "center", "bottom", "left", "right", "attention"], "default": "center" },
+        "blur": { "type": "number", "minimum": 0, "maximum": 200, "default": 0 },
+        "overlay": { "$ref": "#/definitions/cor" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "gradient" } }, "required": ["type"] },
+          "then": { "required": ["from", "to"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "image" } }, "required": ["type"] },
+          "then": { "required": ["src"] }
+        }
+      ]
+    },
+    "shadow": { "$ref": "#/definitions/sombra" },
+    "copy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "anchor": { "type": "string", "enum": ["left", "center", "right"], "default": "left" },
+        "vertical": { "type": "string", "enum": ["top", "middle", "bottom"], "default": "middle" },
+        "width": {
+          "oneOf": [
+            { "const": "auto" },
+            { "type": "integer", "minimum": 40, "maximum": 8192 }
+          ]
+        },
+        "gap": { "type": "number", "minimum": 0, "maximum": 400, "default": 24 }
+      }
+    },
+    "headline": { "$ref": "#/definitions/texto" },
+    "subhead": { "$ref": "#/definitions/texto" },
+    "logo": { "$ref": "#/definitions/camada" },
+    "figure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["src"],
+      "properties": {
+        "src": { "type": "string", "minLength": 1 },
+        "width": { "type": "integer", "minimum": 8, "maximum": 8192 },
+        "height": { "type": "integer", "minimum": 8, "maximum": 8192 },
+        "anchor": {
+          "type": "string",
+          "enum": [
+            "top-left", "top-center", "top-right",
+            "middle-left", "center", "middle-right",
+            "bottom-left", "bottom-center", "bottom-right"
+          ]
+        },
+        "opacity": { "type": "number", "minimum": 0, "maximum": 1, "default": 1 },
+        "bleed": { "type": "boolean", "default": false },
+        "tint": { "$ref": "#/definitions/cor" },
+        "layer": { "type": "string", "enum": ["above", "below"], "default": "above" },
+        "fit": { "type": "string", "enum": ["contain", "cover"], "default": "contain" },
+        "shadow": {
+          "oneOf": [
+            { "type": "boolean" },
+            { "$ref": "#/definitions/sombra" }
+          ]
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": { "type": "string", "default": "out/mockup.png" },
+        "optimize": { "type": "boolean", "default": true },
+        "quality": { "type": "integer", "minimum": 1, "maximum": 100, "default": 90 },
+        "colours": { "type": "integer", "minimum": 2, "maximum": 256, "default": 256 }
+      }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="140" viewBox="0 0 560 140" fill="none">
+  <g stroke="#2B1B12" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="70" cy="70" r="52"/>
+    <path d="M70 104V44"/>
+    <path d="M70 62c-9-2-15-9-16-18 9 1 16 7 19 15"/>
+    <path d="M70 62c9-2 15-9 16-18-9 1-16 7-19 15"/>
+    <path d="M70 80c-9-2-15-9-16-18 9 1 16 7 19 15"/>
+    <path d="M70 80c9-2 15-9 16-18-9 1-16 7-19 15"/>
+    <path d="M70 98c-9-2-15-9-16-18 9 1 16 7 19 15"/>
+    <path d="M70 98c9-2 15-9 16-18-9 1-16 7-19 15"/>
+  </g>
+  <text x="152" y="66" font-family="Georgia, 'Times New Roman', serif" font-size="46" font-weight="700" letter-spacing="5" fill="#2B1B12">PADARIA</text>
+  <text x="154" y="108" font-family="'Segoe UI', Arial, sans-serif" font-size="22" font-weight="600" letter-spacing="9" fill="#C97B3C">DO BAIRRO</text>
+</svg>

@@ -1,0 +1,44 @@
+{
+  "width": 1280,
+  "height": 720,
+  "palette": {
+    "ink": "#2B1B12",
+    "accent": "#C97B3C",
+    "surface": "#F2D7B6",
+    "cream": "#FFF8EE"
+  },
+  "background": { "type": "gradient", "from": "#F7E6D0", "to": "#E9C9A6", "angle": 135 },
+  "padding": { "top": 72, "right": 72, "bottom": 72, "left": 72 },
+  "shadow": { "enabled": true, "color": "#2B1B12", "opacity": 0.16, "blur": 22, "offsetX": 0, "offsetY": 16 },
+  "copy": { "anchor": "left", "vertical": "middle", "width": "auto", "gap": 26 },
+  "headline": {
+    "text": "Sexta começa com pão quente",
+    "font": "Georgia, 'Times New Roman', serif",
+    "size": 84,
+    "weight": 700,
+    "lineHeight": 1.08,
+    "letterSpacing": -1,
+    "color": "@ink",
+    "maxLines": 3,
+    "shadow": false
+  },
+  "subhead": {
+    "text": "Fermentação natural, do forno às 6h. Traga o café.",
+    "font": "Segoe UI, Arial, sans-serif",
+    "size": 34,
+    "weight": 400,
+    "lineHeight": 1.3,
+    "color": "@ink",
+    "maxLines": 2,
+    "shadow": false
+  },
+  "logo": { "src": "../assets/logo-padaria.svg", "width": 240, "anchor": "top-left", "shadow": false },
+  "figure": {
+    "src": "../assets/ilustracao-pao.svg",
+    "width": 400,
+    "anchor": "bottom-right",
+    "layer": "above",
+    "shadow": { "enabled": true, "color": "#2B1B12", "opacity": 0.22, "blur": 28, "offsetX": 0, "offsetY": 26 }
+  },
+  "output": { "path": "tools/mockup/out/padaria-1280x720.png", "optimize": true, "quality": 92 }
+}
