@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
 import { toast } from "sonner"
 import { ArrowRightIcon, DownloadIcon, ImagePlusIcon, MoveIcon, RepeatIcon, SparklesIcon, Wand2Icon } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -772,7 +773,15 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload, inicial
       {/* Copy: the door's answer, editable, then the draft. */}
       <section className="workspace-surface grid content-start gap-4 p-4">
         <div className="grid gap-1.5">
-          <Label htmlFor="ideia">{t.estudio.idea}</Label>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Label htmlFor="ideia">{t.estudio.idea}</Label>
+            <Link
+              href={`/estudio/${kit.id}/assistente?formato=${formatoId}&slides=${slides}`}
+              className="text-xs underline underline-offset-2"
+            >
+              {t.estudio.assistLink}
+            </Link>
+          </div>
           <Textarea id="ideia" value={ideia} maxLength={600} placeholder={t.estudio.ideaPlaceholder}
             onChange={(e) => setIdeia(e.target.value)} className="min-h-20" />
           <p id="studio-slides" className="mt-2 text-sm font-medium">{t.estudio.slideCount}</p>

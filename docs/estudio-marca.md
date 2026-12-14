@@ -2414,5 +2414,68 @@ Rota `/[lang]/estudio/[id]/adaptar`, filha da peça como a campanha.
   aviso de custo) e `docs/estudio-adaptar-reaberta.png` (a peça adaptada reaberta por `?job=`,
   com o bloco Adaptar na coluna do texto).
 
+## 17.19 Assistente: três perguntas, uma frase
+
+O BestContent tem um assistente antes de gerar e ele nunca foi medido — a tabela do
+`bestcontent-catalogo.md` marca `/criar/post/perguntas` como `[?]`, o browser caiu no meio. Aqui a
+fatia foi desenhada do zero, com uma regra: **o assistente não chama modelo nenhum**. Ele monta a
+mesma frase que o dono poderia ter digitado no campo `ideia`; a porta só é chamada quando a peça
+pede a copy.
+
+### 17.19.1 O caminho
+
+`/estudio/<marca>/assistente` recebe `formato` e `slides` pela URL (os mesmos que a peça já
+conhece), faz três perguntas e devolve `/estudio/<marca>?formato=…&slides=…&ideia=…`. O formato
+não muda no meio do caminho: o assistente acrescenta texto, não canvas.
+
+| passo | pergunta | resposta |
+|---|---|---|
+| 1 | O que você quer que aconteça? | vender, novidade, lembrar, ensinar |
+| 2 | Sobre o quê? | assunto livre, 3 a 140 letras |
+| 3 | Tem oferta, preço ou data? | opcional, até 100 letras |
+| 3 | Como falar? | do jeito da marca, mais direto, mais caloroso |
+
+O botão só libera com a resposta do passo preenchida: objetivo escolhido, assunto com 3 letras,
+tom escolhido. Voltar não perde resposta.
+
+### 17.19.2 A frase, montada por regra
+
+`ideiaDoAssistente` recebe as respostas e as frases do idioma da página, na ordem em que foram
+perguntadas: `Post para vender: pão de mel de sexta. R$ 9,90 até domingo. Fale direto, sem rodeio.`
+
+- As frases de objetivo terminam em dois-pontos de propósito, então o assunto entra na mesma
+  frase; oferta e tom viram frases próprias.
+- Um ponto final só entra onde o trecho ainda não tem pontuação. Sem isso a frase saía
+  `… até domingo Fale direto …`, colada.
+- O tom "do jeito da marca" não acrescenta frase: a marca já fala por ela na peça.
+- O resultado é cortado em **240 caracteres**, o mesmo teto que a coluna `idea` aceita.
+
+### 17.19.3 O que ela não é
+
+- **Não é entrevista gerada.** As perguntas são fixas e o texto é montado por regra; um modelo
+  respondendo perguntas custaria requisição e não deixaria a ideia previsível.
+- **Não gasta teto.** Nenhuma porta é chamada; o débito continua acontecendo só no `INSERT` do
+  job, quando a peça pede a copy.
+- **Não guarda respostas.** As respostas vivem no componente até virar a ideia; nada é gravado.
+- **Não conhece vídeo, e-mail nem site.** Só o campo `ideia` da peça, que é o único que a porta
+  de texto lê.
+
+### 17.19.4 Provas desta fatia
+
+- `assistente.test.ts` — 5 testes: a ordem das frases com oferta e tom; o tom da marca sem frase
+  extra; a ideia padrão quando não há resposta; espaços colapsados e corte em 240; e a regra de
+  liberação (objetivo + 3 letras de assunto + tom).
+- `tsc --noEmit` limpo, `eslint` limpo, `next build` com `/[lang]/estudio/[id]/assistente` no
+  manifesto (pt, en, es).
+- Prova na tela (`localhost:3000`, Padaria do Bairro): `?formato=feed-4x5&slides=3` abriu o passo
+  **1 de 3** com "Continuar" desabilitado; "Ensinar algo" liberou. O passo 2 só liberou com o
+  assunto "pão de mel de sexta"; a oferta era opcional. O passo 3 mostrou a prévia
+  `Post para ensinar: pão de mel de sexta. R$ 9,90 até domingo. Fale direto, sem rodeio.` e, em
+  **Criar a peça**, a peça abriu com a ideia no campo, o formato **4:5** aceso e **3 slides**
+  escolhidos — sem nenhum débito.
+- Capturas: `docs/estudio-assistente.png` (passo 3 com a prévia da ideia) e
+  `docs/estudio-assistente-peca.png` (a peça aberta com a ideia preenchida e o link Assistente ao
+  lado do campo).
+
 
 
