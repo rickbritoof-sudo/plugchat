@@ -1,0 +1,90 @@
+{
+  "title": "Sexta começa com pão quente",
+  "subtitle": "Padaria do Bairro — plano de setembro",
+  "author": "Padaria do Bairro",
+  "closing": "Sexta, 6h, forno aceso",
+  "closingNote": "A fornada sai antes do primeiro cliente.",
+  "slideCount": 10,
+  "slideSize": "16:9",
+  "brief": [
+    {
+      "title": "Onde a padaria está hoje",
+      "bullets": [
+        "Uma fornada por dia, 80 pães, esgotada até 9h.",
+        "Faturamento preso ao balcão: 92% do caixa vem de quem passa na porta.",
+        "Instagram com 640 seguidores e o último post de abril."
+      ]
+    },
+    {
+      "title": "A oportunidade: sexta é o dia morto",
+      "bullets": [
+        "Terça a quinta vende bem; sexta cai 34% e o forno fica ocioso.",
+        "Quem trabalha no centro sai às 17h e quer levar pão para casa.",
+        "Custo de acender o forno de novo: R$ 41 por fornada."
+      ]
+    },
+    {
+      "title": "A oferta",
+      "bullets": [
+        "Fornada extra às 17h40, de sexta, com pão quente na hora.",
+        "Combo: 4 pães de fermentação natural por R$ 22.",
+        "Pré-encomenda pelo WhatsApp até as 15h, retirada sem fila."
+      ]
+    },
+    {
+      "title": "Como comunicar",
+      "bullets": [
+        "Três posts por semana: terça (bastidor), quinta (encomenda), sexta (fornada).",
+        "Story da fornada às 17h30, com o cheiro descrito em texto — o visual não dá conta.",
+        "Uma foto por semana, sempre do mesmo ângulo, para virar assinatura."
+      ]
+    },
+    {
+      "title": "O que medir",
+      "bullets": [
+        "Pedidos de sexta até as 15h — meta de 25.",
+        "Tíquete médio do combo, meta de R$ 28.",
+        "Seguidores que vieram de story, medidos pelo link do perfil."
+      ]
+    },
+    {
+      "title": "Custo e retorno",
+      "bullets": [
+        "Fornada extra custa R$ 41 e produz 60 pães.",
+        "Cenário conservador: 30 pães vendidos no combo, R$ 165 de receita.",
+        "Ponto de equilíbrio em 18 pães — abaixo disso, a fornada não se paga."
+      ]
+    },
+    {
+      "title": "Riscos",
+      "bullets": [
+        "Sobrar pão: vira doação ao fim da rua, com nome de quem doou.",
+        "Forno sobrecarregado na sexta atrasa a produção de sábado.",
+        "Story sem resposta em 10 minutos esfria a encomenda."
+      ]
+    },
+    {
+      "title": "Próximos 30 dias",
+      "bullets": [
+        "Semana 1: foto padrão, bio nova, link de encomenda.",
+        "Semana 2: primeira sexta com fornada extra e story ao vivo.",
+        "Semana 3: ajustar combo pelo tíquete medido.",
+        "Semana 4: decidir se a segunda fornada vira rotina."
+      ]
+    }
+  ],
+  "content": {
+    "maxBullets": 5
+  },
+  "theme": {
+    "background": "#F7EDE2",
+    "ink": "#2B1B12",
+    "accent": "#C05621",
+    "muted": "#7A6657",
+    "font": "Segoe UI",
+    "titleFont": "Georgia"
+  },
+  "output": {
+    "path": "tools/deck/out/padaria-10-slides.pptx"
+  }
+}

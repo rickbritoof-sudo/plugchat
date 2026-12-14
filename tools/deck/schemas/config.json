@@ -1,0 +1,147 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://plugchat.local/schemas/deck.json",
+  "title": "Deck",
+  "description": "Entrada do generate-deck. slideCount e o contrato duro: o PPTX sai com exatamente esse numero de slides.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title"],
+  "definitions": {
+    "cor": {
+      "type": "string",
+      "pattern": "^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+    },
+    "texto": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400
+    }
+  },
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 140,
+      "description": "Titulo da capa."
+    },
+    "subtitle": {
+      "type": "string",
+      "maxLength": 240,
+      "description": "Linha de apoio da capa e do fecho."
+    },
+    "author": {
+      "type": "string",
+      "maxLength": 120,
+      "description": "Sobretitulo da capa (quem assina)."
+    },
+    "closing": {
+      "type": "string",
+      "maxLength": 60,
+      "default": "Obrigado",
+      "description": "Titulo do ultimo slide."
+    },
+    "closingNote": {
+      "type": "string",
+      "maxLength": 240,
+      "description": "Linha de apoio do fecho; cai em subtitle quando ausente."
+    },
+    "date": {
+      "type": "string",
+      "maxLength": 40,
+      "description": "Data mostrada na capa (ISO ou texto). Default: hoje."
+    },
+    "slideCount": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200,
+      "default": 10,
+      "description": "Numero exato de slides do PPTX. 1 = so capa; 2 = capa e fecho."
+    },
+    "slideSize": {
+      "oneOf": [
+        { "type": "string", "enum": ["16:9", "4:3"] },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["width", "height"],
+          "properties": {
+            "width": { "type": "number", "exclusiveMinimum": 1, "maximum": 60 },
+            "height": { "type": "number", "exclusiveMinimum": 1, "maximum": 60 }
+          }
+        }
+      ],
+      "default": "16:9",
+      "description": "16:9 (padrao), 4:3 ou largura/altura em polegadas."
+    },
+    "brief": {
+      "description": "Material que vira corpo do deck: paragrafos, lista de strings ou lista de ideias.",
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {
+            "oneOf": [
+              { "type": "string", "minLength": 1 },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["title"],
+                "properties": {
+                  "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+                  "bullets": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": { "type": "string", "minLength": 1, "maxLength": 400 }
+                  },
+                  "body": { "type": "string", "maxLength": 4000 }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "content": {
+      "type": "object",
+      "additionalProperties": false,
+      "default": {},
+      "properties": {
+        "maxBullets": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "default": 5,
+          "description": "Teto de bullets por slide; o excedente e amostrado quando dois slides sao fundidos."
+        }
+      }
+    },
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "default": {},
+      "properties": {
+        "background": { "$ref": "#/definitions/cor", "default": "#F5F1E8" },
+        "ink": { "$ref": "#/definitions/cor", "default": "#1B1B1F" },
+        "accent": { "$ref": "#/definitions/cor", "default": "#C05621" },
+        "muted": { "$ref": "#/definitions/cor", "default": "#6B6259" },
+        "font": { "type": "string", "default": "Segoe UI" },
+        "titleFont": { "type": "string", "default": "Segoe UI Semibold" }
+      }
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "default": {},
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "default": "out/apresentacao.pptx",
+          "description": "Relativo ao diretorio de execucao."
+        }
+      }
+    }
+  }
+}
