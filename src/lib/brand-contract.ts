@@ -32,9 +32,13 @@ export type BrandKitRow = {
   safe_zones: unknown
   design_directives: unknown
   sector: string | null
+  logo_id: string | null
+  locations: unknown
 }
 
 export type Cores = { primary: string; secondary: string; accent: string }
+/** One counter, one clinic, one studio: the label is "Centro" and the address is the rest. */
+export type Local = { label: string; address: string }
 export type Zona = { top: number; bottom: number; left: number; right: number }
 export type Formato = {
   id: string
@@ -128,6 +132,9 @@ export type Marca = {
   safe_zones: Partial<Record<Formato["zone"], Partial<Zona>>>
   design_directives: string[]
   sector: string | null
+  /** The logo file, served by `/api/estudio/logo/<id>`. Null while the kit has none. */
+  logo_id: string | null
+  locations: Local[]
 }
 
 function objeto(valor: unknown): Record<string, unknown> {
@@ -151,6 +158,24 @@ function lista(valor: unknown): string[] {
 /** Hex only. A brand colour is used to paint; a `url(...)` or an injection is not a colour. */
 function cor(valor: unknown, padrao: string): string {
   return typeof valor === "string" && /^#[0-9a-fA-F]{6}$/.test(valor) ? valor : padrao
+}
+
+/** Addresses are typed, then read: a malformed entry is dropped, never rendered as [object]. */
+function locais(valor: unknown): Local[] {
+  const bruto = typeof valor === "string"
+    ? (() => { try { return JSON.parse(valor) as unknown } catch { return [] } })()
+    : valor
+  if (!Array.isArray(bruto)) return []
+  const saida: Local[] = []
+  for (const item of bruto.slice(0, 8)) {
+    if (!item || typeof item !== "object") continue
+    const l = item as Record<string, unknown>
+    const address = typeof l.address === "string" ? l.address.trim().slice(0, 240) : ""
+    if (!address) continue
+    const label = typeof l.label === "string" ? l.label.trim().slice(0, 60) : ""
+    saida.push({ label, address })
+  }
+  return saida
 }
 
 export function marcaView(r: BrandKitRow): Marca {
@@ -194,6 +219,8 @@ export function marcaView(r: BrandKitRow): Marca {
     safe_zones: zonasLidas,
     design_directives: lista(r.design_directives).slice(0, 8),
     sector: r.sector,
+    logo_id: r.logo_id ?? null,
+    locations: locais(r.locations),
   }
 }
 
@@ -230,8 +257,14 @@ function dnaDaMarca(m: Marca): (string | null)[] {
     m.sector ? `Setor: ${m.sector}` : null,
     m.ideal_customer ? `Público: ${m.ideal_customer}` : null,
     m.unique_value ? `Diferencial: ${m.unique_value}` : null,
+    m.products ? `Produtos: ${m.products}` : null,
     m.pain_points ? `Dor do cliente: ${m.pain_points}` : null,
     m.objections ? `Objeção comum: ${m.objections}` : null,
+    // The address is a fact the copy may cite ("passa aqui na rua X"). It is a labelled list:
+    // a business with two counters has two, and the model must not merge them.
+    m.locations.length
+      ? `Endereços: ${m.locations.map((l) => (l.label ? `${l.label}: ${l.address}` : l.address)).join(" · ")}`
+      : null,
     `Voz: ${m.tone ?? "direta"}, formalidade ${m.formality} de 5`,
     m.personality ? `Personalidade: ${m.personality}` : null,
     m.words_use ? `Usar: ${m.words_use}` : null,

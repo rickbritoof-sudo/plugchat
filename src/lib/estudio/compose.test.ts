@@ -51,6 +51,8 @@ const marca: Marca = {
   safe_zones: { feed: { top: 8, bottom: 26, left: 6, right: 6 } },
   design_directives: [],
   sector: "padaria",
+  logo_id: null,
+  locations: [],
 }
 
 const slide: CopySlide = {

@@ -4,6 +4,7 @@ import type { Actor } from "./coordinator-agents"
 import {
   archiveBrandKit, createBrandKit, getBrandKit, kitDaConta, linkBrandAccounts, listBrandKits, updateBrandKit,
 } from "./brand-kits"
+import { criarLogo } from "./estudio/referencias"
 
 describe("brand kits", () => {
   let db: Db
@@ -178,6 +179,64 @@ describe("brand kits", () => {
     const muitas = Array.from({ length: 20 }, (_, i) => `regra ${i}`)
     const r = await createBrandKit(db, actor, { ...base, designDirectives: muitas })
     expect(r.ok && r.kit.design_directives).toHaveLength(8)
+  })
+
+  it("reivindica só a logo escolhida e deixa a trocada órfã", async () => {
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    )
+    const primeira = await criarLogo(db, actor, null, { bytes: png })
+    const segunda = await criarLogo(db, actor, null, { bytes: png })
+    if (!primeira.ok || !segunda.ok) throw new Error("logo não subiu")
+
+    const r = await createBrandKit(db, actor, { ...base, logoId: segunda.logo.id })
+    if (!r.ok) throw new Error(r.message)
+
+    const linhas = await db.query<{ id: string; brand_kit_id: string | null }>(
+      `select id, brand_kit_id from brand_logos order by created_at`,
+    )
+    expect(linhas.find((l) => l.id === primeira.logo.id)?.brand_kit_id).toBeNull()
+    expect(linhas.find((l) => l.id === segunda.logo.id)?.brand_kit_id).toBe(r.kit.id)
+    expect(r.kit.logo_id).toBe(segunda.logo.id)
+  })
+
+  it("carimba derived_at quando alguma resposta veio de arquivo", async () => {
+    const r = await createBrandKit(db, actor, {
+      ...base,
+      origem: { tone: { fonte: "arquivo", nota: "briefing.md" } },
+    })
+    if (!r.ok) throw new Error(r.message)
+    const [linha] = await db.query<{ derived_at: Date | null }>(
+      `select derived_at from brand_kits where id = $1`, [r.kit.id],
+    )
+    expect(linha.derived_at).not.toBeNull()
+  })
+
+  it("editar reivindica a logo nova e recusa a que já é de outra marca", async () => {
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    )
+    const dona = await createBrandKit(db, actor, { ...base, name: "Marca A" })
+    const vizinha = await createBrandKit(db, actor, { ...base, name: "Marca B" })
+    if (!dona.ok || !vizinha.ok) throw new Error("kit não criou")
+    const daVizinha = await criarLogo(db, actor, null, { bytes: png })
+    if (!daVizinha.ok) throw new Error("logo não subiu")
+    const minha = await criarLogo(db, actor, null, { bytes: png })
+    if (!minha.ok) throw new Error("logo não subiu")
+
+    expect((await updateBrandKit(db, actor, vizinha.kit.id, { logoId: daVizinha.logo.id })).ok).toBe(true)
+    // Same owner, another kit's file: refused, not silently shared.
+    const roubo = await updateBrandKit(db, actor, dona.kit.id, { logoId: daVizinha.logo.id })
+    expect(!roubo.ok && roubo.code).toBe("logo_not_found")
+
+    const ok = await updateBrandKit(db, actor, dona.kit.id, { logoId: minha.logo.id })
+    expect(ok.ok && ok.kit.logo_id).toBe(minha.logo.id)
+    const [linha] = await db.query<{ brand_kit_id: string | null }>(
+      `select brand_kit_id from brand_logos where id = $1`, [minha.logo.id],
+    )
+    expect(linha.brand_kit_id).toBe(dona.kit.id)
   })
 })
 

@@ -31,6 +31,8 @@ const linha: BrandKitRow = {
   safe_zones: { feed: { top: 8, bottom: 26, left: 6, right: 6 } },
   design_directives: ["nunca mostrar preço na arte", "logo só no canto inferior direito"],
   sector: "padaria",
+  logo_id: null,
+  locations: [{ label: "Matriz", address: "Rua das Palmeiras, 245, Vila Mariana" }],
 }
 
 const marca = (extra: Partial<BrandKitRow> = {}): Marca => marcaView({ ...linha, ...extra })
