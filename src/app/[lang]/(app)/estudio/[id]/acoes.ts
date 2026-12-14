@@ -6,7 +6,7 @@ import { requireUser } from "@/server/session"
 import type { Actor } from "@/server/coordinator-agents"
 import { createDraft } from "@/server/posts-write"
 import { criarJob, gerarArte, marcarRascunho, salvarAjustes, type JobCriado } from "@/server/estudio/jobs"
-import { criarCampanha, type CampanhaCriada } from "@/server/estudio/jobs"
+import { adaptarJob, criarCampanha, type CampanhaCriada } from "@/server/estudio/jobs"
 import type { Ajustes } from "@/lib/estudio/ajustes"
 import { gerarFotos, type FotosCriadas } from "@/server/estudio/fotos"
 import { beginPostUpload, claimPostUpload, discardPostUpload } from "@/server/post-uploads"
@@ -127,6 +127,22 @@ export async function criarCampanhaAction(input: {
   refresh()
   if (!r.ok) return { ok: false, error: r.message, code: r.code }
   return { ok: true, campanha: r.campanha }
+}
+
+/**
+ * One piece, another canvas. No door and no ceiling: the copy and the photo are already in
+ * the row. The answer carries the new job, which the screen opens by id.
+ */
+export async function adaptarAction(input: { jobId: string; brandKitId: string; format: string }): Promise<PecaResult> {
+  const { db, actor } = await dono()
+  const r = await adaptarJob(db, actor, {
+    jobId: String(input.jobId ?? "").slice(0, 40),
+    brandKitId: String(input.brandKitId ?? "").slice(0, 40),
+    format: String(input.format ?? "").slice(0, 20),
+  })
+  refresh()
+  if (!r.ok) return { ok: false, error: r.message, code: r.code }
+  return { ok: true, job: r.job }
 }
 
 /**

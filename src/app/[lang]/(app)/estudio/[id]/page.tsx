@@ -8,10 +8,10 @@ import { getDb } from "@/server/db"
 import { getT, pageTitle } from "@/server/i18n"
 import { requireUser } from "@/server/session"
 import { getBrandKit } from "@/server/brand-kits"
-import { restantes } from "@/server/estudio/jobs"
+import { lerJob, restantes } from "@/server/estudio/jobs"
 import { postUploadsEnabled } from "@/server/post-uploads"
 import { inicialDaPeca } from "@/lib/estudio/catalogo"
-import { FORMATOS } from "@/lib/brand-contract"
+import { FORMATOS, componivel } from "@/lib/brand-contract"
 import { EstudioPeca, type Conta } from "./estudio-peca"
 import { EstudioFio } from "./estudio-fio"
 import { EstudioFotos } from "./estudio-fotos"
@@ -40,7 +40,31 @@ async function Estudio({ params, searchParams }: { params: PageProps<"/[lang]/es
 
   const primeira = contas[0]?.id
   const restam = primeira ? await restantes(db, primeira) : 0
-  const inicial = inicialDaPeca(sp)
+  const base = inicialDaPeca(sp)
+
+  // Reopening a piece: `?job=<id>` loads the row and hands it to the screen, so a refresh no
+  // longer loses the photo, the text and the nudges. Only a canvas piece of this brand
+  // qualifies; a text or photo job keeps its own flow and ignores the query.
+  const actor = { userId: user.id, keyId: null, keyName: "panel" as const }
+  const pedido = typeof sp.job === "string" ? sp.job.slice(0, 40) : ""
+  const salvo = pedido ? await lerJob(db, actor, pedido) : null
+  const reaberta = salvo && salvo.brand_kit_id === kit.id
+    && (() => { const f = FORMATOS[salvo.format]; return f ? componivel(f) : false })()
+    ? salvo
+    : null
+
+  const inicial = reaberta
+    ? {
+        formato: reaberta.format,
+        slides: reaberta.slide_count,
+        ideia: reaberta.idea,
+        ajustes: reaberta.ajustes,
+        jobId: reaberta.id,
+        copy: reaberta.copy,
+        media: reaberta.media,
+        contaId: reaberta.ig_account_id,
+      }
+    : { ...base, jobId: null, copy: null, media: [], contaId: "" }
 
   return (
     <>

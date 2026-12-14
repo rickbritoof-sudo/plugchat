@@ -2304,3 +2304,115 @@ então arrastar além da borda não descobre o fundo da marca.
 - Captura: `docs/estudio-peca-editar.png` — a alça tracejada em duas cores sobre a foto, o
   canto de redimensionar e o seletor de camada em **Texto**.
 
+## 17.18 Adaptar: outra tela, a mesma peça
+
+A peça que já existe é a matéria-prima mais barata do estúdio. Texto escrito, foto escolhida,
+enquadramento aprovado — e o dono quer o mesmo conteúdo no formato largo, no story do feed, no
+cartaz da porta. Gerar de novo custaria uma peça do teto e uma chamada de porta para produzir
+um texto que ele já aprovou. **Adaptar não gera nada: copia.**
+
+### 17.18.1 Nenhuma porta é chamada
+
+`adaptarJob` lê a linha de origem, recorta os slides ao que o destino comporta, e insere uma
+linha nova com `copy` e `media` iguais — `status='art'`, porque a arte já existe. Não há chamada
+de `Portas`, não há espera de ~24 s, e o teste tranca isso contando as chamadas: a porta falsa
+incrementa um contador, e o contador não muda.
+
+O recorte: `1.91:1` e impresso seguem a regra que já existia (`umaSo` → 1 slide); o resto mantém
+`min(slide_count da origem, slides da copy)`. Um carrossel de três vira um slide no formato
+largo, e um cartaz de um slide não inventa os outros dois ao voltar para o feed.
+
+### 17.18.2 O teto conta linhas, então a cópia precisa se identificar
+
+`usadasNoMes` é um `count(*)` das linhas do mês. Uma cópia é uma linha nova — sem nada que a
+distinga, adaptar debitava o teto sem ter gerado nada. A migração `0050_estudio_adaptar.sql`
+adiciona `source_job_id`:
+
+```sql
+alter table generation_jobs
+  add column if not exists source_job_id uuid references generation_jobs(id) on delete set null;
+```
+
+E a contagem ganha uma cláusula:
+
+```sql
+and source_job_id is null
+```
+
+`on delete set null` é a escolha que preserva a peça publicada: apagar a origem desliga o
+vínculo, não apaga a cópia. A cópia é uma peça com rascunho próprio.
+
+### 17.18.3 Por que o job novo aponta para o velho
+
+Três razões, todas de produto:
+
+1. **A peça publicada não é tocada.** Adaptar cria; não edita. O post que já saiu continua com
+   o formato e a arte que saíram.
+2. **"Um post seu, em outro formato."** É a frase que a tela promete; ela precisa de um
+   `source_job_id` para ser verdade no banco.
+3. **A conta é a da origem.** O job novo herda `ig_account_id`, então o teto e o destino de
+   publicação continuam sendo os mesmos do conteúdo que o dono escreveu.
+
+`ajustes` nasce `{}`: um deslocamento de 40 px foi medido num canvas de 1080×1350 e não
+significa nada num A3. O recorte e o offset são independentes de propósito.
+
+### 17.18.4 Reabrir a peça por `?job=<id>`
+
+Esta era a lacuna da §17.17.5: a tela sempre começava num job novo. Agora `page.tsx` lê
+`searchParams.job`, chama `lerJob`, e só hidrata quando a linha é do usuário, é desta marca e o
+formato tem canvas (`componivel`). Fora disso, cai no `inicialDaPeca` de sempre — um link
+colado à mão não abre peça alheia nem tenta desenhar um fio.
+
+`EstudioPeca.inicial` passou a carregar `jobId`, `copy`, `media` e `contaId`, e os `useState`
+começam deles. O Efeito colateral bom: recarregar a página não perde mais o texto, a foto nem
+os ajustes.
+
+### 17.18.5 A tela
+
+Rota `/[lang]/estudio/[id]/adaptar`, filha da peça como a campanha.
+
+- Lista só peças com `media` e formato componível, mais recentes primeiro, teto de 12 cards.
+- Cada card mostra a miniatura, o formato de origem, a manchete e um seletor com os outros
+  formatos de canvas. O botão **Adaptar** chama `adaptarAction` e abre a peça nova por
+  `?job=<id>`.
+- O cartão de preço diz o que a fatia inteira existe para dizer: **"Copia o texto e a foto. Não
+  gasta peça do teto."** — sem custo escondido.
+- Na tela da peça, o mesmo controle aparece quando há `copy && media && jobId`, com os formatos
+  diferentes do atual. Um select, um botão, mesma ação.
+- O catálogo ganhou o card **Adaptar formato**: `abreFluxo` agora aceita `"adaptar"` além de
+  `"campanha"` — um card abre se tem formato **ou** tela própria — e `rotaDoItem` devolve
+  `/estudio/<id>/adaptar`.
+
+### 17.18.6 O que esta fatia não é
+
+- **Adaptar vídeo.** Não há formato de vídeo no `brand-contract`.
+- **Escolher slide a slide.** Adapta o conjunto, recortado pela regra do destino.
+- **Levar os ajustes.** Offset de outro canvas é ruído; nasce vazio de propósito.
+- **Previsualizar o destino antes de criar.** A peça nova abre pronta; o dono ajusta depois.
+- **Adaptar peça sem foto.** Sem `media` não há o que copiar — `not_ready`.
+
+### 17.18.7 Provas desta fatia
+
+- `adaptar.test.ts` — 6 testes: a cópia leva texto e foto, `source_job_id` é gravado,
+  `ajustes` nasce `{}`, nenhuma porta é chamada, `usadasNoMes` não sobe e `restantes` fica
+  igual; mesmo formato recusa; formato sem canvas recusa nos dois lados; carrossel de três vira
+  um slide em `1.91:1` e no impresso; impresso de um slide não inventa os outros; a lista só
+  mostra peça com foto e canvas, da marca pedida, e nunca a de outra pessoa; job alheio é 404.
+- `tsc --noEmit` limpo, `eslint` limpo, `next build` compilado com a rota
+  `/[lang]/estudio/[id]/adaptar` no manifesto.
+- Prova no banco dev (`PGLITE_DIR=.pglite-dev`, marca Padaria do Bairro): a migração
+  `0050_estudio_adaptar.sql` aplicada; `listarAdaptaveis` devolveu 5 peças `feed-4x5`;
+  `adaptarJob` de `42554a5d…` para `print-a5` criou `e310f711…` com **1 slide**, a manchete
+  copiada e 1 foto; a linha guardou `source_job_id = 42554a5d…` e `ajustes = {}`;
+  `usadasNoMes` ficou **5 → 5** e `restantes` **15 → 15**.
+- Prova na tela (`localhost:3000`, mesma marca): `/estudio/<id>/adaptar` listou as peças com
+  miniatura e o seletor de destino; o clique em **Adaptar** no cartão `e310f711` (Flyer A5,
+  destino **4:5**) criou `5e8710f1…` e abriu `/estudio/<id>?job=5e8710f1…` — a peça voltou com a
+  ideia, a manchete, o corpo, o CTA, a legenda e as hashtags preenchidos, o formato **4:5**
+  aceso e **1 slide**. O cabeçalho continuou dizendo **15 peças este mês**: nada foi debitado.
+- Capturas: `docs/estudio-adaptar.png` (a lista com as miniaturas, o seletor de destino e o
+  aviso de custo) e `docs/estudio-adaptar-reaberta.png` (a peça adaptada reaberta por `?job=`,
+  com o bloco Adaptar na coluna do texto).
+
+
+

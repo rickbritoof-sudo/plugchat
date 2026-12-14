@@ -33,9 +33,12 @@ export async function tetoMensal(db: Db): Promise<number> {
 }
 
 export async function usadasNoMes(db: Db, accountId: string): Promise<number> {
+  // An adaptation is not a generation: it copies a photo and a text that already exist and
+  // never calls a door. Counting it would charge a piece for a file conversion.
   const [linha] = await db.query<{ n: number }>(
     `select count(*)::int as n from generation_jobs
-     where ig_account_id = $1 and created_at >= date_trunc('month', now())`,
+     where ig_account_id = $1 and created_at >= date_trunc('month', now())
+       and source_job_id is null`,
     [accountId],
   )
   return Number(linha?.n ?? 0)
@@ -79,12 +82,17 @@ export type JobCriado = {
   restantes: number
 }
 
-export type JobView = Omit<JobCriado, "restantes"> & { brand_kit_id: string; post_id: string | null; ajustes: Ajustes }
+export type JobView = Omit<JobCriado, "restantes"> & {
+  brand_kit_id: string
+  ig_account_id: string
+  post_id: string | null
+  ajustes: Ajustes
+}
 
 const view = (r: {
   id: string; status: string; format: string; idea: string; slide_count: number
   copy: unknown; media: unknown; error: string | null; brand_kit_id: string; post_id: string | null
-  ajustes: unknown
+  ig_account_id: string; ajustes: unknown
 }): JobView => ({
   id: r.id,
   status: r.status,
@@ -95,6 +103,7 @@ const view = (r: {
   media: Array.isArray(r.media) ? (r.media as string[]) : [],
   error: r.error,
   brand_kit_id: r.brand_kit_id,
+  ig_account_id: r.ig_account_id,
   post_id: r.post_id,
   ajustes: lerAjustes(r.ajustes),
 })
@@ -303,6 +312,128 @@ export async function criarCampanha(
   return {
     ok: true,
     campanha: { jobs: jobs.map((j) => ({ ...j, restantes: livreFinal })), falhas, restantes: livreFinal },
+  }
+}
+
+/**
+ * The pieces that can become another piece. A job only qualifies once it has text and a
+ * photo: adapting a half-piece would copy an empty canvas. Print counts — a poster can
+ * become a feed post and the other way around, because both are canvases.
+ */
+export type JobResumo = {
+  id: string
+  format: string
+  idea: string
+  slide_count: number
+  copy: Copy | null
+  media: string[]
+  created_at: string
+}
+
+export async function listarAdaptaveis(
+  db: Db,
+  actor: Actor,
+  brandKitId: string,
+  limite = 12,
+): Promise<JobResumo[]> {
+  const linhas = await db.query<{
+    id: string; format: string; idea: string; slide_count: number
+    copy: unknown; media: unknown; created_at: string | Date
+  }>(
+    `select id, format, idea, slide_count, copy, media, created_at
+     from generation_jobs
+     where user_id = $1 and brand_kit_id = $2 and jsonb_array_length(media) > 0
+     order by created_at desc
+     limit 60`,
+    [actor.userId, String(brandKitId ?? "").slice(0, 40)],
+  )
+
+  const vistas: JobResumo[] = []
+  for (const l of linhas) {
+    const formato = formatoPorId(l.format)
+    if (!formato || !componivel(formato)) continue
+    vistas.push({
+      id: l.id,
+      format: l.format,
+      idea: l.idea,
+      slide_count: Number(l.slide_count),
+      copy: (l.copy as Copy | null) ?? null,
+      media: Array.isArray(l.media) ? (l.media as string[]) : [],
+      created_at: l.created_at instanceof Date ? l.created_at.toISOString() : String(l.created_at),
+    })
+    if (vistas.length >= Math.min(24, Math.max(1, Math.round(limite)))) break
+  }
+  return vistas
+}
+
+/**
+ * One piece, another canvas. The copy and the photo are copied, never regenerated: no door
+ * is called, so the job does not count against the monthly ceiling — `usadasNoMes` skips
+ * rows with a `source_job_id`.
+ *
+ * The new slides are the source slides clipped to what the destination holds. A 1.91:1 or a
+ * printed sheet is one, so a three-slide carousel becomes one slide instead of a set the
+ * destination cannot carry. The nudges do not travel: a 40 px offset is meaningful only on
+ * the canvas it was measured on.
+ */
+export async function adaptarJob(
+  db: Db,
+  actor: Actor,
+  input: { jobId: string; brandKitId: string; format: string },
+): Promise<{ ok: true; job: JobCriado } | EstudioError> {
+  const id = String(input.jobId ?? "").slice(0, 40)
+  const kitId = String(input.brandKitId ?? "").slice(0, 40)
+
+  const [origem] = await db.query<{
+    id: string; ig_account_id: string; format: string; idea: string; slide_count: number
+    copy: unknown; media: unknown
+  }>(
+    `select id, ig_account_id, format, idea, slide_count, copy, media
+     from generation_jobs where id = $1 and user_id = $2 and brand_kit_id = $3`,
+    [id, actor.userId, kitId],
+  )
+  if (!origem) return { ok: false, status: 404, code: "not_found", message: "piece not found" }
+
+  const fonte = formatoPorId(origem.format)
+  if (!fonte || !componivel(fonte)) {
+    return { ok: false, status: 400, code: "no_art", message: "this piece has no canvas" }
+  }
+
+  const destino = formatoPorId(String(input.format ?? ""))
+  if (!destino || !componivel(destino)) {
+    return { ok: false, status: 400, code: "bad_format", message: "format not supported" }
+  }
+  if (destino.id === fonte.id) {
+    return { ok: false, status: 400, code: "same_format", message: "pick another canvas" }
+  }
+
+  const copy = (origem.copy as Copy | null) ?? null
+  const media = Array.isArray(origem.media) ? (origem.media as string[]) : []
+  if (!copy || !copy.slides.length || !media.length) {
+    return { ok: false, status: 409, code: "not_ready", message: "the piece has no text or photo" }
+  }
+
+  const umaSo = destino.destino === "impresso" || destino.ratio === "1.91:1"
+  const slides = umaSo ? 1 : Math.max(1, Math.min(Number(origem.slide_count) || 1, copy.slides.length))
+  const recortada: Copy = { ...copy, slides: copy.slides.slice(0, slides) }
+
+  const [novo] = await db.query<{ id: string }>(
+    `insert into generation_jobs
+       (user_id, ig_account_id, brand_kit_id, format, idea, slide_count, status, copy, media, source_job_id)
+     values ($1, $2, $3, $4, $5, $6, 'art', $7, $8, $9)
+     returning id`,
+    [
+      actor.userId, origem.ig_account_id, kitId, destino.id, origem.idea, slides,
+      JSON.stringify(recortada), JSON.stringify(media), origem.id,
+    ],
+  )
+
+  return {
+    ok: true,
+    job: {
+      id: novo.id, status: "art", format: destino.id, idea: origem.idea, slide_count: slides,
+      copy: recortada, media, error: null, restantes: await restantes(db, origem.ig_account_id),
+    },
   }
 }
 

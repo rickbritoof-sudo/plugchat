@@ -94,12 +94,14 @@ export function itensDoFiltro(filtro: Filtro): readonly ItemCatalogo[] {
 export const estaPronto = (i: ItemCatalogo): boolean => i.formato !== null
 
 /**
- * A card opens a flow when it has a format — or when it has a screen of its own. Campaign is
- * the second case: one idea, three formats, so there is no single `formato` to name it.
+ * A card opens a flow when it has a format — or when it has a screen of its own. Campaign and
+ * Adapt are the second case: campaign answers one idea in three formats, and adapt has no
+ * format of its own because the destination is chosen on the screen.
  */
-export const abreFluxo = (i: ItemCatalogo): boolean => estaPronto(i) || i.id === "campanha"
+export const abreFluxo = (i: ItemCatalogo): boolean =>
+  estaPronto(i) || i.id === "campanha" || i.id === "adaptar"
 
-/** The URL a card opens. A campaign has its own screen; the rest go to the piece. */
+/** The URL a card opens. A campaign and adapt have their own screens; the rest go to the piece. */
 export function rotaDoItem(brandId: string, i: ItemCatalogo, ideia: string): string {
   const limpa = ideia.trim().slice(0, 240)
   if (i.id === "campanha") {
@@ -108,6 +110,7 @@ export function rotaDoItem(brandId: string, i: ItemCatalogo, ideia: string): str
     const s = q.toString()
     return `/estudio/${brandId}/campanha${s ? `?${s}` : ""}`
   }
+  if (i.id === "adaptar") return `/estudio/${brandId}/adaptar`
   return linkDaPeca(brandId, i, limpa)
 }
 

@@ -3,24 +3,30 @@
 /* eslint-disable @next/next/no-img-element -- a Blob drawn by the canvas has no route for the image optimizer; the URL dies with the component */
 
 import { useEffect, useRef, useState, useTransition } from "react"
+import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { ArrowRightIcon, DownloadIcon, ImagePlusIcon, MoveIcon, SparklesIcon, Wand2Icon } from "lucide-react"
+import { ArrowRightIcon, DownloadIcon, ImagePlusIcon, MoveIcon, RepeatIcon, SparklesIcon, Wand2Icon } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Carrossel } from "@/components/estudio/carrossel"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { useT } from "@/components/i18n"
-import { FORMATOS, publicavel, type Copy, type Formato, type Marca } from "@/lib/brand-contract"
+import type { Messages } from "@/lib/i18n"
+import { FORMATOS, componivel, publicavel, type Copy, type Formato, type Marca } from "@/lib/brand-contract"
 import { compor, contraste, desenharEm, type Planta, type Retangulo } from "@/lib/estudio/compose"
 import type { Ajustes, Desvio } from "@/lib/estudio/ajustes"
 import { ajustesPintados } from "@/lib/estudio/ajustes"
 import { accountChannel, accountLabel } from "@/lib/account-label"
 import { fmt } from "@/lib/i18n/locale"
-import { criarPecaAction, descartarUploadAction, gerarArteAction, iniciarUploadAction, reivindicarUploadAction, salvarAjustesAction, salvarImagemAction, salvarRascunhoAction } from "./acoes"
+import { criarPecaAction, adaptarAction, descartarUploadAction, gerarArteAction, iniciarUploadAction, reivindicarUploadAction, salvarAjustesAction, salvarImagemAction, salvarRascunhoAction } from "./acoes"
 
 export type Conta = { id: string; username: string; platform: string }
 
 const pretas = new Set(["instagram", "instagram_fb"])
+
+/** How many slides the composer offers. The server accepts up to ten, but a feed carousel past three stops reading. */
+const MAX_SLIDES = 3
 
 /** A file name a printer accepts: no accents, no spaces, no path characters. */
 export function nomeDoArquivo(marca: string, formato: string): string {
@@ -31,6 +37,14 @@ export function nomeDoArquivo(marca: string, formato: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
   return `${limpo || "peca"}-${formato}.jpg`
+}
+
+/** The label on the format pills and on the adapt selector: a ratio, or the print sheet's name. */
+export function nomeDoFormato(id: string, t: Messages): string {
+  if (id === "print-a3") return t.estudio.formatoCartaz
+  if (id === "print-a5") return t.estudio.formatoFlyer
+  if (id === "print-a4p") return t.estudio.formatoEncarte
+  return FORMATOS[id]?.ratio ?? id
 }
 
 export function Preview({ marca, copy, formatoId, indice }: { marca: Marca; copy: Copy | null; formatoId: string; indice: number }) {
@@ -349,24 +363,40 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload, inicial
   contas: Conta[]
   restantesIniciais: number
   canUpload: boolean
-  /** Format, slides and idea chosen in the catalogue. */
-  inicial?: { formato: string; slides: number; ideia: string; ajustes?: Ajustes }
+  /** Format, slides and idea chosen in the catalogue, or a saved job reopened by `?job=`. */
+  inicial?: {
+    formato: string
+    slides: number
+    ideia: string
+    ajustes?: Ajustes
+    jobId?: string | null
+    copy?: Copy | null
+    media?: string[]
+    contaId?: string
+  }
 }) {
   const { t } = useT()
+  const router = useRouter()
   const [formatoId, setFormatoId] = useState(inicial?.formato ?? "feed-4x5")
   const [ideia, setIdeia] = useState(inicial?.ideia ?? "")
   const [slides, setSlides] = useState(inicial?.slides ?? 1)
-  const [contaId, setContaId] = useState(contas.find((c) => !pretas.has(c.platform))?.id ?? contas[0]?.id ?? "")
-  const [copy, setCopy] = useState<Copy | null>(null)
-  const [jobId, setJobId] = useState<string | null>(null)
-  const [media, setMedia] = useState<string[]>([])
+  const [contaId, setContaId] = useState(
+    inicial?.contaId && contas.some((c) => c.id === inicial.contaId)
+      ? inicial.contaId
+      : contas.find((c) => !pretas.has(c.platform))?.id ?? contas[0]?.id ?? "",
+  )
+  const [copy, setCopy] = useState<Copy | null>(inicial?.copy ?? null)
+  const [jobId, setJobId] = useState<string | null>(inicial?.jobId ?? null)
+  const [media, setMedia] = useState<string[]>(inicial?.media ?? [])
   const [restantes, setRestantes] = useState(restantesIniciais)
   const [indice, setIndice] = useState(0)
   const [ajustes, setAjustes] = useState<Ajustes>(inicial?.ajustes ?? {})
   const [camada, setCamada] = useState<Camada | null>(null)
+  const [adaptarPara, setAdaptarPara] = useState("")
   const [pending, start] = useTransition()
   const [salvando, startSalvar] = useTransition()
   const [desenhando, startArte] = useTransition()
+  const [adaptando, startAdaptar] = useTransition()
   const [baixando, startBaixar] = useTransition()
   const relogioAjustes = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pendente = useRef<Ajustes | null>(null)
@@ -551,6 +581,25 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload, inicial
       setTimeout(() => URL.revokeObjectURL(url), 60_000)
     })
 
+  /**
+   * The same piece on another canvas. The server copies the text and the photo, so this end
+   * only chooses the destination and opens the job it returned — the new piece is a row of
+   * its own, and the source keeps its draft.
+   */
+  const destinosAdaptar = Object.values(FORMATOS).filter((f) => componivel(f) && f.id !== formatoId)
+  const alvoAdaptar = destinosAdaptar.find((f) => f.id === adaptarPara)?.id ?? destinosAdaptar[0]?.id ?? ""
+  const adaptar = () =>
+    startAdaptar(async () => {
+      if (!jobId || !alvoAdaptar) return
+      const r = await adaptarAction({ jobId, brandKitId: kit.id, format: alvoAdaptar })
+      if (!r.ok) {
+        toast.error(r.error)
+        return
+      }
+      toast.success(fmt(t.estudio.adaptDone, { formato: nomeDoFormato(alvoAdaptar, t) }))
+      router.push(`/estudio/${kit.id}?job=${r.job.id}`)
+    })
+
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-2 xl:grid-cols-[14rem_minmax(0,1fr)_minmax(18rem,22rem)]">
       {/* Brand: what the model already knows. Read-only here; the dialog edits it. */}
@@ -591,8 +640,15 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload, inicial
 
       {/* The piece: the JPEG once it exists, the CSS stand-in until then. */}
       <section className="grid min-w-0 content-start justify-items-center gap-3">
-        {copy && media.length ? (
-          <div className="grid w-full max-w-[420px] gap-2">
+        <Carrossel
+          className="grid w-full max-w-[420px] gap-2"
+          pageCount={copy ? copy.slides.length : 1}
+          index={indice}
+          onIndexChange={setIndice}
+          label={t.estudio.catCarrossel}
+          pageLabel={(n, total) => fmt(t.estudio.slideOf, { n, total })}
+        >
+          {copy && media.length ? (
             <PecaCanvas
               marca={kit}
               copy={copy}
@@ -604,6 +660,13 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload, inicial
               onAjustes={mudarAjustes}
               onPintou={pintou}
             />
+          ) : (
+            <Preview marca={kit} copy={copy} formatoId={formatoId} indice={indice} />
+          )}
+        </Carrossel>
+
+        {copy && media.length ? (
+          <div className="grid w-full max-w-[420px] gap-2">
             {/* The layer picker: view is the default, because a piece is a JPEG until the
                 owner says otherwise. Editing swaps the same drawing into a canvas. */}
             <div className="flex flex-wrap items-center justify-center gap-1 rounded-full bg-muted p-1">
@@ -637,9 +700,7 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload, inicial
               </div>
             )}
           </div>
-        ) : (
-          <Preview marca={kit} copy={copy} formatoId={formatoId} indice={indice} />
-        )}
+        ) : null}
 
         {copy && !media.length && (
           <div className="grid w-full max-w-[420px] gap-1.5">
@@ -676,16 +737,33 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload, inicial
             ))}
         </div>
 
-        {copy && copy.slides.length > 1 && (
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            {copy.slides.map((_, i) => (
-              <button key={i} type="button" onClick={() => setIndice(i)}
-                className="size-6 rounded-full data-[on=true]:bg-primary data-[on=true]:text-primary-foreground"
-                data-on={i === indice} aria-label={`${i + 1}`}>
-                {i + 1}
-              </button>
-            ))}
+        {copy && media.length > 0 && jobId && (
+          <div className="workspace-surface grid w-full max-w-[420px] gap-2 p-3">
+            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t.estudio.adaptTitle}</p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <select
+                aria-label={t.estudio.adaptTarget}
+                value={alvoAdaptar}
+                onChange={(e) => setAdaptarPara(e.target.value)}
+                className="min-h-9 min-w-0 flex-1 rounded-md border border-input bg-card px-2 text-xs"
+              >
+                {destinosAdaptar.map((f) => (
+                  <option key={f.id} value={f.id}>{nomeDoFormato(f.id, t)}</option>
+                ))}
+              </select>
+              <Button size="sm" loading={adaptando} disabled={adaptando || !alvoAdaptar} onClick={adaptar}>
+                <RepeatIcon />
+                {t.estudio.adaptButton}
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">{t.estudio.adaptCost}</p>
           </div>
+        )}
+
+        {copy && copy.slides.length > 1 && (
+          <p className="text-xs text-muted-foreground">
+            {fmt(t.estudio.slideOf, { n: indice + 1, total: copy.slides.length })}
+          </p>
         )}
 
         <p className="max-w-[420px] text-center text-xs text-muted-foreground">{t.estudio.previewHint}</p>
@@ -700,7 +778,7 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload, inicial
           <p id="studio-slides" className="mt-2 text-sm font-medium">{t.estudio.slideCount}</p>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div role="group" aria-labelledby="studio-slides" className="flex items-center gap-1">
-              {[1, 2, 3].map((n) => (
+              {Array.from({ length: MAX_SLIDES }, (_, i) => i + 1).map((n) => (
                 <Button key={n} type="button" size="sm" variant={slides === n ? "default" : "outline"}
                   onClick={() => setSlides(n)} aria-pressed={slides === n}
                   disabled={formato.ratio === "1.91:1" && n > 1}>
