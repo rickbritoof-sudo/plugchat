@@ -2477,5 +2477,15 @@ perguntadas: `Post para vender: pão de mel de sexta. R$ 9,90 até domingo. Fale
   `docs/estudio-assistente-peca.png` (a peça aberta com a ideia preenchida e o link Assistente ao
   lado do campo).
 
+### 17.19.5 O cartão que continuava "em breve"
+
+O hub decidia o selo por `abreFluxo`, e `abreFluxo` só conhecia formato, campanha e adaptar. O
+post editável não tem formato — é um **modo da peça**, não um canvas novo — então o cartão caía em
+`estaPronto === false` e aparecia como `Em breve` com a fatia já entregue. A correção é de uma
+linha em `abreFluxo` e uma em `rotaDoItem`: o cartão abre a peça em `feed-4x5`, um slide, e o
+painel de camadas aparece quando a arte existe. Teste novo em `catalogo.test.ts` (17 no arquivo)
+trava a regra: `estaPronto` continua falso, `abreFluxo` verdadeiro, destino
+`/estudio/<marca>?formato=feed-4x5&slides=1`. Captura: `docs/estudio-hub-editavel.png`.
+
 
 

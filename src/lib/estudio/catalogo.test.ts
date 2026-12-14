@@ -128,6 +128,18 @@ describe("catálogo do estúdio", () => {
     expect(rotaDoItem("abc", post, "promo")).toBe(linkDaPeca("abc", post, "promo"))
   })
 
+  it("post editável abre a peça e não é mais 'em breve'", () => {
+    const editavel = itemPorId("editavel")!
+    expect(editavel.formato).toBeNull()
+    expect(estaPronto(editavel)).toBe(false)
+    expect(abreFluxo(editavel)).toBe(true)
+    const url = new URL(rotaDoItem("abc", editavel, "  promo  "), "https://x.test")
+    expect(url.pathname).toBe("/estudio/abc")
+    expect(url.searchParams.get("formato")).toBe("feed-4x5")
+    expect(url.searchParams.get("slides")).toBe("1")
+    expect(url.searchParams.get("ideia")).toBe("promo")
+  })
+
   it("a peça abre com o que veio da URL, e o resto cai no padrão", () => {
     expect(inicialDaPeca({ formato: "feed-1x1", slides: "3", ideia: "  promo  " })).toEqual({
       formato: "feed-1x1",

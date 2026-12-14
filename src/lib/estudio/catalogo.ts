@@ -96,12 +96,13 @@ export const estaPronto = (i: ItemCatalogo): boolean => i.formato !== null
 /**
  * A card opens a flow when it has a format — or when it has a screen of its own. Campaign and
  * Adapt are the second case: campaign answers one idea in three formats, and adapt has no
- * format of its own because the destination is chosen on the screen.
+ * format of its own because the destination is chosen on the screen. Editable post is a mode
+ * of the piece, not a format: the card opens the piece with the layers panel visible.
  */
 export const abreFluxo = (i: ItemCatalogo): boolean =>
-  estaPronto(i) || i.id === "campanha" || i.id === "adaptar"
+  estaPronto(i) || i.id === "campanha" || i.id === "adaptar" || i.id === "editavel"
 
-/** The URL a card opens. A campaign and adapt have their own screens; the rest go to the piece. */
+/** The URL a card opens. Campaign and adapt have their own screens; editable is the piece. */
 export function rotaDoItem(brandId: string, i: ItemCatalogo, ideia: string): string {
   const limpa = ideia.trim().slice(0, 240)
   if (i.id === "campanha") {
@@ -111,6 +112,11 @@ export function rotaDoItem(brandId: string, i: ItemCatalogo, ideia: string): str
     return `/estudio/${brandId}/campanha${s ? `?${s}` : ""}`
   }
   if (i.id === "adaptar") return `/estudio/${brandId}/adaptar`
+  if (i.id === "editavel") {
+    const q = new URLSearchParams({ formato: "feed-4x5", slides: "1" })
+    if (limpa) q.set("ideia", limpa)
+    return `/estudio/${brandId}?${q.toString()}`
+  }
   return linkDaPeca(brandId, i, limpa)
 }
 
