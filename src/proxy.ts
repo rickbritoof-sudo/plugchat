@@ -85,5 +85,9 @@ export function proxy(req: NextRequest) {
 export const config = {
   // also without a session: Next files, the tab icon and any static image
   // all of /_next/ (files, images and the dev reload websocket) stays out
-  matcher: ["/((?!_next/|favicon\\.ico|icon\\.svg|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)"],
+  // gif/avif are in the list because the studio card previews are animated files served from
+  // /public: without them the proxy rewrites /estudio/cards/x.gif into a brand page
+  matcher: [
+    "/((?!_next/|favicon\\.ico|icon\\.svg|.*\\.(?:svg|png|jpg|jpeg|webp|avif|gif|ico)$).*)",
+  ],
 }

@@ -2546,7 +2546,16 @@ type="image/webp">` e o GIF no `<img>`, sem IntersectionObserver, sem rota `/api
 sem cache de sessão. Os demais cards continuam com a arte gerada. A sombra de leitura no rodapé do
 card vale para os dois caminhos.
 
-### 17.20.5 O que esta fatia não é
+### 17.20.5 O GIF que virava página de marca
+
+O primeiro teste em produção local entregou os quatro WebP e nenhum GIF: `/estudio/cards/cartaz.gif`
+respondia 200 com `text/html` e 281 KB. O `matcher` do proxy excluía `svg|png|jpg|jpeg|webp|ico` e
+não excluía `gif`, então o pedido entrava na autenticação, ganhava o prefixo de idioma e caía na
+rota dinâmica `/estudio/[marca]`, que servia a página da marca chamada `cards`. O conserto foi
+acrescentar `avif|gif` à lista do matcher — arquivo em `public/` não precisa de sessão nem de
+idioma. Depois dele, os quatro GIF respondem `200 image/gif` com o tamanho certo.
+
+### 17.20.6 O que esta fatia não é
 
 - Não é arte gerada: são pixels da tela de referência, recortados. Mudar o catálogo do site exige
   regravar — o manifesto é a única coisa a editar.
@@ -2555,15 +2564,19 @@ card vale para os dois caminhos.
 - Não anima Anúncios, Catálogo, Apresentação, Embalagem e Blog: no site eles são `Em breve`, como no
   nosso catálogo.
 
-### 17.20.6 Provas desta fatia
+### 17.20.7 Provas desta fatia
 
 - `node tools/cards/build-cards.mjs` sem argumentos gera os oito arquivos; `--only <id>` gera um.
 - Larguras e páginas lidas pelo `sharp` em modo animado; tamanhos por `statSync`, na tabela acima.
 - `sharp().metadata()` do GIF devolve 240 × 136 (cartaz, banner, encarte) e 200 × 112 (e-mail);
   WebP devolve 300 × 168 e 240 × 136.
-- No hub, os quatro `<picture>` carregam `banner.webp`, `cartaz.webp`, `encarte.webp` e
-  `email.webp`; caixa 289 × 217 com `object-cover`, sem corte visível no conteúdo.
-- `npx tsc --noEmit` e `npx eslint` limpos nos arquivos tocados; `node --check` limpo no script.
+- Em `next start` local: `npx next build` limpo; `/api/health` 200; `/estudio/cards/cartaz.gif`
+  200 `image/gif` 21.429 B, `banner.gif` 71.020 B, `email.gif` 48.064 B, `encarte.gif` 106.795 B;
+  os mesmos WebP 200 `image/webp`.
+- No hub com marca: os quatro `<picture>` carregam `banner.webp`, `cartaz.webp`, `encarte.webp` e
+  `email.webp`, `naturalWidth` 300/300/300/240, todos completos. Caixa 289 × 217 com
+  `object-cover`, sem corte visível no conteúdo. Captura: `docs/estudio-hub-animado.png`.
+- `npx tsc --noEmit`, `npx eslint` e `node --check` limpos nos arquivos tocados.
 
 
 
