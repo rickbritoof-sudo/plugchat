@@ -8,7 +8,7 @@
 import type { Db } from "../db"
 import type { Actor } from "../coordinator-agents"
 import {
-  CAMPANHA, CAMPANHA_PECAS, FORMATOS, componivel, formatoPorId, geraImagem, lerCopy, lerFio, marcaView, pedidoArte, pedidoCopy, pedidoFio, publicavel,
+  CAMPANHA, CAMPANHA_PECAS, FORMATOS, aceitaVariosSlides, componivel, formatoPorId, geraImagem, lerCopy, lerFio, marcaView, pedidoArte, pedidoCopy, pedidoFio, umaPeca,
   type BrandKitRow, type Copy, type Formato, type Marca,
 } from "@/lib/brand-contract"
 import { portas as portasReais, type Portas } from "./portas"
@@ -108,8 +108,11 @@ const view = (r: {
   ajustes: lerAjustes(r.ajustes),
 })
 
+export type ModoJob = "zero" | "editavel"
+export type QualidadeJob = "fast" | "pro"
+
 /** What a job needs after the row exists, so the copy door can be asked. */
-type JobAberto = {
+export type JobAberto = {
   jobId: string
   contaId: string
   formato: Formato
@@ -120,12 +123,16 @@ type JobAberto = {
 
 /**
  * Validates and opens the row. The ceiling is debited by this INSERT — before any door is
- * called — so copy and campaign cannot spend a piece that was not counted.
+ * called — so copy and campaign cannot spend a piece that was not counted. The editor's modes
+ * reuse the same gate: one piece, one row, whatever the mode or the quality.
  */
-async function abrirJob(
+export async function abrirJob(
   db: Db,
   actor: Actor,
-  input: { accountId: string; brandKitId: string; format: string; idea: string; slideCount: number },
+  input: {
+    accountId: string; brandKitId: string; format: string; idea: string; slideCount: number
+    mode?: ModoJob; quality?: QualidadeJob
+  },
 ): Promise<{ ok: true; aberto: JobAberto } | EstudioError> {
   const formato = formatoPorId(String(input.format))
   if (!formato) return { ok: false, status: 400, code: "bad_format", message: "format not supported" }
@@ -140,8 +147,8 @@ async function abrirJob(
 
   const slides = Math.min(10, Math.max(1, Math.round(Number(input.slideCount) || 1)))
   // A wide or printed piece is one sheet: a second slide has nowhere to go. A thread is the
-  // opposite — one part would not be a thread, so it needs at least two.
-  if (slides > 1 && (!publicavel(formato) && geraImagem(formato) || formato.ratio === "1.91:1")) {
+  // opposite — one part would not be a thread, so it needs at least two. Stories take a sequence.
+  if (slides > 1 && !aceitaVariosSlides(formato)) {
     return { ok: false, status: 400, code: "bad_slides", message: "this format holds one slide" }
   }
   if (!geraImagem(formato) && slides < 2) {
@@ -159,14 +166,16 @@ async function abrirJob(
   if (!kit) return { ok: false, status: 404, code: "not_found", message: "brand not found" }
 
   const teto = await tetoMensal(db)
+  const modo: ModoJob = input.mode === "editavel" ? "editavel" : "zero"
+  const qualidade: QualidadeJob = input.quality === "pro" ? "pro" : "fast"
 
   const criado = await db.query<{ id: string }>(
-    `insert into generation_jobs (user_id, ig_account_id, brand_kit_id, format, idea, slide_count)
-     select $1, $2, $3, $4, $5, $6
+    `insert into generation_jobs (user_id, ig_account_id, brand_kit_id, format, idea, slide_count, mode, quality)
+     select $1, $2, $3, $4, $5, $6, $7, $8
      where (select count(*) from generation_jobs
-            where ig_account_id = $2 and created_at >= date_trunc('month', now())) < $7
+            where ig_account_id = $2 and created_at >= date_trunc('month', now())) < $9
      returning id`,
-    [actor.userId, contaId, kitId, formato.id, ideia, slides, teto],
+    [actor.userId, contaId, kitId, formato.id, ideia, slides, modo, qualidade, teto],
   )
   if (!criado.length) {
     return { ok: false, status: 402, code: "limit", message: "monthly ceiling reached" }
@@ -413,8 +422,7 @@ export async function adaptarJob(
     return { ok: false, status: 409, code: "not_ready", message: "the piece has no text or photo" }
   }
 
-  const umaSo = destino.destino === "impresso" || destino.ratio === "1.91:1"
-  const slides = umaSo ? 1 : Math.max(1, Math.min(Number(origem.slide_count) || 1, copy.slides.length))
+  const slides = umaPeca(destino) ? 1 : Math.max(1, Math.min(Number(origem.slide_count) || 1, copy.slides.length))
   const recortada: Copy = { ...copy, slides: copy.slides.slice(0, slides) }
 
   const [novo] = await db.query<{ id: string }>(

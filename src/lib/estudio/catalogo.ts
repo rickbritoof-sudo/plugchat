@@ -5,7 +5,7 @@
 // carry their own formats and never reach the publisher: they are downloaded as JPEG.
 // A card that is not built says "em breve" instead of opening a flow that would fail at the end.
 
-import { FORMATOS } from "@/lib/brand-contract"
+import { FORMATOS, umaPeca } from "@/lib/brand-contract"
 
 export type Filtro = "todos" | "imagem" | "texto" | "video" | "impresso"
 
@@ -140,8 +140,8 @@ export function formatoDoItem(i: ItemCatalogo): FormatoId {
   return i.formato && Object.hasOwn(FORMATOS, i.formato) ? i.formato : "feed-4x5"
 }
 
-/** A sheet is one: print, foto or the wide 1.91:1. A thread is the opposite — at least two parts. */
-const umaSo = (f: { destino: string; ratio: string }) => f.destino === "impresso" || f.destino === "foto" || f.ratio === "1.91:1"
+/** A sheet is one: print, foto or the wide single-sheet formats. A thread is the opposite. */
+const umaSo = umaPeca
 
 /** Slides accepted by the job: 1 to 6, and a single-sheet format only takes one. */
 export function slidesDoItem(i: ItemCatalogo): number {

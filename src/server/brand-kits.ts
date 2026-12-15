@@ -90,7 +90,7 @@ function zonas(v: unknown): Record<string, { top: number; bottom: number; left: 
   if (!v || typeof v !== "object" || Array.isArray(v)) return null
   const fonte = v as Record<string, unknown>
   const saida: Record<string, { top: number; bottom: number; left: number; right: number }> = {}
-  for (const chave of ["feed", "square", "wide"] as const) {
+  for (const chave of ["feed", "square", "wide", "story"] as const) {
     const z = fonte[chave]
     if (!z || typeof z !== "object" || Array.isArray(z)) continue
     const l = z as Record<string, unknown>

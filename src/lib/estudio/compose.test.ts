@@ -83,8 +83,9 @@ describe("planejar", () => {
     .filter(componivel)
     .flatMap((f) => LAYOUTS.map((layout) => [f.id, layout, f] as const))
 
-  it("cobre 6 formatos x 3 layouts", () => {
-    expect(combinacoes).toHaveLength(18)
+  it("cobre 8 formatos x 3 layouts", () => {
+    // 3 feed shapes + landscape + WhatsApp banner + 3 print sheets.
+    expect(combinacoes).toHaveLength(24)
   })
 
   it("o formato de texto e o de foto não entram na matriz", () => {

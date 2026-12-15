@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
-  CAMPANHA, CAMPANHA_PECAS, FIO_MAX, FORMATOS, componivel, contratoMarca, formatoPorId, geraImagem, lerCopy, lerFio, marcaView, pedidoArte,
-  pedidoCena, pedidoCopy, pedidoFio, publicavel, zonaDa,
+  CAMPANHA, CAMPANHA_PECAS, FIO_MAX, FORMATOS, aceitaVariosSlides, componivel, contratoMarca, formatoPorId, geraImagem, lerCopy, lerFio, marcaView, pedidoArte,
+  pedidoCena, pedidoCopy, pedidoFio, publicavel, umaPeca, zonaDa,
   type BrandKitRow, type Marca,
 } from "./brand-contract"
 
@@ -77,10 +77,38 @@ describe("formatos", () => {
   // the guard, so they must be marked `impresso` instead of slipping through it.
   it("todo formato de feed cabe na proporção que o publicador aceita", () => {
     for (const formato of Object.values(FORMATOS)) {
-      if (formato.destino === "impresso") continue
+      // Stories are drawn at 9:16 and never reach the feed publisher; print has its own sheet.
+      if (formato.destino === "impresso" || formato.destino === "story") continue
       const ratio = formato.width / formato.height
       expect(ratio < 0.8 || ratio > 1.91, `${formato.id} fora da faixa: ${ratio}`).toBe(false)
     }
+  })
+
+  it("stories são 9:16 e ficam fora do publicador de feed", () => {
+    for (const id of ["stories-unico", "stories-carrossel"]) {
+      const f = FORMATOS[id]
+      expect(f.width).toBe(1080)
+      expect(f.height).toBe(1920)
+      expect(f.ratio).toBe("9:16")
+      expect(f.zone).toBe("story")
+      expect(f.destino).toBe("story")
+      expect(publicavel(f)).toBe(false)
+      expect(componivel(f)).toBe(false)
+    }
+    expect(zonaDa(marca({ safe_zones: {} }), FORMATOS["stories-unico"])).toEqual({ top: 14, bottom: 20, left: 6, right: 6 })
+  })
+
+  it("landscape e banner WhatsApp são peças largas de um slide", () => {
+    expect(FORMATOS["post-landscape"]).toMatchObject({ width: 1200, height: 675, ratio: "16:9", destino: "feed" })
+    expect(FORMATOS["whatsapp-banner"]).toMatchObject({ width: 1125, height: 600, ratio: "1.91:1", destino: "feed" })
+    expect(umaPeca(FORMATOS["post-landscape"])).toBe(true)
+    expect(umaPeca(FORMATOS["whatsapp-banner"])).toBe(true)
+    expect(umaPeca(FORMATOS["feed-4x5"])).toBe(false)
+    expect(umaPeca(FORMATOS["stories-unico"])).toBe(true)
+    expect(umaPeca(FORMATOS["stories-carrossel"])).toBe(false)
+    expect(aceitaVariosSlides(FORMATOS["stories-carrossel"])).toBe(true)
+    expect(aceitaVariosSlides(FORMATOS["text-fio"])).toBe(true)
+    expect(aceitaVariosSlides(FORMATOS["foto-4x5"])).toBe(false)
   })
 
   it("impresso é maior que qualquer feed e nunca publica", () => {
@@ -92,7 +120,8 @@ describe("formatos", () => {
       // 300 dpi: the short side of each sheet in millimetres.
       expect(Math.round((Math.min(f.width, f.height) / 300) * 25.4)).toBeGreaterThan(100)
     }
-    expect(Object.values(FORMATOS).filter(publicavel)).toHaveLength(3)
+    // 3 feed shapes + landscape + WhatsApp banner; stories have their own destination.
+    expect(Object.values(FORMATOS).filter(publicavel)).toHaveLength(5)
   })
 
   it("o 4:5 encosta no limite de baixo sem cair fora", () => {
@@ -103,6 +132,7 @@ describe("formatos", () => {
 
   it("não aceita formato inventado", () => {
     expect(formatoPorId("feed-4x5")).toBe(FORMATOS["feed-4x5"])
+    expect(formatoPorId("stories-unico")).toBe(FORMATOS["stories-unico"])
     expect(formatoPorId("story-9x16")).toBeNull()
     expect(formatoPorId("toString")).toBeNull()
   })

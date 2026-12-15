@@ -45,20 +45,24 @@ export type Formato = {
   width: number
   height: number
   ratio: string
-  zone: "feed" | "square" | "wide" | "print"
+  zone: "feed" | "square" | "wide" | "print" | "story"
   /**
    * Where the file goes. A print piece is downloaded; a thread is text; a photo is a photo —
-   * it has no headline to draw and no draft to become, so the composer never sees it.
+   * it has no headline to draw and no draft to become, so the composer never sees it. A story
+   * is its own destination: it is drawn at 9:16, which the feed publisher refuses, and it is
+   * kept out of the feed pipeline until the story publisher exists.
    */
-  destino: "feed" | "impresso" | "texto" | "foto"
+  destino: "feed" | "story" | "impresso" | "texto" | "foto"
 }
 
 export const CORES_PADRAO: Cores = { primary: "#0B1020", secondary: "#3D5BF5", accent: "#F58A3C" }
 
 /**
- * The only formats the publisher accepts, plus the three print sizes. Instagram refuses
- * anything with width/height outside 0.8–1.91 (see `src/lib/post-upload-inspect.ts`), so a
- * story at 9:16 would be refused here, before Meta ever sees it.
+ * The only formats the publisher accepts, plus the three print sizes and the post editor's
+ * extra canvases. Instagram refuses anything with width/height outside 0.8–1.91 (see
+ * `src/lib/post-upload-inspect.ts`), so a story at 9:16 is marked `destino: "story"` and
+ * never enters the feed publisher — it is drawn, downloaded and kept apart until the story
+ * publisher exists.
  *
  * Print sizes are 300 dpi and never go through `inspectUpload`: a poster is a download, not
  * a post. `destino` is the field that keeps the two paths apart, so a new card cannot
@@ -68,6 +72,13 @@ export const FORMATOS: Record<string, Formato> = {
   "feed-4x5": { id: "feed-4x5", width: 1080, height: 1350, ratio: "4:5", zone: "feed", destino: "feed" },
   "feed-1x1": { id: "feed-1x1", width: 1080, height: 1080, ratio: "1:1", zone: "square", destino: "feed" },
   "feed-191x100": { id: "feed-191x100", width: 1080, height: 566, ratio: "1.91:1", zone: "wide", destino: "feed" },
+  // 16:9 post for X/LinkedIn: 1.778 stays inside the feed publisher's 0.8–1.91 range.
+  "post-landscape": { id: "post-landscape", width: 1200, height: 675, ratio: "16:9", zone: "wide", destino: "feed" },
+  // The link-preview banner: 1125×600 is 1.875, accepted as a wide feed piece too.
+  "whatsapp-banner": { id: "whatsapp-banner", width: 1125, height: 600, ratio: "1.91:1", zone: "wide", destino: "feed" },
+  // 9:16 story canvases. The single and the sequence share a size; the id keeps the flow apart.
+  "stories-unico": { id: "stories-unico", width: 1080, height: 1920, ratio: "9:16", zone: "story", destino: "story" },
+  "stories-carrossel": { id: "stories-carrossel", width: 1080, height: 1920, ratio: "9:16", zone: "story", destino: "story" },
   // 297 × 420 mm, the poster size a home printer scales down without cropping.
   "print-a3": { id: "print-a3", width: 3508, height: 4961, ratio: "297:420", zone: "print", destino: "impresso" },
   // 148 × 210 mm, the handbill that fits a pocket.
@@ -97,6 +108,18 @@ export const CAMPANHA_PECAS = CAMPANHA.length
 
 /** The composer draws text over a photo. A thread and a photo piece have neither. */
 export const componivel = (f: Formato): boolean => f.destino === "feed" || f.destino === "impresso"
+
+/**
+ * A format holds several slides only when the publisher or the editor canvas has a place for
+ * the next one. Print, photo and the wide single-sheet formats hold one; threads need many;
+ * stories accept the sequence; feed and square accept a carousel.
+ */
+export const aceitaVariosSlides = (f: Formato): boolean =>
+  f.destino === "texto" || ((f.destino === "feed" || f.destino === "story") && f.ratio !== "1.91:1" && f.ratio !== "16:9")
+
+/** One sheet by definition: a second slide would have nowhere to go. */
+export const umaPeca = (f: Formato): boolean =>
+  (!aceitaVariosSlides(f) && f.destino !== "texto") || f.id === "stories-unico"
 
 /** A thread has no photo. The art door must never be asked for one. */
 export const geraImagem = (f: Formato): boolean => f.destino !== "texto"
@@ -182,7 +205,7 @@ export function marcaView(r: BrandKitRow): Marca {
   const cores = objeto(r.colors)
   const zonas = objeto(r.safe_zones)
   const zonasLidas: Marca["safe_zones"] = {}
-  for (const chave of ["feed", "square", "wide"] as const) {
+  for (const chave of ["feed", "square", "wide", "story"] as const) {
     const z = objeto(zonas[chave])
     if (Object.keys(z).length) {
       zonasLidas[chave] = {
@@ -233,6 +256,9 @@ const ZONA_PADRAO: Record<Formato["zone"], Zona> = {
   // Print gets a wider margin: a trimming error eats the outer millimetre, and a home
   // printer has its own non-printable edge.
   print: { top: 8, bottom: 8, left: 8, right: 8 },
+  // Stories carry the app chrome on top and the reply bar on the bottom; the drawable middle
+  // is narrower than the feed's.
+  story: { top: 14, bottom: 20, left: 6, right: 6 },
 }
 
 export function zonaDa(m: Marca, f: Formato): Zona {
