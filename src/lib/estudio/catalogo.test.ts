@@ -92,13 +92,29 @@ describe("catálogo do estúdio", () => {
     expect(FORMATOS["text-fio"].destino).toBe("texto")
   })
 
-  it("o link da peça carrega formato, slides e ideia", () => {
+  it("post, carrossel e quadrado abrem a tela de criação com preset, slides e ideia", () => {
     const carrossel = itemPorId("carrossel")!
     const url = new URL(linkDaPeca("abc", carrossel, "sexta, pão quente"), "https://x.test")
-    expect(url.pathname).toBe("/estudio/abc")
-    expect(url.searchParams.get("formato")).toBe("feed-4x5")
-    expect(url.searchParams.get("slides")).toBe("4")
+    expect(url.pathname).toBe("/estudio/abc/criar")
+    expect(url.searchParams.get("formato")).toBe("carrossel")
+    expect(url.searchParams.has("slides")).toBe(false)
     expect(url.searchParams.get("ideia")).toBe("sexta, pão quente")
+
+    const cinco = new URL(linkDaPeca("abc", { ...carrossel, slides: 5 }, ""), "https://x.test")
+    expect(cinco.searchParams.get("slides")).toBe("5")
+
+    const quadrado = new URL(linkDaPeca("abc", itemPorId("quadrado")!, ""), "https://x.test")
+    expect(quadrado.pathname).toBe("/estudio/abc/criar")
+    expect(quadrado.searchParams.get("formato")).toBe("quadrado")
+  })
+
+  it("formatos fora dos presets continuam abrindo a tela da peça", () => {
+    const banner = itemPorId("banner")!
+    const url = new URL(linkDaPeca("abc", banner, "promo"), "https://x.test")
+    expect(url.pathname).toBe("/estudio/abc")
+    expect(url.searchParams.get("formato")).toBe("feed-191x100")
+    expect(url.searchParams.get("slides")).toBe("1")
+    expect(url.searchParams.get("ideia")).toBe("promo")
   })
 
   it("ideia vazia não vira parâmetro", () => {
@@ -128,15 +144,15 @@ describe("catálogo do estúdio", () => {
     expect(rotaDoItem("abc", post, "promo")).toBe(linkDaPeca("abc", post, "promo"))
   })
 
-  it("post editável abre a peça e não é mais 'em breve'", () => {
+  it("post editável abre a tela de criação no modo editável e não é mais 'em breve'", () => {
     const editavel = itemPorId("editavel")!
     expect(editavel.formato).toBeNull()
     expect(estaPronto(editavel)).toBe(false)
     expect(abreFluxo(editavel)).toBe(true)
     const url = new URL(rotaDoItem("abc", editavel, "  promo  "), "https://x.test")
-    expect(url.pathname).toBe("/estudio/abc")
-    expect(url.searchParams.get("formato")).toBe("feed-4x5")
-    expect(url.searchParams.get("slides")).toBe("1")
+    expect(url.pathname).toBe("/estudio/abc/criar")
+    expect(url.searchParams.get("formato")).toBe("post")
+    expect(url.searchParams.get("modo")).toBe("editavel")
     expect(url.searchParams.get("ideia")).toBe("promo")
   })
 

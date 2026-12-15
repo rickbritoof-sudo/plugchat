@@ -6,6 +6,7 @@
 // A card that is not built says "em breve" instead of opening a flow that would fail at the end.
 
 import { FORMATOS, umaPeca } from "@/lib/brand-contract"
+import { presetPorId, type PresetId } from "@/lib/estudio/criacao"
 
 export type Filtro = "todos" | "imagem" | "texto" | "video" | "impresso"
 
@@ -117,7 +118,26 @@ export const estaPronto = (i: ItemCatalogo): boolean => i.formato !== null
 export const abreFluxo = (i: ItemCatalogo): boolean =>
   estaPronto(i) || i.id === "campanha" || i.id === "adaptar" || i.id === "editavel"
 
-/** The URL a card opens. Campaign and adapt have their own screens; editable is the piece. */
+/**
+ * Cards whose format is one of the six creation presets open the creation screen
+ * (`/estudio/[id]/criar`). The other formats keep the piece screen.
+ */
+const PRESET_DO_ITEM: Partial<Record<ItemId, PresetId>> = {
+  post: "post",
+  carrossel: "carrossel",
+  quadrado: "quadrado",
+}
+
+/** The creation screen URL: a preset from `PRESETS_CRIACAO`, the typed idea and the optional mode. */
+export function rotaDaCriacao(brandId: string, preset: PresetId, ideia: string, modo?: "editavel"): string {
+  const q = new URLSearchParams({ formato: preset })
+  const limpa = ideia.trim().slice(0, 240)
+  if (limpa) q.set("ideia", limpa)
+  if (modo) q.set("modo", modo)
+  return `/estudio/${brandId}/criar?${q.toString()}`
+}
+
+/** The URL a card opens. Campaign, adapt and editable have their own screens. */
 export function rotaDoItem(brandId: string, i: ItemCatalogo, ideia: string): string {
   const limpa = ideia.trim().slice(0, 240)
   if (i.id === "campanha") {
@@ -127,11 +147,7 @@ export function rotaDoItem(brandId: string, i: ItemCatalogo, ideia: string): str
     return `/estudio/${brandId}/campanha${s ? `?${s}` : ""}`
   }
   if (i.id === "adaptar") return `/estudio/${brandId}/adaptar`
-  if (i.id === "editavel") {
-    const q = new URLSearchParams({ formato: "feed-4x5", slides: "1" })
-    if (limpa) q.set("ideia", limpa)
-    return `/estudio/${brandId}?${q.toString()}`
-  }
+  if (i.id === "editavel") return rotaDaCriacao(brandId, "post", limpa, "editavel")
   return linkDaPeca(brandId, i, limpa)
 }
 
@@ -150,8 +166,17 @@ export function slidesDoItem(i: ItemCatalogo): number {
   return f && umaSo(f) ? 1 : n
 }
 
-/** The piece URL a card opens, with the format, the slides and the typed idea. */
+/** The URL a card opens: the creation screen for preset formats, the piece screen for the rest. */
 export function linkDaPeca(brandId: string, i: ItemCatalogo, ideia: string): string {
+  const preset = PRESET_DO_ITEM[i.id]
+  if (preset) {
+    const q = new URLSearchParams({ formato: preset })
+    const slides = slidesDoItem(i)
+    if (slides !== presetPorId(preset)?.slides) q.set("slides", String(slides))
+    const limpa = ideia.trim().slice(0, 240)
+    if (limpa) q.set("ideia", limpa)
+    return `/estudio/${brandId}/criar?${q.toString()}`
+  }
   const q = new URLSearchParams({ formato: formatoDoItem(i), slides: String(slidesDoItem(i)) })
   const limpa = ideia.trim().slice(0, 240)
   if (limpa) q.set("ideia", limpa)

@@ -23,9 +23,9 @@ import { templatePorId } from "@/lib/estudio/doc/templates"
 import { temaDaMarca, type Tema } from "@/lib/estudio/doc/tema"
 import { FUNDOS, type Campos, type DocSlideJson, type Fundo, type TemplateId } from "@/lib/estudio/doc/tipos"
 import {
-  DISPONIBILIDADE_PADRAO, contratoDaMarca, historicoCurto, lerCopyZero, lerEdicao, lerLegenda, lerPerguntas, marcaComEstilo,
-  lerPlano, lerRefino, lerRevisao, normalizarHashtags, pedidoArteZero, pedidoChat, pedidoCopyZero, pedidoLegenda,
-  pedidoPerguntas, pedidoPlano, pedidoRefino, pedidoRevisao,
+  DISPONIBILIDADE_PADRAO, contratoDaMarca, historicoCurto, lerCopyZero, lerEdicao, lerIdeias, lerLegenda, lerPerguntas,
+  marcaComEstilo, lerPlano, lerRefino, lerRevisao, normalizarHashtags, pedidoArteZero, pedidoChat, pedidoCopyZero,
+  pedidoIdeias, pedidoLegenda, pedidoPerguntas, pedidoPlano, pedidoRefino, pedidoRevisao,
   type ChatInput, type Confirmados, type Disponibilidade, type PlanoPost, type PlanoSlide,
   type RespostaBriefing, type RespostaEdicao, type RespostaRefino,
 } from "@/lib/estudio/prompts"
@@ -365,6 +365,30 @@ export async function perguntasDeCriacao(
     const perguntas = lerPerguntas(resposta)
     if (!perguntas) return erro(502, "bad_answer", "the model did not answer in the expected shape")
     return { ok: true, perguntas }
+  } catch (e) {
+    return erro(502, "door_failed", agendarErro(e))
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// "Surpreenda-me": three short briefs (cheap text call, no job, no ceiling)
+// ---------------------------------------------------------------------------------------------
+
+export async function sugerirIdeias(
+  db: Db,
+  actor: Actor,
+  input: { brandKitId: string; format: string },
+  deps: DepsEditor = depsPadrao(),
+): Promise<{ ok: true; ideias: string[] } | EstudioError> {
+  const formato = formatoPorId(String(input.format ?? ""))
+  if (!formato || !geraImagem(formato)) return erro(400, "bad_format", "format not supported")
+  const kit = await kitDaMarca(db, actor, String(input.brandKitId ?? "").slice(0, 40))
+  if (!kit) return erro(404, "not_found", "brand not found")
+  try {
+    const resposta = await deps.portas.texto(pedidoIdeias(marcaView(kit), formato))
+    const ideias = lerIdeias(resposta)
+    if (!ideias) return erro(502, "bad_answer", "the model did not answer in the expected shape")
+    return { ok: true, ideias }
   } catch (e) {
     return erro(502, "door_failed", agendarErro(e))
   }

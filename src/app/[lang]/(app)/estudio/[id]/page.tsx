@@ -1,7 +1,8 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
-import { ArrowLeftIcon } from "lucide-react"
+import { ArrowLeftIcon, SparklesIcon } from "lucide-react"
+import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Page, PageHeader } from "@/components/mc/page-header"
 import { getDb } from "@/server/db"
@@ -68,10 +69,16 @@ async function Estudio({ params, searchParams }: { params: PageProps<"/[lang]/es
 
   return (
     <>
-      <Link href="/estudio" className="inline-flex w-fit items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
-        <ArrowLeftIcon className="size-3.5" />
-        {t.estudio.title}
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link href="/estudio" className="inline-flex w-fit items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
+          <ArrowLeftIcon className="size-3.5" />
+          {t.estudio.title}
+        </Link>
+        <Link href={`/estudio/${kit.id}/criar`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+          <SparklesIcon />
+          {t.estudio.criarTitle}
+        </Link>
+      </div>
       {FORMATOS[inicial.formato]?.destino === "texto" ? (
         <EstudioFio
           kit={kit}

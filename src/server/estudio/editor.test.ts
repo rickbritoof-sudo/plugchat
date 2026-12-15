@@ -7,7 +7,7 @@ import {
 } from "./imagens"
 import {
   criarJobEditor, editarComIA, executarSlidesJob, gerarLegenda, lerDocJob, listarJobsEditor, perguntasDeCriacao,
-  redimensionarDoc, refinarTexto, revisarSlide, salvarDoc, type DepsEditor,
+  redimensionarDoc, refinarTexto, revisarSlide, salvarDoc, sugerirIdeias, type DepsEditor,
 } from "./editor"
 import { usadasNoMes } from "./jobs"
 import type { PortaVisao, Portas } from "./portas"
@@ -478,6 +478,15 @@ describe("editor do estúdio (servidor)", () => {
 
     const curta = await perguntasDeCriacao(db, actor, { brandKitId: kit, format: "feed-4x5", idea: "p" }, porta({ texto: [perguntas] }).deps)
     expect(!curta.ok && curta.status).toBe(400)
+
+    const ideias = JSON.stringify({ ideias: ["Pão quente às 6h", "Café coado na hora", "Massa de 36 horas"] })
+    const surpresa = await sugerirIdeias(db, actor, { brandKitId: kit, format: "feed-4x5" }, porta({ texto: [ideias] }).deps)
+    if (!surpresa.ok) throw new Error(surpresa.message)
+    expect(surpresa.ideias).toHaveLength(3)
+    const surpresaRuim = await sugerirIdeias(db, actor, { brandKitId: kit, format: "feed-4x5" }, porta({ texto: ["não é json"] }).deps)
+    expect(!surpresaRuim.ok && surpresaRuim.code).toBe("bad_answer")
+    const formatoRuim = await sugerirIdeias(db, actor, { brandKitId: kit, format: "text-fio" }, porta({ texto: [ideias] }).deps)
+    expect(!formatoRuim.ok && formatoRuim.status).toBe(400)
 
     const p = porta({ texto: [PLANO_2] })
     const criado = await criarJobEditor(db, actor, base(), p.deps)

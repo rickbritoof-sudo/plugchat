@@ -132,9 +132,16 @@ export type DocHtmlOpts = {
   fontesCss?: string
 }
 
-/** A standalone HTML document with one slide, ready to open in a tab or print to PDF. */
-export function docParaHtml(doc: DocSlide, opts: DocHtmlOpts = {}): string {
-  const fontes = typeof opts.fontesCss === "string" ? opts.fontesCss : ""
+export type HtmlSlideParts = {
+  markup: string
+  css: string
+  sharedCss?: string
+  fontesCss?: string
+}
+
+/** The standalone HTML of one slide from its stored parts (JSON snapshots included). */
+export function htmlDoSlide(partes: HtmlSlideParts): string {
+  const fontes = typeof partes.fontesCss === "string" ? partes.fontesCss : ""
   return [
     "<!doctype html>",
     '<html lang="pt-BR">',
@@ -142,11 +149,16 @@ export function docParaHtml(doc: DocSlide, opts: DocHtmlOpts = {}): string {
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width,initial-scale=1">',
     "<title>Peça — Estúdio</title>",
-    `<style>${fontes}${doc.sharedCss}${doc.css}html,body{margin:0;padding:0;background:transparent}</style>`,
+    `<style>${fontes}${partes.sharedCss ?? ""}${partes.css}html,body{margin:0;padding:0;background:transparent}</style>`,
     "</head>",
-    `<body>${doc.markup}</body>`,
+    `<body>${partes.markup}</body>`,
     "</html>",
   ].join("")
+}
+
+/** A standalone HTML document with one slide, ready to open in a tab or print to PDF. */
+export function docParaHtml(doc: DocSlide, opts: DocHtmlOpts = {}): string {
+  return htmlDoSlide({ markup: doc.markup, css: doc.css, sharedCss: doc.sharedCss, fontesCss: opts.fontesCss })
 }
 
 /** Void elements must be self-closed inside the XHTML island of `foreignObject`. */

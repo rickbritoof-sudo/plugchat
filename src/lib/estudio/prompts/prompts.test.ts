@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest"
 import { FORMATOS, formatoPorId, type Marca } from "@/lib/brand-contract"
 import {
-  DISPONIBILIDADE_PADRAO, catalogoParaPrompt, contratoDaMarca, lerEdicao, lerLegenda, lerPerguntas, lerPlano,
-  lerRefino, lerRevisao, marcaComEstilo, pedidoChat, pedidoPlano, pedidoRevisao, templateDisponivel, templatesDisponiveis,
-  templatesPorKindDisponiveis, type Disponibilidade, type PlanoPost,
+  DISPONIBILIDADE_PADRAO, catalogoParaPrompt, contratoDaMarca, lerEdicao, lerIdeias, lerLegenda, lerPerguntas, lerPlano,
+  lerRefino, lerRevisao, marcaComEstilo, pedidoChat, pedidoIdeias, pedidoPlano, pedidoRevisao, templateDisponivel,
+  templatesDisponiveis, templatesPorKindDisponiveis, type Disponibilidade, type PlanoPost,
 } from "./index"
 import { templatePorId } from "@/lib/estudio/doc/templates"
 
@@ -369,6 +369,18 @@ describe("leitura dos demais prompts", () => {
     expect(lerRefino(JSON.stringify({ prompt: "Pão artesanal na mesa de madeira, luz da manhã." }))?.prompt)
       .toContain("mesa de madeira")
     expect(lerRefino(JSON.stringify({ prompt: "  " }))).toBeNull()
+  })
+
+  it("surpreenda-me: três pautas distintas e fail-closed fora disso", () => {
+    expect(pedidoIdeias(marcaCheia(), feed())).toContain("exatamente 3 textos")
+    const ok = lerIdeias(JSON.stringify({
+      ideias: ["O pão sai quente às 6h", "  Caf\u00e9 coado feito na hora  ", "A massa descansa 36 horas", "quarta sugestão"],
+    }))
+    expect(ok).toEqual(["O pão sai quente às 6h", "Café coado feito na hora", "A massa descansa 36 horas"])
+    expect(lerIdeias(JSON.stringify({ ideias: ["curta", "curta", "outra"] }))).toBeNull()
+    expect(lerIdeias(JSON.stringify({ ideias: ["Pão quente às 6h", "Pão quente às 6h", "A massa descansa 36 horas"] }))).toBeNull()
+    expect(lerIdeias(JSON.stringify({ ideias: ["Pão quente às 6h", "Café coado na hora"] }))).toBeNull()
+    expect(lerIdeias("não é json")).toBeNull()
   })
 
   it("todos os formatos do contrato geram contrato sem erro", () => {
