@@ -128,12 +128,25 @@ const PRESET_DO_ITEM: Partial<Record<ItemId, PresetId>> = {
   quadrado: "quadrado",
 }
 
-/** The creation screen URL: a preset from `PRESETS_CRIACAO`, the typed idea and the optional mode. */
-export function rotaDaCriacao(brandId: string, preset: PresetId, ideia: string, modo?: "editavel"): string {
+/**
+ * The creation screen URL: a preset from `PRESETS_CRIACAO`, the typed idea and the optional mode.
+ * The hub table also sends slides, quality and style so the creation screen opens with the same
+ * dock the owner chose; defaults stay out of the URL.
+ */
+export function rotaDaCriacao(
+  brandId: string,
+  preset: PresetId,
+  ideia: string,
+  modo?: "editavel",
+  opcoes?: { slides?: number; qualidade?: "fast" | "pro"; estiloId?: string },
+): string {
   const q = new URLSearchParams({ formato: preset })
   const limpa = ideia.trim().slice(0, 240)
   if (limpa) q.set("ideia", limpa)
   if (modo) q.set("modo", modo)
+  if (opcoes?.slides && opcoes.slides > 1) q.set("slides", String(opcoes.slides))
+  if (opcoes?.qualidade === "pro") q.set("qualidade", "pro")
+  if (opcoes?.estiloId) q.set("estilo", opcoes.estiloId.slice(0, 40))
   return `/estudio/${brandId}/criar?${q.toString()}`
 }
 

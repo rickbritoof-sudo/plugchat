@@ -15,19 +15,14 @@ import {
   SparklesIcon,
   SquareIcon,
   VideoIcon,
-  Wand2Icon,
 } from "lucide-react"
-import { buttonVariants } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
 import { CardImage } from "@/components/estudio/card-image"
 import type { Messages } from "@/lib/i18n"
 import {
   ARTE_ANIMADA,
-  FILTROS,
+  CATALOGO,
   abreFluxo,
-  itensDoFiltro,
   rotaDoItem,
-  type Filtro,
   type ItemCatalogo,
   type ItemId,
 } from "@/lib/estudio/catalogo"
@@ -55,7 +50,7 @@ const ICONE: Record<ItemId, typeof ImageIcon> = {
 }
 
 /** Two labels per card, keyed by id so a new card cannot ship without a name. */
-function rotulos(t: Messages, id: ItemId): [string, string] {
+export function rotulos(t: Messages, id: ItemId): [string, string] {
   const e = t.estudio
   switch (id) {
     case "post":
@@ -99,100 +94,45 @@ function rotulos(t: Messages, id: ItemId): [string, string] {
   }
 }
 
-const NOME_FILTRO: Record<Filtro, keyof Messages["estudio"]> = {
-  todos: "filtroTodos",
-  imagem: "filtroImagem",
-  texto: "filtroTexto",
-  video: "filtroVideo",
-  impresso: "filtroImpresso",
-}
-
-/** Keeps the typed idea and the chosen card alive while the person changes tabs. */
-export function linkDoFiltro(filtro: Filtro, q: string, tipo: ItemId | null): string {
-  const p = new URLSearchParams()
-  if (filtro !== "todos") p.set("filtro", filtro)
-  if (q.trim()) p.set("q", q.trim().slice(0, 240))
-  if (tipo) p.set("tipo", tipo)
-  const s = p.toString()
-  return s ? `/estudio?${s}` : "/estudio"
-}
-
-export function Catalogo({
+/**
+ * The compact shortcut strip under the hub table. Every catalog card stays reachable in one
+ * click: built cards open their flow with the selected brand and the typed idea; cards that
+ * are still a promise keep the "soon" badge and stay visible. With no brand selected the
+ * cards render dimmed so the strip never links to a route without an owner.
+ */
+export function Atalhos({
   t,
-  filtro,
-  q,
-  tipo,
-  marcas,
+  marcaId,
+  ideia,
   imagens = {},
 }: {
   t: Messages
-  filtro: Filtro
-  q: string
-  tipo: ItemCatalogo | null
-  marcas: { id: string; name: string }[]
+  marcaId: string | null
+  /** The idea typed in the hub table travels with the shortcut. */
+  ideia: string
   /** Card art already generated, keyed by card id. A missing key is generated on demand. */
   imagens?: Partial<Record<ItemId, string>>
 }) {
   const e = t.estudio
-  const itens = itensDoFiltro(filtro)
-  // One brand is the common case: the card can open the piece directly.
-  const unica = marcas.length === 1 ? marcas[0] : null
-
   return (
-    <section className="grid gap-4">
-      <div className="grid gap-1.5">
-        <h2 className="text-xl font-bold">{e.hubTitle}</h2>
-        <p className="text-sm text-muted-foreground">{e.hubDescription}</p>
+    <section aria-labelledby="atalhos-title" className="grid gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <div className="grid gap-0.5">
+          <h2 id="atalhos-title" className="text-lg font-semibold tracking-[-0.02em]">
+            {e.mesaShortcuts}
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            {marcaId ? e.mesaShortcutsHint : e.mesaNoBrandShortcuts}
+          </p>
+        </div>
       </div>
 
-      <form action="/estudio" method="get" className="flex flex-wrap gap-2">
-        <input
-          type="search"
-          name="q"
-          defaultValue={q}
-          maxLength={240}
-          placeholder={e.hubPlaceholder}
-          aria-label={e.hubTitle}
-          className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        />
-        {tipo && <input type="hidden" name="tipo" value={tipo.id} />}
-        {filtro !== "todos" && <input type="hidden" name="filtro" value={filtro} />}
-        <button type="submit" className={buttonVariants({ size: "sm" })}>
-          {e.hubSubmit}
-        </button>
-      </form>
-
-      <div className="flex flex-wrap gap-1.5">
-        {FILTROS.map((f) => {
-          const ativo = f === filtro
-          return (
-            <Link
-              key={f}
-              href={linkDoFiltro(f, q, tipo?.id ?? null)}
-              aria-current={ativo ? "page" : undefined}
-              className={cn(
-                "rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
-                ativo
-                  ? "border-foreground/20 bg-foreground text-background"
-                  : "border-border bg-background text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {e[NOME_FILTRO[f]]}
-            </Link>
-          )
-        })}
-      </div>
-
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-3">
-        {itens.map((i) => {
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+        {CATALOGO.map((i) => {
           const [nome, desc] = rotulos(t, i.id)
           const Icone = ICONE[i.id]
           const pronto = abreFluxo(i)
-          const destino = pronto
-            ? unica
-              ? rotaDoItem(unica.id, i, q)
-              : linkDoFiltro(filtro, q, i.id)
-            : null
+          const destino = pronto && marcaId ? rotaDoItem(marcaId, i, ideia) : null
 
           const corpo = (
             <>
@@ -202,17 +142,18 @@ export function Catalogo({
                   alt={nome}
                   initialSrc={imagens[i.id]}
                   animacao={ARTE_ANIMADA[i.id]}
-                  fallback={<Icone className="size-6" aria-hidden />}
+                  fallback={<Icone className="size-5" aria-hidden />}
+                  className="rounded-none border-b border-border"
                 />
                 {!pronto && (
-                  <span className="absolute right-2 top-2 rounded-full border border-border bg-background/90 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <span className="absolute top-1.5 right-1.5 rounded-full border border-border bg-background/90 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
                     {e.hubSoon}
                   </span>
                 )}
               </span>
-              <span className="grid gap-1 px-3 pb-3">
-                <span className="text-sm font-bold">{nome}</span>
-                <span className="line-clamp-2 text-xs text-muted-foreground">{desc}</span>
+              <span className="grid gap-0.5 px-2.5 pt-2 pb-2.5">
+                <span className="truncate text-xs font-semibold leading-snug">{nome}</span>
+                <span className="line-clamp-1 text-[11px] leading-snug text-muted-foreground">{desc}</span>
               </span>
             </>
           )
@@ -221,12 +162,16 @@ export function Catalogo({
             <Link
               key={i.id}
               href={destino}
-              className="workspace-surface flex flex-col overflow-hidden p-0 transition-colors hover:border-foreground/20 hover:bg-muted/40"
+              className="workspace-surface flex min-w-0 flex-col overflow-hidden p-0 transition-colors hover:border-foreground/20 hover:bg-muted/40"
             >
               {corpo}
             </Link>
           ) : (
-            <div key={i.id} aria-disabled className="workspace-surface flex flex-col overflow-hidden p-0 opacity-55">
+            <div
+              key={i.id}
+              aria-disabled
+              className="workspace-surface flex min-w-0 flex-col overflow-hidden p-0 opacity-55"
+            >
               {corpo}
             </div>
           )
@@ -236,41 +181,7 @@ export function Catalogo({
   )
 }
 
-/** Shown above the brand list once a card (or an idea) was chosen. */
-export function EscolhaMarca({
-  t,
-  tipo,
-  q,
-  banners = {},
-}: {
-  t: Messages
-  tipo: ItemCatalogo | null
-  q: string
-  /** Wide card art for the chosen format, when one was generated. */
-  banners?: Partial<Record<ItemId, string>>
-}) {
-  const titulo = tipo ? rotulos(t, tipo.id)[0] : t.estudio.hubSearchTitle
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 px-3 py-2">
-      <div className="flex min-w-0 items-center gap-3">
-        {tipo && (
-          <CardImage
-            item={tipo.id}
-            tipo="banner"
-            alt={titulo}
-            initialSrc={banners[tipo.id]}
-            fallback={<Wand2Icon className="size-4" aria-hidden />}
-            className="hidden h-12 w-28 shrink-0 sm:grid"
-          />
-        )}
-        <div className="grid min-w-0 gap-0.5">
-          <p className="text-sm font-semibold">{t.estudio.hubPickTitle.replace("{tipo}", titulo)}</p>
-          <p className="line-clamp-1 text-xs text-muted-foreground">{q.trim() || t.estudio.hubPickText}</p>
-        </div>
-      </div>
-      <Link href="/estudio" className={buttonVariants({ size: "sm", variant: "ghost" })}>
-        {t.estudio.hubClear}
-      </Link>
-    </div>
-  )
-}
+/** Kept as an alias so older imports keep compiling. */
+export const Catalogo = Atalhos
+
+export type { ItemCatalogo }

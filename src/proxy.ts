@@ -17,6 +17,9 @@ const PUBLIC = [
   /^\/api\/coordinator\//,
   /^\/api\/mcp$/,
   /^\/l\//,
+  // Studio card previews and assets live in /public: the matcher already skips image
+  // extensions, and this keeps the proxy from rewriting a card path without one.
+  /^\/estudio\/cards\//,
 ]
 
 // Pages live under /[lang]: the proxy adds the language to the path without changing
