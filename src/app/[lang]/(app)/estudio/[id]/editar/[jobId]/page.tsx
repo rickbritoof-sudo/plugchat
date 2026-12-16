@@ -75,12 +75,7 @@ async function Editar({ params }: { params: PageProps<"/[lang]/estudio/[id]/edit
   )
   const plataformas = contasPlataforma.map((c) => c.platform)
 
-  return (
-    <>
-      {voltar}
-      <EstudioEditor kitId={kit.id} marcaNome={kit.name} job={job} plataformas={plataformas} />
-    </>
-  )
+  return <EstudioEditor kitId={kit.id} marcaNome={kit.name} job={job} plataformas={plataformas} />
 }
 
 export default async function EditarPage({ params }: PageProps<"/[lang]/estudio/[id]/editar/[jobId]">) {

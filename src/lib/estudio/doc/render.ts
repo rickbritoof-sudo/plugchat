@@ -211,53 +211,77 @@ function blobParaDataUrl(blob: Blob): Promise<string> {
  * Fetches the app's own `@font-face` files and inlines them as base64. A font URL from another
  * origin is skipped: loading it inside the SVG image would taint the canvas and break `toBlob`.
  */
+const cacheFontes = new Map<string, Promise<string>>()
+
 export async function coletarFontesEmbutidas(familias: readonly string[] = FONTES_DOC): Promise<string> {
   if (typeof document === "undefined" || !document.styleSheets) return ""
-  const regras: CSSFontFaceRule[] = []
-  for (const folha of Array.from(document.styleSheets)) {
-    let lista: CSSRuleList | null = null
-    try {
-      lista = folha.cssRules
-    } catch {
-      continue
-    }
-    if (!lista) continue
-    for (const regra of Array.from(lista)) {
-      const nome = regra.constructor?.name ?? ""
-      if (nome !== "CSSFontFaceRule" && !(typeof CSSFontFaceRule !== "undefined" && regra instanceof CSSFontFaceRule)) continue
-      const r = regra as CSSFontFaceRule
-      const fam = r.style.getPropertyValue("font-family").replace(/["']/g, "").trim()
-      if (familias.some((f) => f.toLowerCase() === fam.toLowerCase())) regras.push(r)
-    }
-  }
-  const saida: string[] = []
-  for (const r of regras) {
-    const src = r.style.getPropertyValue("src")
-    const urls = [...src.matchAll(/url\(["']?([^"')]+)["']?\)/g)].map((m) => m[1])
-    const peso = r.style.getPropertyValue("font-weight") || "400"
-    const estilo = r.style.getPropertyValue("font-style") || "normal"
-    const familia = r.style.getPropertyValue("font-family")
-    for (const url of urls.slice(0, 1)) {
+  const chave = [...familias].map((f) => f.toLowerCase()).sort().join("|")
+  const guardado = cacheFontes.get(chave)
+  if (guardado) return guardado
+  const promessa = (async () => {
+    const regras: { regra: CSSFontFaceRule; base: string }[] = []
+    for (const folha of Array.from(document.styleSheets)) {
+      let lista: CSSRuleList | null = null
       try {
-        const resp = await fetch(url, { credentials: "same-origin" })
-        if (!resp.ok) continue
-        const blob = await resp.blob()
-        const dataUrl = await blobParaDataUrl(blob)
-        const formato = /\.woff2(\?|$)/i.test(url)
-          ? "woff2"
-          : /\.woff(\?|$)/i.test(url)
-            ? "woff"
-            : /\.otf(\?|$)/i.test(url)
-              ? "opentype"
-              : "truetype"
-        saida.push(`@font-face{font-family:${familia};font-style:${estilo};font-weight:${peso};src:url(${dataUrl}) format("${formato}")}`)
-        break
+        lista = folha.cssRules
       } catch {
-        // Missing font is not fatal: the stack falls back to system-ui.
+        continue
+      }
+      if (!lista) continue
+      const base = folha.href || (typeof location !== "undefined" ? location.href : undefined)
+      if (!base) continue
+      for (const regra of Array.from(lista)) {
+        const nome = regra.constructor?.name ?? ""
+        if (nome !== "CSSFontFaceRule" && !(typeof CSSFontFaceRule !== "undefined" && regra instanceof CSSFontFaceRule)) continue
+        const r = regra as CSSFontFaceRule
+        const fam = r.style.getPropertyValue("font-family").replace(/["']/g, "").trim()
+        if (familias.some((f) => f.toLowerCase() === fam.toLowerCase())) regras.push({ regra: r, base })
       }
     }
-  }
-  return saida.join("")
+    const baixadas = new Map<string, string>()
+    const saida: string[] = []
+    for (const { regra: r, base } of regras) {
+      const src = r.style.getPropertyValue("src")
+      const urls = [...src.matchAll(/url\(["']?([^"')]+)["']?\)/g)].map((m) => m[1])
+      const peso = r.style.getPropertyValue("font-weight") || "400"
+      const estilo = r.style.getPropertyValue("font-style") || "normal"
+      const familia = r.style.getPropertyValue("font-family")
+      for (const bruto of urls.slice(0, 1)) {
+        try {
+          // Next.js serves the woff2 files next to the stylesheet chunk as `../media/...`;
+          // a bare `fetch("..")` would resolve against the page URL and 404.
+          const url = new URL(bruto, base).href
+          if (!/^https?:/i.test(url)) continue
+          let dataUrl = baixadas.get(url)
+          if (!dataUrl) {
+            const resp = await fetch(url, { credentials: "same-origin" })
+            if (!resp.ok) continue
+            const blob = await resp.blob()
+            dataUrl = await blobParaDataUrl(blob)
+            baixadas.set(url, dataUrl)
+          }
+          const formato = /\.woff2(\?|$)/i.test(url)
+            ? "woff2"
+            : /\.woff(\?|$)/i.test(url)
+              ? "woff"
+              : /\.otf(\?|$)/i.test(url)
+                ? "opentype"
+                : "truetype"
+          saida.push(`@font-face{font-family:${familia};font-style:${estilo};font-weight:${peso};src:url(${dataUrl}) format("${formato}")}`)
+          break
+        } catch {
+          // Missing font is not fatal: the stack falls back to system-ui.
+        }
+      }
+    }
+    return saida.join("")
+  })()
+  cacheFontes.set(chave, promessa)
+  promessa.then((css) => {
+    // An empty result (e.g. stylesheets not ready yet) should not poison later exports.
+    if (!css) cacheFontes.delete(chave)
+  }, () => cacheFontes.delete(chave))
+  return promessa
 }
 
 /**
@@ -297,36 +321,42 @@ export async function docParaCanvas(doc: SlideRenderavel, opts: RenderOpts = {})
   const fontesCss = opts.fontesCss ?? (await coletarFontesEmbutidas(doc.fonts))
   const markup = await inlinarImagens(doc.markup)
   const svg = svgDoDoc({ ...doc, markup }, { fontesCss })
-  const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" })
-  const url = URL.createObjectURL(blob)
-  try {
-    const img = new Image()
-    img.decoding = "async"
-    const carregada = new Promise<void>((ok, falha) => {
-      img.onload = () => ok()
-      img.onerror = () => falha(new Error("falha ao rasterizar o slide"))
-    })
-    img.src = url
-    await carregada
-    if (typeof img.decode === "function") {
-      try {
-        await img.decode()
-      } catch {
-        // Some engines reject decode() after onload; the image is already painted.
-      }
+  // A data URL keeps the canvas untainted in Chromium; a blob URL with foreignObject
+  // makes toBlob/toDataURL throw SecurityError even when every resource is inline.
+  const img = new Image()
+  img.decoding = "async"
+  const carregada = new Promise<void>((ok, falha) => {
+    img.onload = () => ok()
+    img.onerror = () => falha(new Error("falha ao rasterizar o slide"))
+  })
+  img.src = `data:image/svg+xml;base64,${utf8ParaBase64(svg)}`
+  await carregada
+  if (typeof img.decode === "function") {
+    try {
+      await img.decode()
+    } catch {
+      // Some engines reject decode() after onload; the image is already painted.
     }
-    const canvas = document.createElement("canvas")
-    canvas.width = doc.width
-    canvas.height = doc.height
-    const ctx = canvas.getContext("2d")
-    if (!ctx) throw new Error("canvas 2d indisponível")
-    ctx.fillStyle = "#FFFFFF"
-    ctx.fillRect(0, 0, doc.width, doc.height)
-    ctx.drawImage(img, 0, 0, doc.width, doc.height)
-    return canvas
-  } finally {
-    URL.revokeObjectURL(url)
   }
+  const canvas = document.createElement("canvas")
+  canvas.width = doc.width
+  canvas.height = doc.height
+  const ctx = canvas.getContext("2d")
+  if (!ctx) throw new Error("canvas 2d indisponível")
+  ctx.fillStyle = "#FFFFFF"
+  ctx.fillRect(0, 0, doc.width, doc.height)
+  ctx.drawImage(img, 0, 0, doc.width, doc.height)
+  return canvas
+}
+
+function utf8ParaBase64(texto: string): string {
+  const bytes = new TextEncoder().encode(texto)
+  let binario = ""
+  const bloco = 0x8000
+  for (let i = 0; i < bytes.length; i += bloco) {
+    binario += String.fromCharCode(...bytes.subarray(i, i + bloco))
+  }
+  return btoa(binario)
 }
 
 export type TipoSaida = "png" | "jpeg"

@@ -9,9 +9,10 @@
 
 import { useEffect, useRef, useState } from "react"
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react"
+import Link from "next/link"
 import { toast } from "sonner"
 import {
-  AlertTriangleIcon, ChevronLeftIcon, ChevronRightIcon, CircleIcon, CopyIcon,
+  AlertTriangleIcon, ArrowLeftIcon, ChevronLeftIcon, ChevronRightIcon, CircleIcon, CopyIcon,
   DownloadIcon, ImageIcon, ImagePlusIcon, Redo2Icon, SaveIcon, SquareIcon,
   Trash2Icon, TypeIcon, Undo2Icon,
 } from "lucide-react"
@@ -616,6 +617,25 @@ export function EstudioEditor({
     return () => window.removeEventListener("beforeunload", aoSair)
   }, [sujo])
 
+  // Internal links (back link, side nav) are client-side navigations and skip beforeunload;
+  // a capture listener stops them until the confirm is accepted.
+  useEffect(() => {
+    if (!sujo) return
+    const guardar = (ev: MouseEvent) => {
+      if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return
+      const alvo = ev.target as Element | null
+      const link = alvo?.closest?.("a[href]") as HTMLAnchorElement | null
+      if (!link || link.target === "_blank" || link.hasAttribute("download")) return
+      if (link.origin !== window.location.origin) return
+      if (!window.confirm(e.editorLeaveConfirm)) {
+        ev.preventDefault()
+        ev.stopPropagation()
+      }
+    }
+    document.addEventListener("click", guardar, true)
+    return () => document.removeEventListener("click", guardar, true)
+  }, [sujo, e.editorLeaveConfirm])
+
   useEffect(() => {
     const aoTeclar = (ev: KeyboardEvent) => {
       const alvo = ev.target as HTMLElement | null
@@ -661,7 +681,12 @@ export function EstudioEditor({
   )
 
   return (
-    <div className="grid gap-4">
+    <>
+      <Link href={`/estudio/${kitId}`} className="inline-flex w-fit items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
+        <ArrowLeftIcon className="size-3.5" />
+        {e.criarBackToBrand}
+      </Link>
+      <div className="grid gap-4">
       <Avisos avisos={avisos} />
 
       <OpsPanel
@@ -1136,6 +1161,7 @@ export function EstudioEditor({
           if (arquivo) void enviarImagem(arquivo)
         }}
       />
-    </div>
+      </div>
+    </>
   )
 }

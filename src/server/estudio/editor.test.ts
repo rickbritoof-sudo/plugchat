@@ -305,7 +305,6 @@ describe("editor do estúdio (servidor)", () => {
     if (!criado.ok) throw new Error(criado.message)
     const pronto = await executarSlidesJob(db, actor, criado.job.id, p.deps)
     if (!pronto.ok) throw new Error(pronto.message)
-    const slideAntes = pronto.job.doc.slides[0].slide!
 
     const inteiro = JSON.stringify({
       html: '<div id="slide" class="bc-slide bc-fundo-claro bc-tpl-capa-lista" data-template="capa-lista" data-fundo="claro"><h1 class="bc-titulo">Novo título</h1></div>',
@@ -442,13 +441,13 @@ describe("editor do estúdio (servidor)", () => {
 
   it("editor recusa mais de um slide em formato de peca unica", async () => {
     const p = porta({ texto: [planoDe([capa()])] })
-    const criado = await criarJobEditor(db, actor, base({ format: "feed-1x1", slideCount: 1 }), p.deps)
+    const criado = await criarJobEditor(db, actor, base({ format: "post-landscape", slideCount: 1 }), p.deps)
     if (!criado.ok) throw new Error(criado.message)
     const pronto = await executarSlidesJob(db, actor, criado.job.id, p.deps)
     if (!pronto.ok) throw new Error(pronto.message)
     const slide = pronto.job.doc.slides[0].slide!
-    expect(slide.width).toBe(1080)
-    expect(slide.height).toBe(1080)
+    expect(slide.width).toBe(1200)
+    expect(slide.height).toBe(675)
 
     const dois = await salvarDoc(db, actor, { jobId: criado.job.id, slides: [slide, slide] })
     expect(!dois.ok && dois.code).toBe("bad_slides")
