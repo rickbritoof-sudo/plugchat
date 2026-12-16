@@ -5,7 +5,7 @@ import { getDb } from "@/server/db"
 import { requireUser } from "@/server/session"
 import type { Actor } from "@/server/coordinator-agents"
 import { createDraft } from "@/server/posts-write"
-import { criarJob, gerarArte, marcarRascunho, salvarAjustes, type JobCriado } from "@/server/estudio/jobs"
+import { criarJob, gerarArtes, marcarRascunho, salvarAjustes, salvarFotoSlide, type ArteCriada, type JobCriado, type Midia } from "@/server/estudio/jobs"
 import { adaptarJob, criarCampanha, type CampanhaCriada } from "@/server/estudio/jobs"
 import type { Ajustes } from "@/lib/estudio/ajustes"
 import { gerarFotos, type FotosCriadas } from "@/server/estudio/fotos"
@@ -47,20 +47,35 @@ export async function criarPecaAction(input: {
 }
 
 export type ArteResult =
-  | { ok: true; media: string[]; status: string }
+  | { ok: true; media: Midia; status: string; pendentes: number[] }
   | { ok: false; error: string; code?: string }
 
 /**
- * The photo is a second request, called after the owner read the text. It takes ~24 s at
- * the door, so the button says so; the job claims the work before the call, and a failure
- * puts the job back in `copy` without spending another piece from the ceiling.
+ * The photos are a second request, called after the owner read the text. One image per
+ * slide, two in flight, capped at four slides; a partial failure keeps the URLs already
+ * obtained and returns the pending slide indexes. The job claims the work before any call,
+ * and a total failure puts the job back in `copy` without spending another piece.
  */
 export async function gerarArteAction(input: { jobId: string }): Promise<ArteResult> {
   const { db, actor } = await dono()
-  const r = await gerarArte(db, actor, { id: String(input.jobId ?? "").slice(0, 40) })
+  const r = await gerarArtes(db, actor, { id: String(input.jobId ?? "").slice(0, 40) })
   refresh()
   if (!r.ok) return { ok: false, error: r.message, code: r.code }
-  return { ok: true, media: r.arte.media, status: r.arte.status }
+  return { ok: true, media: r.arte.media, status: r.arte.status, pendentes: r.arte.pendentes }
+}
+
+/** One slide's photo, uploaded through the browser compressor and our own image store. */
+export async function salvarFotoSlideAction(input: { jobId: string; indice: number; url: string }): Promise<ArteResult> {
+  const { db, actor } = await dono()
+  const r = await salvarFotoSlide(db, actor, {
+    id: String(input.jobId ?? "").slice(0, 40),
+    indice: Number(input.indice),
+    url: String(input.url ?? "").slice(0, 120),
+  })
+  refresh()
+  if (!r.ok) return { ok: false, error: r.message, code: r.code }
+  const arte: ArteCriada = r.arte
+  return { ok: true, media: arte.media, status: arte.status, pendentes: arte.pendentes }
 }
 
 /**

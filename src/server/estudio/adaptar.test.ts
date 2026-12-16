@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { migrate, openDb, type Db } from "../db"
 import type { Actor } from "../coordinator-agents"
 import { createBrandKit, linkBrandAccounts } from "../brand-kits"
-import { adaptarJob, criarJob, gerarArte, lerJob, listarAdaptaveis, restantes, salvarAjustes, usadasNoMes } from "./jobs"
+import { adaptarJob, criarJob, gerarArtes, lerJob, listarAdaptaveis, restantes, salvarAjustes, usadasNoMes } from "./jobs"
 import type { Portas } from "./portas"
 
 const COPY = {
@@ -82,7 +82,7 @@ describe("adaptar peça", () => {
       { portas },
     )
     if (!r.ok) throw new Error(r.message)
-    const arte = await gerarArte(db, actor, { id: r.job.id }, { portas })
+    const arte = await gerarArtes(db, actor, { id: r.job.id }, { portas })
     if (!arte.ok) throw new Error(arte.message)
     return r.job.id
   }
@@ -101,7 +101,7 @@ describe("adaptar peça", () => {
     expect(r.job.copy?.slides.map((s) => s.headline)).toEqual([
       "Do forno às 6h", "Pão de fermentação lenta", "Café coado",
     ])
-    expect(r.job.media).toEqual(["https://cdn.example.com/arte.png"])
+    expect(r.job.media).toEqual(["https://cdn.example.com/arte.png", "https://cdn.example.com/arte.png", "https://cdn.example.com/arte.png"])
     expect(r.job.restantes).toBe(19)
 
     // No door was called by the adaptation, and the ceiling still counts one piece.
@@ -115,7 +115,7 @@ describe("adaptar peça", () => {
     expect(linha.source_job_id).toBe(origem)
     expect(linha.ig_account_id).toBe(conta)
     expect((linha.copy as typeof COPY).caption).toBe(COPY.caption)
-    expect(linha.media).toEqual(["https://cdn.example.com/arte.png"])
+    expect(linha.media).toEqual(["https://cdn.example.com/arte.png", "https://cdn.example.com/arte.png", "https://cdn.example.com/arte.png"])
   })
 
   it("a peça nova abre com os ajustes vazios, mesmo que a original tenha sido movida", async () => {

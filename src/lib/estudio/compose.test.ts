@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest"
 import { FORMATOS, componivel, zonaDa, type CopySlide, type Marca } from "@/lib/brand-contract"
 import type { Ajustes } from "./ajustes"
-import { LAYOUTS, contraste, luminancia, planejar, type Layout } from "./compose"
+import { LAYOUTS, contraste, fotoDoSlide, luminancia, planejar, type Layout } from "./compose"
 
 /**
  * Manrope mede cerca de 0,55 em por caractere na média. A aproximação é grosseira de
@@ -235,5 +235,26 @@ describe("contraste", () => {
   it("aceita hex de 3 dígitos e lixo sem explodir", () => {
     expect(luminancia("#fff")).toBeCloseTo(1, 5)
     expect(luminancia("nao-e-cor")).toBe(0)
+  })
+})
+
+describe("foto por slide", () => {
+  const a = "/api/estudio/doc-imagem/00000000-0000-0000-0000-000000000001"
+  const b = "/api/estudio/doc-imagem/00000000-0000-0000-0000-000000000002"
+  const c = "/api/estudio/doc-imagem/00000000-0000-0000-0000-000000000003"
+
+  it("cada slide usa a própria foto quando ela existe", () => {
+    expect(fotoDoSlide([a, b, c], 0)).toBe(a)
+    expect(fotoDoSlide([a, b, c], 1)).toBe(b)
+    expect(fotoDoSlide([a, b, c], 2)).toBe(c)
+  })
+
+  it("slot pendente ou ausente cai na primeira foto utilizável", () => {
+    expect(fotoDoSlide([a, null, c], 1)).toBe(a)
+    // `media` menor que `slides`: the missing tail also falls back instead of blanking.
+    expect(fotoDoSlide([a], 2)).toBe(a)
+    expect(fotoDoSlide([null, null, b], 0)).toBe(b)
+    expect(fotoDoSlide(undefined, 1)).toBeNull()
+    expect(fotoDoSlide([null, ""], 0)).toBeNull()
   })
 })

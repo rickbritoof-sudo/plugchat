@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { migrate, openDb, type Db } from "../db"
 import type { Actor } from "../coordinator-agents"
 import { createBrandKit, linkBrandAccounts } from "../brand-kits"
-import { criarJob, gerarArte, lerJob, marcarRascunho, restantes, salvarAjustes, tetoMensal, usadasNoMes } from "./jobs"
+import { criarJob, gerarArtes, lerJob, marcarRascunho, normalizarMidia, restantes, salvarAjustes, salvarFotoSlide, tetoMensal, usadasNoMes } from "./jobs"
 import type { Portas } from "./portas"
 
 const COPY = {
@@ -177,7 +177,7 @@ describe("studio jobs", () => {
     expect(pedidos[0]).toContain("Partes: 5.")
     expect(pedidos[0]).not.toContain("Zona segura")
 
-    const arte = await gerarArte(db, actor, { id: r.job.id }, { portas })
+    const arte = await gerarArtes(db, actor, { id: r.job.id }, { portas })
     expect(!arte.ok && arte.code).toBe("no_art")
     // And the art door was never called.
     expect(pedidos).toHaveLength(1)
@@ -204,7 +204,7 @@ describe("studio jobs", () => {
     await db.query(`update generation_jobs set format = 'foto-4x5' where id = $1`, [criado.job.id])
 
     let chamou = 0
-    const r = await gerarArte(db, actor, { id: criado.job.id }, {
+    const r = await gerarArtes(db, actor, { id: criado.job.id }, {
       portas: { texto: portas.texto, imagem: async () => { chamou++; return "https://cdn.example.com/x.png" } },
     })
     expect(!r.ok && r.code).toBe("no_art")
@@ -296,7 +296,7 @@ describe("studio jobs", () => {
     it("pede uma foto por peça, com a marca e a cena na frente do pedido", async () => {
       const id = await peca()
       const { portas, pedidos } = portaDaArte()
-      const r = await gerarArte(db, actor, { id }, { portas })
+      const r = await gerarArtes(db, actor, { id }, { portas })
       if (!r.ok) throw new Error(r.message)
 
       expect(r.arte.status).toBe("art")
@@ -315,8 +315,8 @@ describe("studio jobs", () => {
     it("a segunda chamada devolve a mesma foto sem pagar outra espera", async () => {
       const id = await peca()
       const { portas, chamadas } = portaDaArte()
-      const um = await gerarArte(db, actor, { id }, { portas })
-      const dois = await gerarArte(db, actor, { id }, { portas })
+      const um = await gerarArtes(db, actor, { id }, { portas })
+      const dois = await gerarArtes(db, actor, { id }, { portas })
       if (!um.ok || !dois.ok) throw new Error("arte falhou")
 
       expect(chamadas()).toBe(1)
@@ -326,7 +326,7 @@ describe("studio jobs", () => {
     it("porta que falha devolve o job para copy e não cobra outra peça", async () => {
       const id = await peca()
       const { portas } = portaDaArte(new Error("a porta caiu"))
-      const r = await gerarArte(db, actor, { id }, { portas })
+      const r = await gerarArtes(db, actor, { id }, { portas })
       if (r.ok) throw new Error("deveria falhar")
       expect(r.code).toBe("door_failed")
 
@@ -346,7 +346,7 @@ describe("studio jobs", () => {
         `select id from generation_jobs where user_id = $1 limit 1`, [actor.userId],
       )
       const { portas: arte } = portaDaArte()
-      const r = await gerarArte(db, actor, { id: linha.id }, { portas: arte })
+      const r = await gerarArtes(db, actor, { id: linha.id }, { portas: arte })
       if (r.ok) throw new Error("deveria recusar")
       expect(r.code).toBe("copy_required")
     })
@@ -354,7 +354,7 @@ describe("studio jobs", () => {
     it("o job é do dono: outra instalação não pede a foto", async () => {
       const id = await peca()
       const { portas, chamadas } = portaDaArte()
-      const r = await gerarArte(db, outro, { id }, { portas })
+      const r = await gerarArtes(db, outro, { id }, { portas })
       if (r.ok) throw new Error("deveria recusar")
       expect(r.status).toBe(404)
       expect(chamadas()).toBe(0)
@@ -364,10 +364,164 @@ describe("studio jobs", () => {
       const id = await peca()
       await db.query(`update generation_jobs set status = 'art' where id = $1`, [id])
       const { portas, chamadas } = portaDaArte()
-      const r = await gerarArte(db, actor, { id }, { portas })
+      const r = await gerarArtes(db, actor, { id }, { portas })
       if (r.ok) throw new Error("deveria recusar")
       expect(r.code).toBe("art_running")
       expect(chamadas()).toBe(0)
+    })
+  })
+
+  describe("uma foto por slide", () => {
+    const COPY3 = {
+      ...COPY,
+      slides: [
+        {
+          headline: "Do forno \u00e0s 6h", body: "Fermenta\u00e7\u00e3o natural, sem pressa.", cta: "Passe por aqui",
+          image: "p\u00e3es artesanais saindo do forno a lenha", direction: "luz lateral de janela, close de 45\u00b0",
+        },
+        {
+          headline: "P\u00e3o de fermenta\u00e7\u00e3o lenta", body: "Trinta e seis horas de espera.", cta: "Pe\u00e7a o seu",
+          image: "farinha espalhada no m\u00e1rmore", direction: "vista de cima, luz suave da manh\u00e3",
+        },
+        { headline: "Caf\u00e9 coado", body: "Do lado do forno.", cta: "Sente-se" },
+      ],
+    }
+
+    function portaPorSlide(falharEm: number[] = []) {
+      const pedidos: string[] = []
+      let chamadas = 0
+      const portas: Portas = {
+        texto: async () => JSON.stringify(COPY3),
+        imagem: async (pedido) => {
+          chamadas++
+          pedidos.push(pedido)
+          if (falharEm.includes(chamadas)) throw new Error("a porta caiu")
+          return `https://cdn.example.com/slide-${chamadas}.png`
+        },
+      }
+      return { portas, pedidos, chamadas: () => chamadas }
+    }
+
+    const peca3 = async (slides = 3) => {
+      const r = await criarJob(db, actor, { ...base(), slideCount: slides }, { portas: portaPorSlide().portas })
+      if (!r.ok) throw new Error(r.message)
+      return r.job.id
+    }
+
+    it("pede uma foto por slide, com a cena e a dire\u00e7\u00e3o pr\u00f3prias de cada um", async () => {
+      const id = await peca3()
+      const { portas, pedidos } = portaPorSlide()
+      const r = await gerarArtes(db, actor, { id }, { portas })
+      if (!r.ok) throw new Error(r.message)
+
+      expect(r.arte.status).toBe("art")
+      expect(r.arte.pendentes).toEqual([])
+      expect(r.arte.media).toEqual([
+        "https://cdn.example.com/slide-1.png",
+        "https://cdn.example.com/slide-2.png",
+        "https://cdn.example.com/slide-3.png",
+      ])
+      expect(pedidos).toHaveLength(3)
+      expect(pedidos[0]).toContain("Cena: p\u00e3es artesanais saindo do forno a lenha")
+      expect(pedidos[0]).toContain("Dire\u00e7\u00e3o da foto: luz lateral de janela, close de 45\u00b0")
+      expect(pedidos[1]).toContain("Cena: farinha espalhada no m\u00e1rmore")
+      expect(pedidos[1]).toContain("Dire\u00e7\u00e3o da foto: vista de cima, luz suave da manh\u00e3")
+      // A slide without the brief keeps the job's idea, and carries no empty direction line.
+      expect(pedidos[2]).toContain("Cena: sexta, p\u00e3o quente \u00e0s 6h")
+      expect(pedidos[2]).not.toContain("Dire\u00e7\u00e3o da foto:")
+
+      const salvo = await lerJob(db, actor, id)
+      expect(salvo?.status).toBe("art")
+      expect(salvo?.media).toEqual(r.arte.media)
+    })
+
+    it("falha parcial guarda as URLs que chegaram e marca s\u00f3 o slide pendente", async () => {
+      const id = await peca3()
+      const { portas } = portaPorSlide([2])
+      const r = await gerarArtes(db, actor, { id }, { portas })
+      if (!r.ok) throw new Error(r.message)
+
+      expect(r.arte.status).toBe("copy")
+      expect(r.arte.pendentes).toEqual([1])
+      expect(r.arte.media).toEqual([
+        "https://cdn.example.com/slide-1.png",
+        null,
+        "https://cdn.example.com/slide-3.png",
+      ])
+
+      const salvo = await lerJob(db, actor, id)
+      expect(salvo?.status).toBe("copy")
+      expect(salvo?.media).toEqual(r.arte.media)
+      expect(salvo?.error).toContain("slides sem foto: 2")
+      // The partial failure spent no extra piece: the ceiling still counts the one copy.
+      expect(await usadasNoMes(db, conta)).toBe(1)
+    })
+
+    it("a nova chamada s\u00f3 pede as fotos que faltam e mant\u00e9m as j\u00e1 obtidas", async () => {
+      const id = await peca3()
+      const primeira = await gerarArtes(db, actor, { id }, { portas: portaPorSlide([2]).portas })
+      if (!primeira.ok) throw new Error(primeira.message)
+
+      const retry = portaPorSlide()
+      const r = await gerarArtes(db, actor, { id }, { portas: retry.portas })
+      if (!r.ok) throw new Error(r.message)
+
+      expect(retry.chamadas()).toBe(1)
+      expect(r.arte.pendentes).toEqual([])
+      expect(r.arte.status).toBe("art")
+      expect(r.arte.media).toEqual([
+        "https://cdn.example.com/slide-1.png",
+        "https://cdn.example.com/slide-1.png",
+        "https://cdn.example.com/slide-3.png",
+      ])
+      expect(retry.pedidos[0]).toContain("Cena: farinha espalhada no m\u00e1rmore")
+    })
+
+    it("teto de quatro slides: carrossel de seis paga s\u00f3 quatro fotos", async () => {
+      const r = await criarJob(db, actor, { ...base(), slideCount: 6 }, {
+        portas: {
+          texto: async () => JSON.stringify({
+            ...COPY3,
+            slides: Array.from({ length: 6 }, (_, i) => ({ headline: `Slide ${i + 1}`, body: "corpo", cta: "cta" })),
+          }),
+          imagem: async () => "https://cdn.example.com/x.png",
+        },
+      })
+      if (!r.ok) throw new Error(r.message)
+      const { portas, chamadas } = portaPorSlide()
+      const arte = await gerarArtes(db, actor, { id: r.job.id }, { portas })
+      if (!arte.ok) throw new Error(arte.message)
+      expect(chamadas()).toBe(4)
+      expect(arte.arte.media).toHaveLength(4)
+    })
+
+    it("salvarFotoSlide troca a foto do slide e recusa URL ou \u00edndice fora do contrato", async () => {
+      const id = await peca3(2)
+      const gerada = await gerarArtes(db, actor, { id }, {
+        portas: { texto: async () => JSON.stringify(COPY3), imagem: async () => "https://cdn.example.com/slide.png" },
+      })
+      if (!gerada.ok) throw new Error(gerada.message)
+
+      const url = "/api/estudio/doc-imagem/00000000-0000-0000-0000-000000000009"
+      const trocada = await salvarFotoSlide(db, actor, { id, indice: 1, url })
+      if (!trocada.ok) throw new Error(trocada.message)
+      expect(trocada.arte.media).toEqual(["https://cdn.example.com/slide.png", url])
+      expect(trocada.arte.pendentes).toEqual([])
+      expect((await lerJob(db, actor, id))?.status).toBe("art")
+
+      const fora = await salvarFotoSlide(db, actor, { id, indice: 0, url: "https://exemplo.com/x.png" })
+      expect(!fora.ok && fora.code).toBe("bad_url")
+      const indice = await salvarFotoSlide(db, actor, { id, indice: 9, url })
+      expect(!indice.ok && indice.code).toBe("bad_index")
+    })
+
+    it("normalizarMidia mant\u00e9m um slot por slide e zera o que n\u00e3o \u00e9 URL", () => {
+      expect(normalizarMidia(["https://a.png", null, "   ", 42, "https://b.png"])).toEqual([
+        "https://a.png", null, null, null, "https://b.png",
+      ])
+      expect(normalizarMidia(Array.from({ length: 15 }, () => "https://x.png"))).toHaveLength(10)
+      expect(normalizarMidia("n\u00e3o \u00e9 lista")).toEqual([])
+      expect(normalizarMidia(null)).toEqual([])
     })
   })
 

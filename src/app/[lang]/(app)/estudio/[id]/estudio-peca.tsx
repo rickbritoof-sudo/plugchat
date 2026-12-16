@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { toast } from "sonner"
-import { ArrowRightIcon, DownloadIcon, ImagePlusIcon, MoveIcon, RepeatIcon, SparklesIcon, Wand2Icon } from "lucide-react"
+import { AlertTriangleIcon, ArrowRightIcon, DownloadIcon, ImagePlusIcon, MoveIcon, RepeatIcon, SparklesIcon, UploadIcon, Wand2Icon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Carrossel } from "@/components/estudio/carrossel"
 import { Input } from "@/components/ui/input"
@@ -19,8 +19,12 @@ import { compor, contraste, desenharEm, type Planta, type Retangulo } from "@/li
 import type { Ajustes, Desvio } from "@/lib/estudio/ajustes"
 import { ajustesPintados } from "@/lib/estudio/ajustes"
 import { accountChannel, accountLabel } from "@/lib/account-label"
+import { comprimirFotoSlide, fotoCabe } from "@/lib/estudio/foto-slide"
 import { fmt } from "@/lib/i18n/locale"
-import { criarPecaAction, adaptarAction, descartarUploadAction, gerarArteAction, iniciarUploadAction, reivindicarUploadAction, salvarAjustesAction, salvarImagemAction, salvarRascunhoAction } from "./acoes"
+import { criarPecaAction, adaptarAction, descartarUploadAction, gerarArteAction, iniciarUploadAction, reivindicarUploadAction, salvarAjustesAction, salvarFotoSlideAction, salvarImagemAction, salvarRascunhoAction } from "./acoes"
+
+/** One slot per slide: URL or null while pending. `media[indice] ?? media[0]` picks the photo. */
+export type MidiaSlide = (string | null)[]
 
 export type Conta = { id: string; username: string; platform: string }
 
@@ -372,7 +376,7 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload, inicial
     ajustes?: Ajustes
     jobId?: string | null
     copy?: Copy | null
-    media?: string[]
+    media?: MidiaSlide
     contaId?: string
   }
 }) {
@@ -388,7 +392,9 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload, inicial
   )
   const [copy, setCopy] = useState<Copy | null>(inicial?.copy ?? null)
   const [jobId, setJobId] = useState<string | null>(inicial?.jobId ?? null)
-  const [media, setMedia] = useState<string[]>(inicial?.media ?? [])
+  const [media, setMedia] = useState<MidiaSlide>(inicial?.media ?? [])
+  const [enviandoFoto, setEnviandoFoto] = useState(false)
+  const fotoEntrada = useRef<HTMLInputElement>(null)
   const [restantes, setRestantes] = useState(restantesIniciais)
   const [indice, setIndice] = useState(0)
   const [ajustes, setAjustes] = useState<Ajustes>(inicial?.ajustes ?? {})
@@ -412,7 +418,12 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload, inicial
   const impresso = !publicavel(formato)
   const aceitaTexto = conta ? !pretas.has(conta.platform) && !impresso : false
   const publicaImagem = !impresso && conta ? pretas.has(conta.platform) && canUpload : false
-  const faltaArte = (publicaImagem || impresso) && media.length === 0
+  const primeiraMidia = media.find((m): m is string => Boolean(m)) ?? null
+  const midiaDoSlide = media[indice] ?? primeiraMidia
+  const temArte = Boolean(primeiraMidia)
+  const faltaArte = (publicaImagem || impresso) && !temArte
+  // Slides without their own photo fall back to the first one until `gerarArtes` fills them.
+  const pendentes = copy ? copy.slides.map((_, i) => (media[i] ? -1 : i)).filter((i) => i >= 0) : []
 
   const gerar = () =>
     start(async () => {
@@ -445,23 +456,78 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload, inicial
       }
       setMedia(r.media)
       // A new photo means a new crop: a nudge that framed the old one is not a nudge here.
-      setAjustes({})
-      toast.success(t.estudio.artReady)
+      // A partial retry keeps the owner's nudges, since the piece was already framed.
+      if (!temArte) setAjustes({})
+      if (r.pendentes.length) {
+        toast.warning(t.estudio.artPartial, {
+          description: fmt(t.estudio.artPartialText, { slides: r.pendentes.map((i) => i + 1).join(", ") }),
+        })
+      } else {
+        toast.success(t.estudio.artReady)
+      }
     })
+
+  /**
+   * One slide's own photo: the browser checks the 1 MB ceiling, compresses to JPEG and sends
+   * to the studio image store; the returned route URL is saved in `media[indice]`.
+   */
+  const enviarFotoSlide = async (file: File | undefined) => {
+    if (!file || !copy || !jobId) return
+    if (!fotoCabe(file, Number.POSITIVE_INFINITY)) {
+      toast.error(t.estudio.fotoBadFile)
+      return
+    }
+    setEnviandoFoto(true)
+    try {
+      let comprimida: File
+      try {
+        comprimida = await comprimirFotoSlide(file)
+      } catch (e) {
+        const motivo = String((e as Error).message ?? e)
+        toast.error(motivo === "too_large" ? t.estudio.photoTooLarge : t.estudio.fotoBadFile)
+        return
+      }
+      const dados = new FormData()
+      dados.set("imagem", comprimida)
+      dados.set("kit", kit.id)
+      const resposta = await fetch("/api/estudio/doc-imagem", { method: "POST", body: dados })
+      if (!resposta.ok) {
+        toast.error(resposta.status === 413 ? t.estudio.photoTooLarge : t.estudio.fotoBadFile)
+        return
+      }
+      const corpo = (await resposta.json()) as { imagem?: { url?: string } }
+      const url = corpo.imagem?.url
+      if (!url) {
+        toast.error(t.estudio.artError)
+        return
+      }
+      const r = await salvarFotoSlideAction({ jobId, indice, url })
+      if (!r.ok) {
+        toast.error(r.error)
+        return
+      }
+      setMedia(r.media)
+      toast.success(t.estudio.photoUploaded)
+    } catch {
+      toast.error(t.estudio.artError)
+    } finally {
+      setEnviandoFoto(false)
+    }
+  }
 
   const salvar = () =>
     startSalvar(async () => {
       if (!copy || !jobId) return
       const texto = { caption: copy.caption, hashtags: copy.hashtags.join(" ") }
 
-      // Instagram: the same photo under every slide, one JPEG per slide, all uploaded and
-      // claimed before the draft. The claim checks storage, so a lost PUT response is not a
-      // failure yet.
+      // Instagram: one JPEG per slide, each over its own photo (pending slides fall back to
+      // the first), all uploaded and claimed before the draft. The claim checks storage, so
+      // a lost PUT response is not a failure yet.
       if (publicaImagem) {
         const { comporTodas } = await import("@/lib/estudio/compose")
         let arquivos: File[]
         try {
-          arquivos = await comporTodas(copy.slides, { foto: media[0], marca: kit, formato, ajustes })
+          arquivos = await comporTodas(copy.slides, { foto: primeiraMidia ?? "", marca: kit, formato, ajustes }, media)
         } catch {
           toast.error(t.estudio.artError)
           return
@@ -563,12 +629,12 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload, inicial
    */
   const baixar = () =>
     startBaixar(async () => {
-      if (!copy || !media.length) return
+      if (!copy || !midiaDoSlide) return
       const slide = copy.slides[Math.min(indice, copy.slides.length - 1)]
       const { compor } = await import("@/lib/estudio/compose")
       let blob: Blob
       try {
-        blob = await compor({ slide, foto: media[0], marca: kit, formato, ajustes })
+        blob = await compor({ slide, foto: midiaDoSlide, marca: kit, formato, ajustes })
       } catch {
         toast.error(t.estudio.artError)
         return
@@ -649,13 +715,13 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload, inicial
           label={t.estudio.catCarrossel}
           pageLabel={(n, total) => fmt(t.estudio.slideOf, { n, total })}
         >
-          {copy && media.length ? (
+          {copy && temArte ? (
             <PecaCanvas
               marca={kit}
               copy={copy}
               formatoId={formatoId}
               indice={indice}
-              foto={media[0]}
+              foto={midiaDoSlide ?? primeiraMidia ?? ""}
               ajustes={ajustes}
               camada={camada}
               onAjustes={mudarAjustes}
@@ -666,7 +732,7 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload, inicial
           )}
         </Carrossel>
 
-        {copy && media.length ? (
+        {copy && temArte ? (
           <div className="grid w-full max-w-[420px] gap-2">
             {/* The layer picker: view is the default, because a piece is a JPEG until the
                 owner says otherwise. Editing swaps the same drawing into a canvas. */}
@@ -700,10 +766,56 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload, inicial
                 </button>
               </div>
             )}
+
+            {/* One photo per slide: the browser compresses to 1 MB before this input uploads. */}
+            {jobId && (
+              <>
+                <input
+                  ref={fotoEntrada}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const arquivo = e.target.files?.[0]
+                    e.target.value = ""
+                    void enviarFotoSlide(arquivo)
+                  }}
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  loading={enviandoFoto}
+                  disabled={enviandoFoto}
+                  onClick={() => fotoEntrada.current?.click()}
+                >
+                  <UploadIcon />
+                  {enviandoFoto ? t.estudio.photoUploading : t.estudio.photoUpload}
+                </Button>
+              </>
+            )}
+
+            {/* Partial art: the slides listed have no photo of their own and fall back to the
+                first one until the missing ones are generated again. */}
+            {pendentes.length > 0 && (
+              <div className="grid gap-2 rounded-xl border border-warning/30 bg-warning-subtle p-3 text-xs">
+                <p className="flex items-start gap-2 font-medium text-warning">
+                  <AlertTriangleIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                  <span>
+                    {t.estudio.artPartial}{" "}
+                    {fmt(t.estudio.artPartialText, { slides: pendentes.map((i) => i + 1).join(", ") })}
+                  </span>
+                </p>
+                <Button size="sm" variant="outline" loading={desenhando} disabled={desenhando || !jobId} onClick={desenhar}>
+                  <ImagePlusIcon />
+                  {t.estudio.artPartialRetry}
+                </Button>
+              </div>
+            )}
           </div>
         ) : null}
 
-        {copy && !media.length && (
+        {copy && !temArte && (
           <div className="grid w-full max-w-[420px] gap-1.5">
             <Button size="sm" loading={desenhando} disabled={desenhando || !jobId} onClick={desenhar}>
               <ImagePlusIcon />
@@ -738,7 +850,7 @@ export function EstudioPeca({ kit, contas, restantesIniciais, canUpload, inicial
             ))}
         </div>
 
-        {copy && media.length > 0 && jobId && (
+        {copy && temArte && jobId && (
           <div className="workspace-surface grid w-full max-w-[420px] gap-2 p-3">
             <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t.estudio.adaptTitle}</p>
             <div className="flex flex-wrap items-center gap-1.5">

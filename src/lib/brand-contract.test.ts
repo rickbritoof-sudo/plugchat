@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
-  CAMPANHA, CAMPANHA_PECAS, FIO_MAX, FORMATOS, aceitaVariosSlides, componivel, contratoMarca, formatoPorId, geraImagem, lerCopy, lerFio, marcaView, pedidoArte,
+  CAMPANHA, CAMPANHA_PECAS, FIO_MAX, FORMATOS, SLIDE_DIRECTION_MAX, SLIDE_IMAGE_MAX, aceitaVariosSlides, componivel, contratoMarca, formatoPorId, geraImagem, lerCopy, lerFio, marcaView, pedidoArte,
   pedidoCena, pedidoCopy, pedidoFio, publicavel, umaPeca, zonaDa,
   type BrandKitRow, type Marca,
 } from "./brand-contract"
@@ -192,6 +192,15 @@ describe("pedidos", () => {
     expect(p).toContain("no máximo 8 hashtags")
     expect(p).toContain("Pauta: sexta, pão quente às 6h")
   })
+
+  it("o de copy pede imagem e direção por slide com os tetos do contrato", () => {
+    const p = pedidoCopy(marca(), f, "sexta, pão quente às 6h", 3)
+    expect(p).toContain('"image":"o que a foto deste slide mostra"')
+    expect(p).toContain('"direction":"enquadramento, luz e ângulo da foto"')
+    expect(p).toContain(`image com no máximo ${SLIDE_IMAGE_MAX} caracteres`)
+    expect(p).toContain(`direction com no máximo ${SLIDE_DIRECTION_MAX}`)
+    expect(p).toContain("sem logotipo")
+  })
 })
 
 describe("lerCopy", () => {
@@ -236,6 +245,44 @@ describe("lerCopy", () => {
     expect(c?.slides).toHaveLength(3)
     expect(c?.slides[0].body).toHaveLength(300)
     expect(c?.hashtags).toHaveLength(8)
+  })
+
+  it("lê a imagem e a direção de cada slide", () => {
+    const comBrief = {
+      ...json,
+      slides: [
+        { ...json.slides[0], image: "pão de fermentação natural sobre a mesa", direction: "luz lateral de janela, close de 45°" },
+        { headline: "Café coado", body: "Do lado do forno." },
+      ],
+    }
+    const c = lerCopy(JSON.stringify(comBrief), 2)
+    expect(c?.slides[0].image).toBe("pão de fermentação natural sobre a mesa")
+    expect(c?.slides[0].direction).toBe("luz lateral de janela, close de 45°")
+    // A slide that did not bring the brief keeps the field absent, never an empty string.
+    expect(c?.slides[1]).not.toHaveProperty("image")
+    expect(c?.slides[1]).not.toHaveProperty("direction")
+  })
+
+  it("corta a imagem e a direção no teto e descarta o que não é texto", () => {
+    const exagerado = {
+      ...json,
+      slides: [{
+        ...json.slides[0],
+        image: "i".repeat(SLIDE_IMAGE_MAX + 200),
+        direction: "d".repeat(SLIDE_DIRECTION_MAX + 200),
+      }],
+    }
+    const c = lerCopy(JSON.stringify(exagerado), 1)
+    expect(c?.slides[0].image).toHaveLength(SLIDE_IMAGE_MAX)
+    expect(c?.slides[0].direction).toHaveLength(SLIDE_DIRECTION_MAX)
+
+    const lixo = {
+      ...json,
+      slides: [{ ...json.slides[0], image: { url: "x" }, direction: 42 }],
+    }
+    const d = lerCopy(JSON.stringify(lixo), 1)
+    expect(d?.slides[0]).not.toHaveProperty("image")
+    expect(d?.slides[0]).not.toHaveProperty("direction")
   })
 })
 
@@ -308,6 +355,18 @@ describe("fotos", () => {
     // A photo has no headline, so no safe zone and no format.
     expect(p).not.toContain("Zona segura")
     expect(p).not.toContain("Formato:")
+  })
+
+  it("o pedido de arte leva a direção do slide quando existe", () => {
+    const sem = pedidoArte(marca(), f, "pão quente", 1, 3)
+    expect(sem).toContain("Cena: pão quente")
+    expect(sem).not.toContain("Direção da foto:")
+
+    const com = pedidoArte(marca(), f, "pão quente", 2, 3, "luz lateral de janela, close de 45°")
+    expect(com).toContain("Cena: pão quente")
+    expect(com).toContain("Direção da foto: luz lateral de janela, close de 45°")
+    // A blank direction is the same as none: no empty label in the prompt.
+    expect(pedidoArte(marca(), f, "pão quente", 2, 3, "   ")).not.toContain("Direção da foto:")
   })
 
   it("cada variação pede um enquadramento diferente", () => {

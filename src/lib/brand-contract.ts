@@ -329,8 +329,23 @@ export function contratoMarca(m: Marca, f: Formato, opcoes: { slide?: number; to
   return linhas.filter((l): l is string => Boolean(l)).join("\n")
 }
 
-export type CopySlide = { headline: string; body: string; cta?: string }
+/**
+ * `image` and `direction` are the slide's own photo brief: what the shot shows and how it is
+ * framed. The art door asks once per slide now, so the model that writes the text also says
+ * what belongs behind it. Both are optional: a slide without them uses the job's idea.
+ */
+export type CopySlide = {
+  headline: string
+  body: string
+  cta?: string
+  image?: string
+  direction?: string
+}
 export type Copy = { headline: string; slides: CopySlide[]; caption: string; hashtags: string[] }
+
+/** Ceilings for the per-slide photo brief, read by `lerCopy` and by the art request. */
+export const SLIDE_IMAGE_MAX = 300
+export const SLIDE_DIRECTION_MAX = 200
 
 /**
  * The copy request. Strict JSON: an answer outside the shape is a failed job, not a guess.
@@ -345,9 +360,11 @@ export function pedidoCopy(m: Marca, f: Formato, ideia: string, slides: number):
     `Peças: ${slides} slide(s) em ${f.ratio}.`,
     "",
     "Responda em JSON estrito, sem markdown, neste formato:",
-    '{"headline":"título curto","slides":[{"headline":"título do slide","body":"1 a 2 frases","cta":"chamada curta ou vazio"}],"caption":"legenda do post","hashtags":["#a","#b"]}',
+    '{"headline":"título curto","slides":[{"headline":"título do slide","body":"1 a 2 frases","cta":"chamada curta ou vazio","image":"o que a foto deste slide mostra","direction":"enquadramento, luz e ângulo da foto"}],"caption":"legenda do post","hashtags":["#a","#b"]}',
     "Regras: headline com no máximo 60 caracteres; body com no máximo 180; legenda com no máximo 2000;",
     "no máximo 8 hashtags, cada uma começando com #; nada de emoji no headline;",
+    `image com no máximo ${SLIDE_IMAGE_MAX} caracteres e direction com no máximo ${SLIDE_DIRECTION_MAX};`,
+    "image e direction descrevem a foto de cada slide, sem texto, sem logotipo e sem pessoas em close;",
     "a legenda fala com uma pessoa, não com um público.",
   ].join("\n")
 }
@@ -388,11 +405,21 @@ export function pedidoCena(m: Marca, descricao: string, cena: string, variacao: 
  * there is no such thing as a garbled letter. The safe zone is repeated here because the
  * model composes the photo, and a face under the headline is a wasted shot.
  */
-export function pedidoArte(m: Marca, f: Formato, cena: string, slide: number, total: number): string {
+export function pedidoArte(
+  m: Marca,
+  f: Formato,
+  cena: string,
+  slide: number,
+  total: number,
+  direcao = "",
+): string {
+  const linhaDirecao = direcao.trim().slice(0, SLIDE_DIRECTION_MAX)
+  const cenaLimpa = cena.trim().slice(0, 600)
   return [
     contratoMarca(m, f, { slide, total }),
     "",
-    `Cena: ${cena}`,
+    `Cena: ${cenaLimpa}`,
+    ...(linhaDirecao ? [`Direção da foto: ${linhaDirecao}`] : []),
     "Fotografia ou ilustração editorial, sem letras, sem logotipo, sem marca d'água.",
     "Assunto centralizado, margem generosa nas bordas: a peça é recortada depois.",
   ].join("\n")
@@ -452,7 +479,13 @@ export function lerCopy(texto: string, slides: number): Copy | null {
     if (!titulo) continue
     const corpo = limpar(s.body, 300)
     const cta = limpar(s.cta, 40)
-    lidos.push(cta ? { headline: titulo, body: corpo, cta } : { headline: titulo, body: corpo })
+    const imagem = limpar(s.image, SLIDE_IMAGE_MAX)
+    const direcao = limpar(s.direction, SLIDE_DIRECTION_MAX)
+    const slide: CopySlide = { headline: titulo, body: corpo }
+    if (cta) slide.cta = cta
+    if (imagem) slide.image = imagem
+    if (direcao) slide.direction = direcao
+    lidos.push(slide)
   }
   if (!lidos.length) return null
 

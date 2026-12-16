@@ -70,6 +70,9 @@ export async function contaVesteMarca(db: Db, actor: Actor, accountId: string, b
   return Boolean(linha)
 }
 
+/** One slot per slide: a URL once generated, `null` while that slide's photo is pending. */
+export type Midia = (string | null)[]
+
 export type JobCriado = {
   id: string
   status: string
@@ -77,7 +80,7 @@ export type JobCriado = {
   idea: string
   slide_count: number
   copy: Copy | null
-  media: string[]
+  media: Midia
   error: string | null
   restantes: number
 }
@@ -87,6 +90,16 @@ export type JobView = Omit<JobCriado, "restantes"> & {
   ig_account_id: string
   post_id: string | null
   ajustes: Ajustes
+}
+
+/** JSONB media into one bounded slot per slide: non-empty string or null. */
+export function normalizarMidia(bruto: unknown, teto = 10): Midia {
+  if (!Array.isArray(bruto)) return []
+  const saida: Midia = []
+  for (const v of bruto.slice(0, teto)) {
+    saida.push(typeof v === "string" && v.trim() ? v.trim() : null)
+  }
+  return saida
 }
 
 const view = (r: {
@@ -100,7 +113,7 @@ const view = (r: {
   idea: r.idea,
   slide_count: Number(r.slide_count),
   copy: (r.copy as Copy | null) ?? null,
-  media: Array.isArray(r.media) ? (r.media as string[]) : [],
+  media: normalizarMidia(r.media),
   error: r.error,
   brand_kit_id: r.brand_kit_id,
   ig_account_id: r.ig_account_id,
@@ -335,7 +348,7 @@ export type JobResumo = {
   idea: string
   slide_count: number
   copy: Copy | null
-  media: string[]
+  media: Midia
   created_at: string
 }
 
@@ -367,7 +380,7 @@ export async function listarAdaptaveis(
       idea: l.idea,
       slide_count: Number(l.slide_count),
       copy: (l.copy as Copy | null) ?? null,
-      media: Array.isArray(l.media) ? (l.media as string[]) : [],
+      media: normalizarMidia(l.media),
       created_at: l.created_at instanceof Date ? l.created_at.toISOString() : String(l.created_at),
     })
     if (vistas.length >= Math.min(24, Math.max(1, Math.round(limite)))) break
@@ -417,8 +430,8 @@ export async function adaptarJob(
   }
 
   const copy = (origem.copy as Copy | null) ?? null
-  const media = Array.isArray(origem.media) ? (origem.media as string[]) : []
-  if (!copy || !copy.slides.length || !media.length) {
+  const media = normalizarMidia(origem.media)
+  if (!copy || !copy.slides.length || !media.some(Boolean)) {
     return { ok: false, status: 409, code: "not_ready", message: "the piece has no text or photo" }
   }
 
@@ -499,17 +512,32 @@ export async function marcarRascunho(db: Db, actor: Actor, id: string, postId: s
   return linhas.length > 0
 }
 
-export type ArteCriada = { media: string[]; status: string }
+/** Ceiling for one art call: four slides, two image calls in flight at once. */
+export const MAX_SLIDES_ARTE = 4
+const PARALELO_ARTE = 2
+
+/** 1 MB per slide photo, checked in the browser before compressing and again at the upload. */
+export const FOTO_SLIDE_MAX_BYTES = 1024 * 1024
+
+export type ArteCriada = {
+  /** One slot per slide: URL or null while that slide's photo is pending. */
+  media: Midia
+  status: string
+  /** 0-based slide indexes without their own photo; the screen falls back to `media[0]`. */
+  pendentes: number[]
+}
 
 /**
- * Asks the image door for the photo that will sit under the text. One photo per job: the
- * composer draws every slide's text over the same shot, so a carousel does not pay 30 s per
- * slide. The URL is kept in `media`; the browser loads it with CORS and draws the JPEG.
+ * One photo per slide, up to four slides, two image calls in flight. Each slide's copy may
+ * carry its own `image` brief and `direction`; a slide without them falls back to the job's
+ * idea. Slots persist as they land, so a partial failure keeps the URLs already paid for
+ * and leaves only the missing slides pending; a total failure goes back to `copy` without
+ * spending another piece from the monthly ceiling.
  *
- * The job is claimed before the door is called. A second tab gets `art_running` instead of a
- * second 30 s call, and a crash leaves the claim retryable after two minutes.
+ * The job is claimed before any door call. A second tab gets `art_running` instead of
+ * paying a second round of calls, and a crash leaves the claim retryable after two minutes.
  */
-export async function gerarArte(
+export async function gerarArtes(
   db: Db,
   actor: Actor,
   input: { id: string },
@@ -519,18 +547,16 @@ export async function gerarArte(
 
   const [job] = await db.query<{
     id: string; status: string; format: string; idea: string; copy: unknown
-    media: unknown; brand_kit_id: string
+    media: unknown; brand_kit_id: string; slide_count: number
   }>(
-    `select id, status, format, idea, copy, media, brand_kit_id
+    `select id, status, format, idea, copy, media, brand_kit_id, slide_count
      from generation_jobs where id = $1 and user_id = $2`,
     [id, actor.userId],
   )
   if (!job) return { ok: false, status: 404, code: "not_found", message: "job not found" }
 
-  const existente = Array.isArray(job.media) ? (job.media as string[]) : []
-  if (existente.length) return { ok: true, arte: { media: existente, status: job.status } }
-
-  if (!job.copy) {
+  const copy = (job.copy as Copy | null) ?? null
+  if (!copy || !copy.slides?.length) {
     return { ok: false, status: 409, code: "copy_required", message: "the job has no text yet" }
   }
 
@@ -540,13 +566,20 @@ export async function gerarArte(
     return { ok: false, status: 400, code: "no_art", message: "this format has no canvas" }
   }
 
+  const n = Math.max(1, Math.min(MAX_SLIDES_ARTE, Number(job.slide_count) || 1, copy.slides.length))
+  const existente = normalizarMidia(job.media)
+  const urls: Midia = Array.from({ length: n }, (_, i) => existente[i] ?? null)
+
+  if (urls.every((u): u is string => Boolean(u))) {
+    return { ok: true, arte: { media: urls, status: job.status, pendentes: [] } }
+  }
+
   const kit = await kitDaMarca(db, actor, job.brand_kit_id)
   if (!kit) return { ok: false, status: 404, code: "not_found", message: "brand not found" }
 
   const reivindicado = await db.query<{ id: string }>(
     `update generation_jobs set status = 'art', error = null
      where id = $1 and user_id = $2
-       and jsonb_array_length(media) = 0
        and (status in ('copy', 'failed') or (status = 'art' and updated_at < now() - interval '2 minutes'))
      returning id`,
     [id, actor.userId],
@@ -556,20 +589,45 @@ export async function gerarArte(
   }
 
   const marca = marcaView(kit)
-  const pedido = pedidoArte(marca, formato, job.idea, 1, 1)
+  const faltam = urls.map((u, i) => (u ? -1 : i)).filter((i) => i >= 0)
+  let cursor = 0
+  let ultimoErro = ""
+  let ultimoPedido = ""
+  const pendentesAgora = () => urls.map((u, i) => (u ? -1 : i)).filter((i) => i >= 0)
 
-  try {
-    const url = await deps.portas.imagem(pedido)
+  const persistir = async (status: string, erro: string | null) => {
     await db.query(
-      `update generation_jobs set status = 'art', media = $3, prompt = $4, error = null
+      `update generation_jobs set status = $3, media = $4, prompt = $5, error = $6
        where id = $1 and user_id = $2`,
-      [id, actor.userId, JSON.stringify([url]), pedido],
+      [id, actor.userId, status, JSON.stringify(urls), ultimoPedido || null, erro],
     )
-    return { ok: true, arte: { media: [url], status: "art" } }
-  } catch (e) {
-    const mensagem = String((e as Error).message ?? e).slice(0, 500)
-    // A failed photo does not throw away the text: the job goes back to 'copy' so the
-    // owner can retry without paying another piece from the monthly ceiling.
+  }
+
+  const trabalhar = async () => {
+    for (;;) {
+      const idx = faltam[cursor++]
+      if (idx === undefined) return
+      const slide = copy.slides[idx]
+      const cena = (slide?.image ?? "").trim() || job.idea
+      const pedido = pedidoArte(marca, formato, cena, idx + 1, n, slide?.direction ?? "")
+      ultimoPedido = pedido
+      try {
+        const url = (await deps.portas.imagem(pedido)).trim()
+        if (!url) throw new Error("the image door returned an empty URL")
+        urls[idx] = url
+        // Persist each landing slot: a crash mid-carousel keeps the photos already paid for.
+        await persistir("art", null)
+      } catch (e) {
+        ultimoErro = String((e as Error).message ?? e).slice(0, 500)
+      }
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(PARALELO_ARTE, faltam.length) }, trabalhar))
+
+  const ainda = pendentesAgora()
+  if (!urls.some(Boolean)) {
+    const mensagem = ultimoErro || "the image door failed"
     await db.query(
       `update generation_jobs set status = 'copy', media = '[]'::jsonb, error = $3
        where id = $1 and user_id = $2`,
@@ -577,6 +635,69 @@ export async function gerarArte(
     )
     return { ok: false, status: 502, code: "door_failed", message: mensagem }
   }
+  if (ainda.length) {
+    const mensagem = `slides sem foto: ${ainda.map((i) => i + 1).join(", ")}${ultimoErro ? ` — ${ultimoErro}` : ""}`.slice(0, 500)
+    await persistir("copy", mensagem)
+    return { ok: true, arte: { media: urls, status: "copy", pendentes: ainda } }
+  }
+  await persistir("art", null)
+  return { ok: true, arte: { media: urls, status: "art", pendentes: [] } }
+}
+
+const ROTA_FOTO_SLIDE = /^\/api\/estudio\/doc-imagem\/[0-9a-f-]{36}$/i
+
+/**
+ * A photo the owner uploaded for one slide. The bytes already went through the browser's
+ * 1 MB compression and `/api/estudio/doc-imagem`; here only the route URL of our own store
+ * is accepted, so `media` can never point at a foreign address.
+ */
+export async function salvarFotoSlide(
+  db: Db,
+  actor: Actor,
+  input: { id: string; indice: number; url: string },
+): Promise<{ ok: true; arte: ArteCriada } | EstudioError> {
+  const id = String(input.id ?? "").slice(0, 40)
+  const indice = Number(input.indice)
+  const url = String(input.url ?? "").trim().slice(0, 120)
+  if (!Number.isInteger(indice) || indice < 0 || indice >= MAX_SLIDES_ARTE) {
+    return { ok: false, status: 400, code: "bad_index", message: "slide index out of range" }
+  }
+  if (!ROTA_FOTO_SLIDE.test(url)) {
+    return { ok: false, status: 400, code: "bad_url", message: "photo must come from the studio image store" }
+  }
+
+  const [job] = await db.query<{
+    status: string; format: string; copy: unknown; media: unknown; slide_count: number
+  }>(
+    `select status, format, copy, media, slide_count
+     from generation_jobs where id = $1 and user_id = $2`,
+    [id, actor.userId],
+  )
+  if (!job) return { ok: false, status: 404, code: "not_found", message: "job not found" }
+
+  const formato = formatoPorId(job.format)
+  if (!formato || !componivel(formato)) {
+    return { ok: false, status: 400, code: "no_art", message: "this format has no canvas" }
+  }
+  const copy = (job.copy as Copy | null) ?? null
+  if (!copy || !copy.slides?.length) {
+    return { ok: false, status: 409, code: "copy_required", message: "the job has no text yet" }
+  }
+  const n = Math.max(1, Math.min(MAX_SLIDES_ARTE, Number(job.slide_count) || 1, copy.slides.length))
+  if (indice >= n) {
+    return { ok: false, status: 400, code: "bad_index", message: "slide index out of range" }
+  }
+
+  const urls = normalizarMidia(job.media)
+  while (urls.length < n) urls.push(null)
+  urls[indice] = url
+  const ainda = urls.slice(0, n).map((u, i) => (u ? -1 : i)).filter((i) => i >= 0)
+  const status = job.status === "ready" ? "ready" : ainda.length ? "copy" : "art"
+  await db.query(
+    `update generation_jobs set status = $3, media = $4 where id = $1 and user_id = $2`,
+    [id, actor.userId, status, JSON.stringify(urls)],
+  )
+  return { ok: true, arte: { media: urls, status, pendentes: ainda } }
 }
 
 /** The formats the studio offers, in the order the pill selector shows them. */

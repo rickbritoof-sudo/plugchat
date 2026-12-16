@@ -439,14 +439,32 @@ export async function compor(pedido: Pedido): Promise<Blob> {
   })
 }
 
-/** One JPEG per slide, in order. A carousel is the same drawing repeated with other text. */
+/**
+ * One JPEG per slide, in order. Each slide draws over its own photo (`midias[i]`); a slot
+ * still pending - or a single-photo job - falls back to the first usable photo, never to an
+ * empty canvas.
+ */
+/**
+ * The photo one slide draws over: its own slot when filled, otherwise the first usable photo
+ * in the list. A pending slot - or a job saved before per-slide photos - never renders empty.
+ */
+export function fotoDoSlide(midias: readonly (string | null)[] | undefined, indice: number): string | null {
+  const propria = midias?.[indice]
+  if (typeof propria === "string" && propria.trim()) return propria
+  const primeira = midias?.find((m): m is string => typeof m === "string" && Boolean(m.trim()))
+  return primeira ?? null
+}
+
 export async function comporTodas(
   slides: CopySlide[],
   resto: Omit<Pedido, "slide">,
+  midias?: readonly (string | null)[],
 ): Promise<File[]> {
+  const primeira = midias?.find((m): m is string => Boolean(m)) ?? resto.foto
   const arquivos: File[] = []
   for (const [i, slide] of slides.entries()) {
-    const blob = await compor({ ...resto, slide })
+    const foto = fotoDoSlide(midias, i) ?? primeira
+    const blob = await compor({ ...resto, slide, foto })
     arquivos.push(new File([blob], `peca-${resto.formato.id}-${i + 1}.jpg`, { type: "image/jpeg" }))
   }
   return arquivos

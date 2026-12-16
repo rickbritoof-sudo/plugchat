@@ -15,7 +15,7 @@ import { Label } from "@/components/ui/label"
 import { useT } from "@/components/i18n"
 import { CAMPANHA_PECAS, FORMATOS, type Marca } from "@/lib/brand-contract"
 import { fmt } from "@/lib/i18n/locale"
-import type { JobCriado } from "@/server/estudio/jobs"
+import type { JobCriado, Midia } from "@/server/estudio/jobs"
 import { criarCampanhaAction, gerarArteAction } from "../acoes"
 import { PecaCanvas, Preview, nomeDoArquivo } from "../estudio-peca"
 
@@ -28,7 +28,7 @@ export function EstudioCampanha({ kit, contaId, restantesIniciais, ideiaInicial 
   const { t } = useT()
   const [ideia, setIdeia] = useState(ideiaInicial)
   const [jobs, setJobs] = useState<JobCriado[]>([])
-  const [artes, setArtes] = useState<Record<string, string[]>>({})
+  const [artes, setArtes] = useState<Record<string, Midia>>({})
   const [falhas, setFalhas] = useState<string[]>([])
   const [restantes, setRestantes] = useState(restantesIniciais)
   const [pending, start] = useTransition()
@@ -53,7 +53,7 @@ export function EstudioCampanha({ kit, contaId, restantesIniciais, ideiaInicial 
   const desenharTodas = () =>
     startArte(async () => {
       const respostas = await Promise.allSettled(jobs.map((j) => gerarArteAction({ jobId: j.id })))
-      const novas: Record<string, string[]> = {}
+      const novas: Record<string, Midia> = {}
       let falhou = 0
       respostas.forEach((r, i) => {
         if (r.status === "fulfilled" && r.value.ok) novas[jobs[i].id] = r.value.media
@@ -66,7 +66,7 @@ export function EstudioCampanha({ kit, contaId, restantesIniciais, ideiaInicial 
 
   const baixar = (job: JobCriado) =>
     startBaixar(async () => {
-      const foto = artes[job.id]?.[0]
+      const foto = artes[job.id]?.[0] ?? null
       if (!job.copy || !foto) return
       try {
         const { compor } = await import("@/lib/estudio/compose")
@@ -142,7 +142,7 @@ export function EstudioCampanha({ kit, contaId, restantesIniciais, ideiaInicial 
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] items-start gap-4">
           {jobs.map((job) => {
             const formato = FORMATOS[job.format] ?? FORMATOS["feed-4x5"]
-            const foto = artes[job.id]?.[0]
+            const foto = artes[job.id]?.[0] ?? null
             const slide = job.copy?.slides[0]
             return (
               <article key={job.id} className="workspace-surface grid gap-3 p-3">
