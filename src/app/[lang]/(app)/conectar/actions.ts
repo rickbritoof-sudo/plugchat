@@ -9,6 +9,9 @@ import type { Actor } from "@/server/coordinator-agents"
 import { approveAutoReply, disableAutoReply } from "@/server/threads-auto"
 import { approveTrigger, createTrigger, deleteTrigger, disableTrigger } from "@/server/threads-triggers"
 import { connectWhatsAppNumber, disconnectWhatsAppNumber } from "@/server/whatsapp/numbers"
+import { disconnectIntegrationAccount } from "@/server/integrations"
+import { publishIntegrationPost } from "@/server/integration-publish"
+import { fmt } from "@/lib/i18n/locale"
 import { validTimezone } from "@/server/setup"
 
 export type IgAppState = { ok?: boolean; error?: string; field?: "appId" | "appSecret" | "configId" }
@@ -81,6 +84,59 @@ export async function connectWhatsAppNumberAction(form: FormData): Promise<void>
   if (form.get("disconnect")) await disconnectWhatsAppNumber(db, user.id, phone)
   else await connectWhatsAppNumber(db, user.id, phone, await secrets.tokenEncKey())
   refresh()
+}
+
+/** Disconnects a LinkedIn or Google Business Profile account: deletes the row and its sealed tokens. */
+export async function disconnectIntegrationAction(form: FormData): Promise<void> {
+  const user = await requireUser()
+  const provider = String(form.get("provider") ?? "")
+  if (provider !== "linkedin" && provider !== "gmb") return
+  const id = String(form.get("id") ?? "")
+  await disconnectIntegrationAccount(await getDb(), user.id, id, provider)
+  refresh()
+}
+
+export type PublishIntegrationState = { ok?: boolean; error?: string }
+
+/** GMB wants a language tag; the panel's locale is enough for the text it publishes. */
+const GMB_LANGUAGE: Record<string, string> = { es: "es", en: "en", pt: "pt-BR" }
+
+/**
+ * Publishes through a connected LinkedIn profile or Google Business Profile location.
+ * The account is read again inside publishIntegrationPost, so a forged account id from
+ * the form finds nothing: the query is scoped by the logged-in owner.
+ */
+export async function publishIntegrationPostAction(_prev: PublishIntegrationState, form: FormData): Promise<PublishIntegrationState> {
+  const user = await requireUser()
+  const { locale, t: all } = await getActionT()
+  const provider = String(form.get("provider") ?? "")
+  const t = provider === "gmb" ? all.gmb : all.linkedin
+  const result = await publishIntegrationPost({
+    db: await getDb(),
+    userId: user.id,
+    accountId: String(form.get("accountId") ?? "").slice(0, 40),
+    body: String(form.get("body") ?? ""),
+    linkUrl: String(form.get("linkUrl") ?? ""),
+    mediaUrl: String(form.get("mediaUrl") ?? ""),
+    language: GMB_LANGUAGE[locale] ?? "en",
+    encKey: await secrets.tokenEncKey(),
+  })
+  if (result.ok) {
+    refresh()
+    return { ok: true }
+  }
+  switch (result.error) {
+    case "empty":
+      return { error: t.errEmpty }
+    case "tooLong":
+      return { error: fmt(t.errTooLong, { n: result.detail ?? "" }) }
+    case "image":
+      return { error: t.errImage }
+    case "expired":
+      return { error: t.errExpired }
+    default:
+      return { error: result.detail ? fmt(t.errProviderDetail, { detail: result.detail }) : t.errProvider }
+  }
 }
 
 export type ThreadsAppState = { ok?: boolean; error?: string; field?: "appId" | "appSecret" }

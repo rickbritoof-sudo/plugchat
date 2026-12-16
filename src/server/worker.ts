@@ -27,6 +27,8 @@ import { publisherFor } from "./instagram-publish"
 import { facebookPublisher } from "./facebook-publish"
 import { runScheduledPosts } from "./posts-schedule"
 import { resendMailer, runEmailQueue } from "./email"
+import { refreshIntegrationTokens } from "./integrations"
+import { refreshIntegrationMetrics } from "./integration-publish"
 
 type WorkerState = { started: boolean; busy: boolean; lastExpire: number; lastRefresh: number }
 const g = globalThis as unknown as { __worker?: WorkerState; __boot?: Promise<void> }
@@ -126,6 +128,9 @@ export async function runCycle(opts: { expire?: boolean; refresh?: boolean } = {
   if (opts.refresh) {
     await refreshTokens()
     await refreshThreadsTokens()
+    await refreshIntegrationTokens({ db: d.db, encKey: d.encKey, log }).catch((e) => log("integration token renewal failed", String(e)))
+    // likes/comments of recent LinkedIn posts and 30-day performance of GMB locations
+    await refreshIntegrationMetrics({ db: d.db, encKey: d.encKey, log }).catch((e) => log("integration metrics failed", String(e)))
   }
   return { processed, expired }
 }

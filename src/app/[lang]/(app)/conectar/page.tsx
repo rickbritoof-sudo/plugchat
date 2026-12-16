@@ -4,7 +4,7 @@ import { ArrowRightIcon, AtSignIcon, CheckIcon, ChevronDownIcon, ExternalLinkIco
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ChannelBadge, FacebookGlyph, InstagramGlyph, WhatsAppGlyph } from "@/components/mc/channel-icons"
+import { ChannelBadge, FacebookGlyph, GoogleBusinessGlyph, InstagramGlyph, LinkedInGlyph, WhatsAppGlyph } from "@/components/mc/channel-icons"
 import { AccountDirectory } from "@/components/mc/account-picker"
 import { Banner } from "@/components/mc/feedback"
 import { Page, PageHeader } from "@/components/mc/page-header"
@@ -28,6 +28,9 @@ import { ConnectSuccess } from "./connect-success"
 import { ResubscribeButton } from "./resubscribe-button"
 import { WhatsAppCard } from "./whatsapp-card"
 import { ThreadsCard } from "./threads-card"
+import { LinkedInCard } from "./linkedin-card"
+import { GmbCard } from "./gmb-card"
+import { listIntegrationAccounts } from "@/server/integrations"
 import { AccountAgentSelect } from "../atendente/agents"
 import { listAgents } from "@/server/ai/agents"
 import { getDb } from "@/server/db"
@@ -36,11 +39,22 @@ export const generateMetadata = pageTitle((t) => t.conectar.title)
 
 type T = Messages["conectar"]
 
-const errors = (t: T, f: Messages["facebook"], th: Messages["threads"]): Record<string, string> => ({
+const errors = (t: T, f: Messages["facebook"], th: Messages["threads"], li: Messages["linkedin"], gb: Messages["gmb"]): Record<string, string> => ({
   thconfig: th.errConfig,
   thdenied: th.errDenied,
   thexchange: th.errExchange,
   thtaken: th.errTaken,
+  liconfig: li.errConfig,
+  lidenied: li.errDenied,
+  listate: li.errState,
+  liexchange: li.errExchange,
+  litaken: li.errTaken,
+  gbconfig: gb.errConfig,
+  gbdenied: gb.errDenied,
+  gbstate: gb.errState,
+  gbexchange: gb.errExchange,
+  gbtaken: gb.errTaken,
+  gbnolocations: gb.errNoLocations,
   denied: t.errDenied,
   state: t.errState,
   exchange: t.errExchange,
@@ -69,6 +83,20 @@ async function Banners({ searchParams }: { searchParams: PageProps<"/[lang]/cone
       </Banner>
     )
   }
+  if (sp.connected === "linkedin") {
+    return (
+      <Banner tone="success" title={all.linkedin.connectedTitle}>
+        {all.linkedin.connectedText}
+      </Banner>
+    )
+  }
+  if (sp.connected === "gmb") {
+    return (
+      <Banner tone="success" title={all.gmb.connectedTitle}>
+        {all.gmb.connectedText}
+      </Banner>
+    )
+  }
   if (sp.connected) {
     const user = await requireUser()
     const accounts = await listAccounts(user.id)
@@ -82,21 +110,28 @@ async function Banners({ searchParams }: { searchParams: PageProps<"/[lang]/cone
       />
     )
   }
-  const err = typeof sp.error === "string" ? errors(t, all.facebook, all.threads)[sp.error] : undefined
+  const err = typeof sp.error === "string" ? errors(t, all.facebook, all.threads, all.linkedin, all.gmb)[sp.error] : undefined
   if (err) {
     // Threads: say which step failed and what Meta answered (never a token: it is cleaned before it reaches the URL)
-    const detail = sp.error === "thexchange" && typeof sp.detail === "string" ? sp.detail.slice(0, 220) : ""
+    const providerError = sp.error === "thexchange" || sp.error === "liexchange" || sp.error === "gbexchange"
+    const detail = providerError && typeof sp.detail === "string" ? sp.detail.slice(0, 220) : ""
     // Meta often fails the token swap with "requires threads_basic / app review / Threads testers":
     // that is a permission problem, not a wrong secret, so it gets its own instruction.
     const permission = /requires the threads_|app review|Threads testers/i.test(detail)
-    const step = sp.error === "thexchange" && typeof sp.step === "string"
-      ? (permission ? all.threads.stepPermission : ({ code: all.threads.stepCode, long_token: all.threads.stepLong, profile: all.threads.stepProfile } as Record<string, string>)[sp.step])
-      : undefined
+    let step: string | undefined
+    if (sp.error === "thexchange" && typeof sp.step === "string") {
+      step = permission ? all.threads.stepPermission : ({ code: all.threads.stepCode, long_token: all.threads.stepLong, profile: all.threads.stepProfile } as Record<string, string>)[sp.step]
+    } else if (sp.error === "liexchange" && typeof sp.step === "string") {
+      step = sp.step === "code" ? all.linkedin.stepCode : all.linkedin.stepProfile
+    } else if (sp.error === "gbexchange" && typeof sp.step === "string") {
+      step = sp.step === "code" ? all.gmb.stepCode : all.gmb.stepLocations
+    }
+    const detailLabel = sp.error === "liexchange" ? all.linkedin.detailLabel : sp.error === "gbexchange" ? all.gmb.detailLabel : all.threads.metaSaid
     return (
       <Banner tone="danger" title={t.failedTitle}>
         {err}
         {step && <span className="mt-1 block text-sm">{step}</span>}
-        {detail && <span className="mt-1 block text-xs text-muted-foreground">{all.threads.metaSaid}: {detail}</span>}
+        {detail && <span className="mt-1 block text-xs text-muted-foreground">{detailLabel}: {detail}</span>}
       </Banner>
     )
   }
@@ -110,7 +145,7 @@ async function Banners({ searchParams }: { searchParams: PageProps<"/[lang]/cone
   return null
 }
 
-type Platform = AccountRow["platform"]
+type Platform = AccountRow["platform"] | "linkedin" | "gmb"
 type ConnectionParams = Awaited<PageProps<"/[lang]/conectar">["searchParams"]>
 
 const NETWORKS = [
@@ -118,6 +153,8 @@ const NETWORKS = [
   { id: "facebook", label: "Facebook", icon: FacebookGlyph },
   { id: "whatsapp", label: "WhatsApp", icon: WhatsAppGlyph },
   { id: "threads", label: "Threads", icon: AtSignIcon },
+  { id: "linkedin", label: "LinkedIn", icon: LinkedInGlyph },
+  { id: "gmb", label: "Google Meu Negócio", icon: GoogleBusinessGlyph },
 ] as const
 
 function selectedNetwork(params: ConnectionParams): Platform {
@@ -126,6 +163,8 @@ function selectedNetwork(params: ConnectionParams): Platform {
   const error = typeof params.error === "string" ? params.error : ""
   if (params.threadsAccount || params.connected === "threads" || error.startsWith("th")) return "threads"
   if (params.connected === "facebook" || (error.startsWith("fb") && error !== "fbsubscribe")) return "facebook"
+  if (params.connected === "linkedin" || error.startsWith("li")) return "linkedin"
+  if (params.connected === "gmb" || error.startsWith("gb")) return "gmb"
   return "instagram"
 }
 
@@ -250,14 +289,21 @@ async function MetaChannel({ platform, accounts, userId, all }: {
 
 async function Channels({ searchParams }: { searchParams: PageProps<"/[lang]/conectar">["searchParams"] }) {
   const user = await requireUser()
-  const [accounts, { locale, t: all }, params] = await Promise.all([listAccounts(user.id), getT(), searchParams])
+  const [accounts, integrations, { locale, t: all }, params] = await Promise.all([
+    listAccounts(user.id),
+    getDb().then((db) => listIntegrationAccounts(db, user.id)),
+    getT(),
+    searchParams,
+  ])
   const t = all.conectar
   const active = selectedNetwork(params)
   return (
     <div className="grid min-w-0 items-start gap-3 lg:grid-cols-[12rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,1fr)]">
       <nav aria-label={t.channels} className="grid min-w-0 grid-cols-2 gap-1 rounded-xl border border-border bg-card p-1.5 lg:grid-cols-1">
         {NETWORKS.map(({ id, label, icon: Icon }) => {
-          const count = accounts.filter((account) => account.platform === id && account.status !== "disconnected").length
+          const count = id === "linkedin" || id === "gmb"
+            ? integrations.filter((account) => account.provider === id).length
+            : accounts.filter((account) => account.platform === id && account.status !== "disconnected").length
           return (
             <Link
               key={id}
@@ -279,7 +325,11 @@ async function Channels({ searchParams }: { searchParams: PageProps<"/[lang]/con
         })}
       </nav>
       <div className="min-w-0">
-        {active === "whatsapp" ? (
+        {active === "linkedin" ? (
+          <LinkedInCard origin={env.publicUrl()} />
+        ) : active === "gmb" ? (
+          <GmbCard origin={env.publicUrl()} />
+        ) : active === "whatsapp" ? (
           <WhatsAppCard origin={env.publicUrl()} />
         ) : active === "threads" ? (
           <ThreadsCard origin={env.publicUrl()} searchParams={searchParams} />

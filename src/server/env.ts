@@ -21,4 +21,11 @@ export const env = {
   coordinatorSecret: () => process.env.PLUGCHAT_COORDINATOR_SECRET?.trim() || undefined,
   /** Instagram token pasted by hand, without OAuth. */
   igAccessToken: () => process.env.IG_ACCESS_TOKEN?.trim() || undefined,
+  /** LinkedIn OAuth app (developers.linkedin.com). */
+  linkedinClientId: () => process.env.LINKEDIN_CLIENT_ID?.trim() || undefined,
+  linkedinClientSecret: () => process.env.LINKEDIN_CLIENT_SECRET?.trim() || undefined,
+  /** Google Business Profile (Google Meu Negócio) OAuth app. */
+  gmbClientId: () => process.env.GMB_CLIENT_ID?.trim() || undefined,
+  gmbClientSecret: () => process.env.GMB_CLIENT_SECRET?.trim() || undefined,
+  gmbRedirectUri: () => process.env.GMB_REDIRECT_URI?.trim() || undefined,
 }

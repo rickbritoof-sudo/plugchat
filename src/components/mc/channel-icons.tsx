@@ -44,6 +44,24 @@ export function WhatsAppGlyph({ className }: { className?: string }) {
   )
 }
 
+export function LinkedInGlyph({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
+      <path d="M4.9 3.5a2.4 2.4 0 1 1 0 4.8 2.4 2.4 0 0 1 0-4.8zM3 9.4h3.8V20H3V9.4zm6.2 0H13v1.5h.05c.5-.95 1.75-1.95 3.6-1.95 3.85 0 4.55 2.5 4.55 5.75V20h-3.8v-4.65c0-1.1-.02-2.55-1.6-2.55-1.6 0-1.85 1.25-1.85 2.5V20H9.2V9.4z" />
+    </svg>
+  )
+}
+
+export function GoogleBusinessGlyph({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <path d="M3 9l1.5-5h15L21 9" />
+      <path d="M4 9v11h16V9" />
+      <path d="M9 20v-6h6v6" />
+    </svg>
+  )
+}
+
 /** Small square with the channel icon and its color, for the channel cards. */
 export function ChannelBadge({ channel, className }: { channel: "instagram" | "facebook" | "tiktok" | "whatsapp" | "threads"; className?: string }) {
   const Icon = channel === "instagram" ? InstagramGlyph : channel === "facebook" ? FacebookGlyph : channel === "whatsapp" ? WhatsAppGlyph : channel === "threads" ? ThreadsGlyph : TikTokGlyph
