@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { migrate, openDb, type Db } from "../db"
 import type { Actor } from "../coordinator-agents"
 import { createBrandKit, linkBrandAccounts } from "../brand-kits"
+import { comporSlide, criarCamada } from "@/lib/estudio/doc/camadas"
 import {
   baixarImagemParaDoc, criarImagemDoc, lerImagemDoc, LIMITE_IMAGEM_DOC, urlDaImagem,
 } from "./imagens"
@@ -392,6 +393,105 @@ describe("editor do estúdio (servidor)", () => {
 
     const ruim = await redimensionarDoc(db, actor, { jobId: criado.job.id, format: "nada" })
     expect(!ruim.ok && ruim.status).toBe(400)
+  })
+
+  it("editor salva lista completa: duplicar, reordenar e remover atualiza estudio_docs e preserva camadas", async () => {
+    const p = porta({ texto: [PLANO_2] })
+    const criado = await criarJobEditor(db, actor, base(), p.deps)
+    if (!criado.ok) throw new Error(criado.message)
+    const pronto = await executarSlidesJob(db, actor, criado.job.id, p.deps)
+    if (!pronto.ok) throw new Error(pronto.message)
+    const s0 = pronto.job.doc.slides[0].slide!
+    const s1 = pronto.job.doc.slides[1].slide!
+
+    const camada = criarCamada("texto", s0.width, s0.height, { texto: "Camada nova" })
+    const comCamada = comporSlide({ ...s0, camadas: [camada], fundoCor: "#112233" })
+    expect(comCamada.camadas).toHaveLength(1)
+    expect(comCamada.markup).toContain(`data-camada="${camada.id}"`)
+
+    const tri = await salvarDoc(db, actor, { jobId: criado.job.id, slides: [comCamada, s1, comCamada] })
+    if (!tri.ok) throw new Error(tri.message)
+    expect(tri.job.doc.slides.map((s) => s.number)).toEqual([1, 2, 3])
+    expect(tri.job.slide_count).toBe(3)
+    expect(tri.job.doc.slides[0].slide?.camadas?.[0].id).toBe(camada.id)
+    expect(tri.job.doc.slides[0].slide?.fundoCor).toBe("#112233")
+    expect(tri.job.doc.slides[0].slide?.markup).toContain(`data-camada="${camada.id}"`)
+    expect(tri.job.doc.slides[1].template).toBe("fim-chamada")
+
+    const docs3 = await db.query<{ slide_index: number; doc: { markup: string } | string }>(
+      `select slide_index, doc from estudio_docs where job_id = $1 order by slide_index`, [criado.job.id],
+    )
+    expect(docs3.map((d) => d.slide_index)).toEqual([0, 1, 2])
+    const doc0 = typeof docs3[0].doc === "string" ? JSON.parse(docs3[0].doc) : docs3[0].doc
+    expect(doc0.markup).toContain(`data-camada="${camada.id}"`)
+
+    const reordenado = await salvarDoc(db, actor, { jobId: criado.job.id, slides: [s1, comCamada] })
+    if (!reordenado.ok) throw new Error(reordenado.message)
+    expect(reordenado.job.doc.slides.map((s) => s.template)).toEqual(["fim-chamada", "capa-lista"])
+    expect(reordenado.job.doc.slides[1].slide?.camadas?.[0].id).toBe(camada.id)
+    expect(reordenado.job.slide_count).toBe(2)
+    const docs2 = await db.query<{ slide_index: number }>(
+      `select slide_index from estudio_docs where job_id = $1 order by slide_index`, [criado.job.id],
+    )
+    expect(docs2.map((d) => d.slide_index)).toEqual([0, 1])
+
+    const lido = await lerDocJob(db, actor, criado.job.id)
+    expect(lido?.doc.slides[1].slide?.camadas?.[0].id).toBe(camada.id)
+    expect(await usadasNoMes(db, conta)).toBe(1)
+  })
+
+  it("editor recusa mais de um slide em formato de peca unica", async () => {
+    const p = porta({ texto: [planoDe([capa()])] })
+    const criado = await criarJobEditor(db, actor, base({ format: "feed-1x1", slideCount: 1 }), p.deps)
+    if (!criado.ok) throw new Error(criado.message)
+    const pronto = await executarSlidesJob(db, actor, criado.job.id, p.deps)
+    if (!pronto.ok) throw new Error(pronto.message)
+    const slide = pronto.job.doc.slides[0].slide!
+    expect(slide.width).toBe(1080)
+    expect(slide.height).toBe(1080)
+
+    const dois = await salvarDoc(db, actor, { jobId: criado.job.id, slides: [slide, slide] })
+    expect(!dois.ok && dois.code).toBe("bad_slides")
+
+    const camada = criarCamada("circulo", slide.width, slide.height)
+    const um = await salvarDoc(db, actor, {
+      jobId: criado.job.id, slides: [comporSlide({ ...slide, camadas: [camada] })],
+    })
+    expect(um.ok).toBe(true)
+    if (!um.ok) return
+    expect(um.job.doc.slides).toHaveLength(1)
+    expect(um.job.doc.slides[0].slide?.camadas?.[0].id).toBe(camada.id)
+  })
+
+  it("redimensionar preserva camadas escaladas e fundo proprio", async () => {
+    const p = porta({ texto: [PLANO_2] })
+    const criado = await criarJobEditor(db, actor, base(), p.deps)
+    if (!criado.ok) throw new Error(criado.message)
+    const pronto = await executarSlidesJob(db, actor, criado.job.id, p.deps)
+    if (!pronto.ok) throw new Error(pronto.message)
+    const s0 = pronto.job.doc.slides[0].slide!
+    const camada = criarCamada("texto", s0.width, s0.height, { texto: "Marca d'agua" })
+    const salvo = await salvarDoc(db, actor, {
+      jobId: criado.job.id,
+      slides: [comporSlide({ ...s0, camadas: [camada], fundoCor: "#112233" }), pronto.job.doc.slides[1].slide!],
+    })
+    if (!salvo.ok) throw new Error(salvo.message)
+
+    const r = await redimensionarDoc(db, actor, { jobId: criado.job.id, format: "feed-1x1" })
+    if (!r.ok) throw new Error(r.message)
+    const novo = r.job.doc.slides[0].slide!
+    expect(novo.width).toBe(1080)
+    expect(novo.height).toBe(1080)
+    expect(novo.camadas).toHaveLength(1)
+    expect(novo.camadas?.[0].id).toBe(camada.id)
+    expect(novo.camadas?.[0].y).toBeLessThan(camada.y)
+    expect(novo.fundoCor).toBe("#112233")
+    expect(novo.markup).toContain("background:#112233")
+    expect(novo.markup).toContain(`data-camada="${camada.id}"`)
+    expect(novo.markup).toContain("bc-tpl-capa-lista")
+
+    const relido = await lerDocJob(db, actor, criado.job.id)
+    expect(relido?.doc.slides[0].slide?.camadas?.[0].id).toBe(camada.id)
   })
 
   it("modo zero: copy, uma imagem por slide salva em bytea e media com rota privada", async () => {

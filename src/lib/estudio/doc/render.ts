@@ -132,6 +132,9 @@ export type DocHtmlOpts = {
   fontesCss?: string
 }
 
+/** The fields every renderer needs; a stored slide JSON or a freshly built DocSlide both fit. */
+export type SlideRenderavel = Pick<DocSlide, "markup" | "css" | "fonts" | "width" | "height"> & { sharedCss?: string }
+
 export type HtmlSlideParts = {
   markup: string
   css: string
@@ -173,9 +176,9 @@ function fecharVazias(markup: string): string {
  * image and drawing it into a canvas is what turns a slide into PNG/JPEG without a server
  * rasteriser. The CSS is wrapped in CDATA so `>` child selectors stay valid XML.
  */
-export function svgDoDoc(doc: DocSlide, opts: DocHtmlOpts = {}): string {
+export function svgDoDoc(doc: SlideRenderavel, opts: DocHtmlOpts = {}): string {
   const fontes = typeof opts.fontesCss === "string" ? opts.fontesCss : ""
-  const css = `${fontes}${doc.sharedCss}${doc.css}`.replace(/\]\]>/g, "")
+  const css = `${fontes}${doc.sharedCss ?? ""}${doc.css}`.replace(/\]\]>/g, "")
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${doc.width}" height="${doc.height}" viewBox="0 0 ${doc.width} ${doc.height}">`,
     `<foreignObject x="0" y="0" width="${doc.width}" height="${doc.height}">`,
@@ -287,7 +290,7 @@ export async function inlinarImagens(markup: string): Promise<string> {
 }
 
 /** Browser only: rasterises one slide to a canvas at the document's exact pixel size. */
-export async function docParaCanvas(doc: DocSlide, opts: RenderOpts = {}): Promise<HTMLCanvasElement> {
+export async function docParaCanvas(doc: SlideRenderavel, opts: RenderOpts = {}): Promise<HTMLCanvasElement> {
   if (typeof document === "undefined" || typeof Image === "undefined" || typeof URL === "undefined") {
     throw new Error("render em canvas exige navegador")
   }
@@ -330,7 +333,7 @@ export type TipoSaida = "png" | "jpeg"
 
 /** Browser only: one slide as a PNG or JPEG blob at full canvas size. */
 export async function docParaBlob(
-  doc: DocSlide,
+  doc: SlideRenderavel,
   tipo: TipoSaida = "png",
   opts: RenderOpts = {},
 ): Promise<Blob> {

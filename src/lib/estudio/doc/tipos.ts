@@ -113,6 +113,36 @@ export type DocSlide = {
   marca: { nome: string; logoUrl?: string | null }
 }
 
+export type CamadaTipo = "texto" | "imagem" | "circulo" | "retangulo"
+
+export type CamadaFonte = "texto" | "titulo" | "manuscrita"
+export type CamadaAlinhamento = "left" | "center" | "right"
+export type CamadaAjuste = "cover" | "contain"
+
+/** One free-form element drawn over the template base. Coordinates are in slide pixels. */
+export type Camada = {
+  id: string
+  tipo: CamadaTipo
+  x: number
+  y: number
+  w: number
+  h: number
+  rotacao: number
+  opacidade: number
+  /** Text colour for text layers and fill for shapes. */
+  cor: string
+  /** Optional box background for text layers. */
+  fundo?: string
+  texto?: string
+  fonte?: CamadaFonte
+  tamanho?: number
+  peso?: number
+  alinhamento?: CamadaAlinhamento
+  src?: string
+  ajuste?: CamadaAjuste
+  raio?: number
+}
+
 /** What the editor exports and the server stores per slide. */
 export type DocSlideJson = {
   markup: string
@@ -124,6 +154,12 @@ export type DocSlideJson = {
   id?: TemplateId
   fundo?: Fundo
   campos?: Campos
+  /** Editable layers composited over the template base. */
+  camadas?: Camada[]
+  /** Custom flat background colour; overrides the preset class paint. */
+  fundoCor?: string
+  /** Custom background photo route; drawn behind the template content. */
+  fundoImagem?: string
 }
 
 export const FUNDOS: readonly Fundo[] = ["claro", "escuro", "marca", "destaque"]

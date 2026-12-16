@@ -17,6 +17,9 @@ import {
   type Copy, type Formato, type Marca,
 } from "@/lib/brand-contract"
 import { lerCampos, fundoPermitido } from "@/lib/estudio/doc/campos"
+import {
+  comporSlide, lerCamadas, lerFundoCor, lerFundoImagem, redimensionarCamadas,
+} from "@/lib/estudio/doc/camadas"
 import { docParaJson, LADO_MAX, montarDoc } from "@/lib/estudio/doc/render"
 import { sanitizarCss, sanitizarMarkup } from "@/lib/estudio/doc/sanitizar"
 import { templatePorId } from "@/lib/estudio/doc/templates"
@@ -24,12 +27,13 @@ import { temaDaMarca, type Tema } from "@/lib/estudio/doc/tema"
 import { FUNDOS, type Campos, type DocSlideJson, type Fundo, type TemplateId } from "@/lib/estudio/doc/tipos"
 import {
   DISPONIBILIDADE_PADRAO, contratoDaMarca, historicoCurto, lerCopyZero, lerEdicao, lerIdeias, lerLegenda, lerPerguntas,
-  marcaComEstilo, lerPlano, lerRefino, lerRevisao, normalizarHashtags, pedidoArteZero, pedidoChat, pedidoCopyZero,
+  marcaComEstilo, lerPlano, lerRefino, lerRevisao, pedidoArteZero, pedidoChat, pedidoCopyZero,
   pedidoIdeias, pedidoLegenda, pedidoPerguntas, pedidoPlano, pedidoRefino, pedidoRevisao,
   type ChatInput, type Confirmados, type Disponibilidade, type PlanoPost, type PlanoSlide,
   type RespostaBriefing, type RespostaEdicao, type RespostaRefino,
 } from "@/lib/estudio/prompts"
 import { abrirJob, kitDaMarca, restantes, type EstudioError, type ModoJob, type QualidadeJob } from "./jobs"
+import { MAX_LEGENDA, lerHashtagsTexto } from "@/lib/estudio/editor"
 import { baixarImagemParaDoc, urlDaImagem } from "./imagens"
 import { portas as portasReais, verImagem, type PortaVisao, type Portas } from "./portas"
 
@@ -929,6 +933,9 @@ function lerSlideSalvo(v: unknown): DocSlideJson | null {
   const fundo = lerFundo(s.fundo)
   const campos = s.campos ? lerCampos(s.campos) : undefined
   const fonts = Array.isArray(s.fonts) ? s.fonts.filter((f): f is string => typeof f === "string").slice(0, 8) : []
+  const camadas = lerCamadas(s.camadas)
+  const fundoCor = lerFundoCor(s.fundoCor)
+  const fundoImagem = lerFundoImagem(s.fundoImagem)
   return {
     ...(tpl ? { id: tpl } : {}),
     markup,
@@ -939,6 +946,9 @@ function lerSlideSalvo(v: unknown): DocSlideJson | null {
     height,
     ...(fundo ? { fundo } : {}),
     ...(campos ? { campos } : {}),
+    ...(camadas.length ? { camadas } : {}),
+    ...(fundoCor ? { fundoCor } : {}),
+    ...(fundoImagem ? { fundoImagem } : {}),
   }
 }
 
@@ -952,28 +962,58 @@ export async function salvarDoc(
   const linha = await lerLinha(db, actor, id)
   if (!linha) return erro(404, "not_found", "job not found")
   const doc = lerDocEstado(linha.doc, Number(linha.slide_count))
+  let slideCount = doc.slides.length
 
   if (input.slides !== undefined) {
-    if (!Array.isArray(input.slides)) return erro(400, "bad_slides", "slides must be a list")
+    if (!Array.isArray(input.slides) || input.slides.length === 0) {
+      return erro(400, "bad_slides", "slides must be a non-empty list")
+    }
     const lidos = input.slides.slice(0, 10).map(lerSlideSalvo)
     if (lidos.some((s) => s === null)) return erro(400, "bad_slide", "a slide did not pass the sanitizer")
+    const formato = formatoPorId(linha.format)
+    if (formato && umaPeca(formato) && lidos.length > 1) {
+      return erro(400, "bad_slides", "this format holds one slide")
+    }
+    // Edits can duplicate, remove and reorder slides, so every stored index is rebuilt from
+    // the incoming list instead of patching the old one in place.
+    const novos: SlideDoc[] = []
     lidos.forEach((s, i) => {
-      if (!s || i >= doc.slides.length) return
-      doc.slides[i] = { ...doc.slides[i], status: "pronto", slide: s }
+      if (!s) return
+      const campos = s.campos
+      novos.push({
+        number: i + 1,
+        status: "pronto",
+        slide: s,
+        ...(s.id ? { template: s.id } : {}),
+        ...(s.fundo ? { fundo: s.fundo } : {}),
+        ...(campos ? { campos } : {}),
+        ...(campos?.titulo ? { headline: campos.titulo.slice(0, 300) } : {}),
+        ...(campos?.texto ? { body: String(Array.isArray(campos.texto) ? campos.texto.join("\n\n") : campos.texto).slice(0, 600) } : {}),
+        ...(campos?.botao ? { cta: campos.botao.slice(0, 80) } : {}),
+      })
     })
+    doc.slides = novos
+    slideCount = novos.length
   }
 
   let caption = linha.caption
   if (input.caption !== undefined) {
-    caption = typeof input.caption === "string" ? input.caption.trim().slice(0, 2200) || null : null
+    caption = typeof input.caption === "string" ? input.caption.trim().slice(0, MAX_LEGENDA) || null : null
   }
   let hashtags = listaStrings(linha.hashtags, 8)
-  if (input.hashtags !== undefined) hashtags = normalizarHashtags(input.hashtags)
+  if (input.hashtags !== undefined) {
+    const bruto = Array.isArray(input.hashtags)
+      ? input.hashtags.filter((h): h is string => typeof h === "string")
+      : typeof input.hashtags === "string"
+        ? [input.hashtags]
+        : []
+    hashtags = lerHashtagsTexto(bruto.join(" "))
+  }
 
   await gravarDoc(db, actor, id, doc)
   await db.query(
-    `update generation_jobs set caption = $3, hashtags = $4 where id = $1 and user_id = $2`,
-    [id, actor.userId, caption, hashtags],
+    `update generation_jobs set caption = $3, hashtags = $4, slide_count = $5 where id = $1 and user_id = $2`,
+    [id, actor.userId, caption, hashtags, slideCount],
   )
 
   for (let i = 0; i < doc.slides.length; i++) {
@@ -991,6 +1031,10 @@ export async function salvarDoc(
       [actor.userId, linha.brand_kit_id, id, i, JSON.stringify(salvo)],
     )
   }
+  await db.query(
+    `delete from estudio_docs where job_id = $1 and user_id = $2 and slide_index >= $3`,
+    [id, actor.userId, doc.slides.length],
+  )
   return { ok: true, job: await lerDocJob(db, actor, id) as JobDocView }
 }
 
@@ -1028,9 +1072,21 @@ export async function redimensionarDoc(
       fundo: s.slide.fundo ?? s.fundo,
     })
     if (!montado) return erro(422, "not_resizable", `slide ${s.number} could not be rebuilt for the new format`)
+    const camadas = Array.isArray(s.slide.camadas) ? s.slide.camadas : []
+    let json = docParaJson(montado)
+    if (camadas.length || s.slide.fundoCor || s.slide.fundoImagem) {
+      json = comporSlide({
+        ...json,
+        ...(camadas.length
+          ? { camadas: redimensionarCamadas(camadas, s.slide.width, s.slide.height, destino.width, destino.height) }
+          : {}),
+        ...(s.slide.fundoCor ? { fundoCor: s.slide.fundoCor } : {}),
+        ...(s.slide.fundoImagem ? { fundoImagem: s.slide.fundoImagem } : {}),
+      })
+    }
     doc.slides[i] = {
       ...s,
-      slide: docParaJson(montado),
+      slide: json,
       template: montado.id,
       fundo: montado.fundo,
       campos: montado.campos,

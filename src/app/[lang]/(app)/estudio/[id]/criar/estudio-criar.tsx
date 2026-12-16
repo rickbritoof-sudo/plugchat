@@ -11,8 +11,8 @@ import { useEffect, useRef, useState, useTransition } from "react"
 import Link from "next/link"
 import { toast } from "sonner"
 import {
-  AlertTriangleIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, ImagePlusIcon, Loader2Icon,
-  RefreshCwIcon, SparklesIcon, XIcon,
+  AlertTriangleIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, ImagePlusIcon, LayersIcon,
+  Loader2Icon, RefreshCwIcon, SparklesIcon, XIcon,
 } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -207,7 +207,13 @@ function PainelResultado({ job, onNovo }: { job: JobDocView; onNovo: () => void 
       </OpsPanel>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" onClick={onNovo}>
+        {job.mode === "editavel" && slides.some((s) => Boolean(s.slide)) && (
+          <Link href={`/estudio/${job.brand_kit_id}/editar/${job.id}`} className={buttonVariants({})}>
+            <LayersIcon />
+            {t.estudio.criarOpenEditor}
+          </Link>
+        )}
+        <Button type="button" variant={job.mode === "editavel" && slides.some((s) => Boolean(s.slide)) ? "outline" : "default"} onClick={onNovo}>
           <RefreshCwIcon />
           {t.estudio.criarNew}
         </Button>
