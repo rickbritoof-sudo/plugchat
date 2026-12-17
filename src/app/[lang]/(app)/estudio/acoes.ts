@@ -7,7 +7,7 @@ import type { Actor } from "@/server/coordinator-agents"
 import { archiveBrandKit, createBrandKit, getBrandKit, linkBrandAccounts, updateBrandKit } from "@/server/brand-kits"
 import { corpusDoDono, limparOrfaos } from "@/server/estudio/referencias"
 import { completarComIA } from "@/server/estudio/marca-ia"
-import { listarIdeias, salvarIdeia } from "@/server/estudio/ideias"
+import { gerarFotoIdeia, listarIdeias, salvarIdeia } from "@/server/estudio/ideias"
 import type { IdeiaView } from "@/server/estudio/ideias"
 import {
   CAMPOS_DERIVAVEIS, derivarMarca, fundirMarca,
@@ -247,6 +247,24 @@ export async function recarregarIdeiasAction(input: { brandKitId: string }): Pro
 }
 
 export type SalvarIdeiaResult = { ok: true; ideia: IdeiaView } | { ok: false; error: string; code?: string }
+
+export type GerarFotoIdeiaResult = SalvarIdeiaResult
+
+/** The photo of an idea: cached on the row; `regerar` replaces the picture. */
+export async function gerarFotoIdeiaAction(input: {
+  brandKitId: string
+  ideiaId: string
+  regerar?: boolean
+}): Promise<GerarFotoIdeiaResult> {
+  const { db, actor } = await dono()
+  const r = await gerarFotoIdeia(db, actor, {
+    brandKitId: String(input?.brandKitId ?? "").slice(0, 40),
+    ideiaId: String(input?.ideiaId ?? "").slice(0, 40),
+    regerar: input?.regerar === true,
+  })
+  if (!r.ok) return { ok: false, error: r.message, code: r.code }
+  return { ok: true, ideia: r.ideia }
+}
 
 export async function salvarIdeiaAction(input: {
   brandKitId: string

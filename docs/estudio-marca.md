@@ -2647,12 +2647,98 @@ usadas ficam na parede.
 
 ### 17.21.5 O que ficou para a próxima fatia
 
-- A foto de cada ideia (`image_query`) ainda não é gerada: vira uma peça ou um card quando a
-  fatia de mídia por ideia existir.
+- A foto de cada ideia (`image_query`) chegou na fatia seguinte (§17.22): o cartão do mural
+  passa a poder mostrar a foto gerada pela porta de imagem.
 - O `sugerirIdeias` antigo (três pautas para um formato no fluxo de criação) continua no lugar;
   o mural é um lote distinto por marca.
 - A busca e o filtro ficam no cliente; a parede inteira carrega por marca ao trocar a marca
   no chip.
+
+## 17.22 A foto de cada ideia no mural
+
+O cartão do mural agora pode ganhar a foto que a própria ideia pediu. A `image_query` que a
+porta de texto devolve já descrevia a imagem sem texto; a fatia D a manda para a porta de
+imagem, guarda a URL na linha da ideia (`content_ideas.photo_url` e `photo_meta`, colunas que
+a migração 0053 já tinha deixado prontas) e ilustra o cartão e o modal. É arte de mural, não
+peça: não cria linha em `generation_jobs` e não debita do teto mensal — o mesmo lugar da arte
+dos cards do hub (`estudio_card_images`).
+
+### 17.22.1 O pedido de foto
+
+`pedidoFotoIdeia(m, ideia)` (em `src/lib/estudio/prompts/ideias.ts`) usa a `image_query` como
+assunto (limite 140; vazia, cai no `title` para nunca mandar assunto em branco), acrescenta o
+estilo e a descrição visual da marca quando existem, a paleta das três cores e o fecho neutro:
+"Fotografia editorial em formato 4:5 ... Luz natural, foco nítido, composição limpa, sem
+texto, sem letras, sem logotipo, sem marca d'água." O modelo é `MODELO_CARTAO`
+(`gemini-2.5-flash-image`, ~11 s medidos contra ~24 s do pro): são seis fotos por lote e o
+tempo da porta manda no spinner. O formato 4:5 é o recorte do cartão.
+
+### 17.22.2 Cache e regeneração
+
+`gerarFotoIdeia(db, actor, { brandKitId, ideiaId, regerar? }, deps)` em
+`src/server/estudio/ideias.ts`:
+
+- ids fora do formato UUID, marca de outro dono ou ideia que não pertence à marca respondem
+  404 `not_found` antes de qualquer porta;
+- se `photo_url` já existe e `regerar` não é true, devolve a linha sem chamar a porta — a
+  segunda chamada é um select;
+- chama `deps.portas.imagem(prompt, MODELO_CARTAO)`; exceção da porta responde 502
+  `door_failed`; URL vazia ou fora de `http(s)` responde 502 `bad_answer`; nada é gravado;
+- grava `photo_url` e `photo_meta` (`{ prompt, modelo, gerado_em }`) na linha e devolve a
+  `IdeiaView` atualizada;
+- `regerar: true` paga a porta de novo e substitui a foto.
+
+`IdeiaView` ganhou `photo_url` e `photo_meta`; as duas colunas entram no `select` de
+`listarIdeias`, então a página já entrega no primeiro paint as fotos que existirem. A action
+`gerarFotoIdeiaAction` (em `acoes.ts`) é a única porta do navegador para essa chamada.
+
+### 17.22.3 Cartão e modal
+
+- Cartão com foto: imagem 4:5 acima do rótulo do tipo, `aspect-[4/5] w-full object-cover`,
+  `loading="lazy"` e `decoding="async"`. Cartão sem foto continua exatamente como era; o
+  cartão usa `self-start` para não esticar quando o vizinho da linha tem foto.
+- Modal: a foto fica no topo do corpo com `max-h-[46svh]` e `object-cover`; sem foto, um bloco
+  tracejado compacto com ícone e "Ainda sem foto". O rodapé ganhou o botão de foto: "Gerar
+  foto" quando não há foto, "Outra foto" quando já há (manda `regerar: true`) e "Gerando foto…"
+  com spinner enquanto a porta trabalha; os botões ficam desabilitados durante a chamada.
+- O estado do modal passou a ser só o id (`abertaId`); o objeto aberto é derivado da lista
+  (`ideias.find(...)`). Assim salvar e gerar foto refletem na hora no modal — antes o objeto
+  era uma cópia e o botão Salvar só virava "Salva" ao reabrir o cartão.
+- Falha da porta: toast com a mensagem do servidor; falha de rede no cliente usa
+  `muralFotoErro`.
+- i18n: `muralFotoGerar`, `muralFotoGerando`, `muralFotoRegerar`, `muralFotoVazia` e
+  `muralFotoErro` nos três blocos (es/en/pt).
+
+### 17.22.4 Provas desta fatia
+
+- `npx tsc --noEmit` limpo.
+- `npx eslint` limpo nos arquivos tocados.
+- `npx vitest run src/server/estudio/ideias.test.ts`: 12 testes — os 7 da fatia C mais 5 da
+  foto: gera uma vez com a consulta da ideia, grava `photo_url` e `photo_meta` (`modelo`,
+  `gerado_em`), segunda chamada não paga a porta e a listagem devolve a foto; `regerar` paga
+  de novo e troca a URL; porta fora do ar responde 502 `door_failed` sem gravar nada; URL
+  vazia responde 502 `bad_answer` sem gravar nada; marca/ideia alheia, inexistente ou com id
+  inválido responde 404 sem chamar a porta.
+- `npx vitest run src/lib/estudio/prompts/prompts.test.ts`: 28 testes, incluindo
+  `pedidoFotoIdeia` (consulta, estilo, paleta, formato 4:5, "sem texto", fallback no título,
+  corte em `LIMITE_IDEIA.image_query`, ausência de estilo visual).
+- Suíte `npx vitest run src/server/estudio src/lib/estudio` (serial): 404 testes em 27
+  arquivos, verde.
+- `npx next build` limpo.
+- Sem passada autenticada no hub neste ambiente (sem sessão; `/estudio` redireciona para
+  `/login`), como na fatia C: a validação de layout da foto vem do CSS (`aspect-[4/5]` no
+  cartão, `max-h-[46svh]` no modal). A porta de imagem não foi chamada ao vivo nesta fatia;
+  os testes injetam a porta falsa.
+
+### 17.22.5 O que ficou para depois
+
+- A foto é paisagem de referência, não peça publicável: não há botão de publicar a foto nem
+  job; "Usar na ideia" continua levando só o título para a mesa.
+- Sem streaming nem progresso: o botão fica em spinner até a porta responder (~11 s no
+  modelo rápido).
+- Uma foto por ideia; "Outra foto" substitui, não guarda histórico nem variações.
+- A imagem fica na URL do provedor, não é copiada para o banco — mesmo desenho da arte dos
+  cards. Se a URL do provedor expirar, a foto some até alguém pedir "Outra foto".
 
 
 

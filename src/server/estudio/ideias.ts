@@ -1,5 +1,6 @@
 // The inspiration wall server: six brand-level suggestions per batch through the text door,
-// cached in `content_ideas`, and the save flag the mural toggles.
+// cached in `content_ideas`, the save flag the mural toggles, and the idea photo drawn through
+// the image door and cached on the same row.
 //
 // The first call for a brand pays the door; later calls read the cache. A forced reload
 // (recarregar) replaces the pending batch while keeping saved and used ideas on the wall.
@@ -7,9 +8,9 @@
 import type { Db } from "../db"
 import type { Actor } from "../coordinator-agents"
 import { marcaView } from "@/lib/brand-contract"
-import { TIPOS_IDEIA, type TipoIdeia, lerSugestoes, pedidoSugestoes } from "@/lib/estudio/prompts"
+import { TIPOS_IDEIA, type TipoIdeia, lerSugestoes, pedidoFotoIdeia, pedidoSugestoes } from "@/lib/estudio/prompts"
 import { kitDaMarca, type EstudioError } from "./jobs"
-import { portas as portasReais, type Portas } from "./portas"
+import { MODELO_CARTAO, portas as portasReais, type Portas } from "./portas"
 
 export type IdeiaView = {
   id: string
@@ -19,10 +20,16 @@ export type IdeiaView = {
   hook: string
   reason: string
   image_query: string
+  /** The generated mood photo for the card, or null while it was never asked. */
+  photo_url: string | null
+  /** How the photo was made: prompt sent, model and timestamp. */
+  photo_meta: FotoMeta | null
   is_saved: boolean
   is_used: boolean
   created_at: string
 }
+
+export type FotoMeta = { prompt: string; modelo: string; gerado_em: string }
 
 export type DepsIdeias = { portas: Portas }
 
@@ -45,14 +52,34 @@ type LinhaIdeia = {
   hook: string | null
   reason: string | null
   image_query: string | null
+  photo_url: string | null
+  photo_meta: unknown
   is_saved: boolean
   is_used: boolean
   created_at: Date | string
 }
 
-const ROW = `id, brand_kit_id, kind, title, hook, reason, image_query, is_saved, is_used, created_at`
+const ROW = `id, brand_kit_id, kind, title, hook, reason, image_query, photo_url, photo_meta, is_saved, is_used, created_at`
 
 const TODOS_TIPOS = new Set<string>(TIPOS_IDEIA)
+
+/** jsonb may arrive already parsed or as text depending on the driver; both are accepted. */
+function metaFoto(v: unknown): FotoMeta | null {
+  let o: unknown = v
+  if (typeof v === "string") {
+    try {
+      o = JSON.parse(v)
+    } catch {
+      return null
+    }
+  }
+  if (!o || typeof o !== "object" || Array.isArray(o)) return null
+  const r = o as Record<string, unknown>
+  const prompt = typeof r.prompt === "string" ? r.prompt : ""
+  const modelo = typeof r.modelo === "string" ? r.modelo : ""
+  const gerado_em = typeof r.gerado_em === "string" ? r.gerado_em : ""
+  return prompt || modelo || gerado_em ? { prompt, modelo, gerado_em } : null
+}
 
 const comoIdeia = (l: LinhaIdeia): IdeiaView => ({
   id: l.id,
@@ -62,6 +89,8 @@ const comoIdeia = (l: LinhaIdeia): IdeiaView => ({
   hook: l.hook ?? "",
   reason: l.reason ?? "",
   image_query: l.image_query ?? "",
+  photo_url: l.photo_url ?? null,
+  photo_meta: metaFoto(l.photo_meta),
   is_saved: l.is_saved,
   is_used: l.is_used,
   created_at: l.created_at instanceof Date ? l.created_at.toISOString() : String(l.created_at),
@@ -143,4 +172,50 @@ export async function salvarIdeia(
   )
   if (!linha) return erro(404, "not_found", "idea not found")
   return { ok: true, ideia: comoIdeia(linha) }
+}
+
+/**
+ * The photo of an idea: the image door draws from the idea's `image_query` wrapped in the
+ * brand's visual DNA, and the URL is cached on the row. A second call reads the row without
+ * paying the door; `regerar` calls the door again and replaces the picture. It is mural art,
+ * not a piece: no `generation_jobs` row and no debit from the monthly ceiling.
+ */
+export async function gerarFotoIdeia(
+  db: Db,
+  actor: Actor,
+  input: { brandKitId: string; ideiaId: string; regerar?: boolean },
+  deps: DepsIdeias = depsPadrao(),
+): Promise<{ ok: true; ideia: IdeiaView } | EstudioError> {
+  const kitId = String(input?.brandKitId ?? "").slice(0, 40)
+  const ideiaId = String(input?.ideiaId ?? "").slice(0, 40)
+  if (!UUID_RE.test(kitId) || !UUID_RE.test(ideiaId)) return erro(404, "not_found", "brand or idea id not valid")
+  const kit = await kitDaMarca(db, actor, kitId)
+  if (!kit) return erro(404, "not_found", "brand not found")
+  const [linha] = await db.query<LinhaIdeia>(
+    `select ${ROW} from content_ideas where id = $1 and brand_kit_id = $2`,
+    [ideiaId, kit.id],
+  )
+  if (!linha) return erro(404, "not_found", "idea not found")
+  if (linha.photo_url && input.regerar !== true) return { ok: true, ideia: comoIdeia(linha) }
+
+  const prompt = pedidoFotoIdeia(marcaView(kit), {
+    title: linha.title,
+    image_query: linha.image_query ?? "",
+  })
+  let url: string
+  try {
+    url = String((await deps.portas.imagem(prompt, MODELO_CARTAO)) ?? "").trim()
+  } catch (e) {
+    return erro(502, "door_failed", agendarErro(e))
+  }
+  if (!/^https?:\/\//i.test(url)) return erro(502, "bad_answer", "the image door did not return a picture")
+
+  const meta: FotoMeta = { prompt, modelo: MODELO_CARTAO, gerado_em: new Date().toISOString() }
+  const [atualizada] = await db.query<LinhaIdeia>(
+    `update content_ideas set photo_url = $2, photo_meta = $3
+     where id = $1 and brand_kit_id = $4 returning ${ROW}`,
+    [ideiaId, url, JSON.stringify(meta), kit.id],
+  )
+  if (!atualizada) return erro(404, "not_found", "idea not found")
+  return { ok: true, ideia: comoIdeia(atualizada) }
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { FORMATOS, formatoPorId, type Marca } from "@/lib/brand-contract"
 import {
   DISPONIBILIDADE_PADRAO, IDEIAS_MURAL, LIMITE_IDEIA, catalogoParaPrompt, contratoDaMarca, lerEdicao, lerIdeias, lerLegenda, lerPerguntas, lerPlano,
-  lerRefino, lerRevisao, lerSugestoes, marcaComEstilo, pedidoChat, pedidoIdeias, pedidoPlano, pedidoRevisao, pedidoSugestoes, templateDisponivel,
+  lerRefino, lerRevisao, lerSugestoes, marcaComEstilo, pedidoChat, pedidoFotoIdeia, pedidoIdeias, pedidoPlano, pedidoRevisao, pedidoSugestoes, templateDisponivel,
   templatesDisponiveis, templatesPorKindDisponiveis, type Disponibilidade, type PlanoPost,
 } from "./index"
 import { templatePorId } from "@/lib/estudio/doc/templates"
@@ -445,6 +445,37 @@ describe("leitura dos demais prompts", () => {
     expect(lerSugestoes(JSON.stringify({ ideias: [seis[0], ...seis.slice(0, 5)].map((s) => ({ ...s, title: "Igual" })) }))).toBeNull()
     expect(lerSugestoes(JSON.stringify({ ideias: [null, "texto", ...seis.slice(0, 4)] }))).toBeNull()
     expect(lerSugestoes("não é json")).toBeNull()
+  })
+
+  it("foto da ideia: consulta da ideia, estilo e paleta da marca, sem texto, fallback no título", () => {
+    const m = marcaCheia()
+    const pedido = pedidoFotoIdeia(m, {
+      title: "Pão quentinho",
+      image_query: "  pão rústico sobre mesa de madeira  ",
+    })
+    expect(pedido).toContain("formato 4:5")
+    expect(pedido).toContain("pão rústico sobre mesa de madeira")
+    expect(pedido).toContain(m.visual_style!)
+    expect(pedido).toContain(m.visual_description!)
+    expect(pedido).toContain(m.colors.primary)
+    expect(pedido).toContain(m.colors.secondary)
+    expect(pedido).toContain(m.colors.accent)
+    expect(pedido).toContain("sem texto")
+    expect(pedido).not.toContain("Pão quentinho")
+
+    const semConsulta = pedidoFotoIdeia(m, { title: "Pão quentinho", image_query: "   " })
+    expect(semConsulta).toContain("Pão quentinho")
+
+    const cortado = pedidoFotoIdeia(m, { title: "Pão", image_query: "q".repeat(LIMITE_IDEIA.image_query + 40) })
+    expect(cortado).toContain("q".repeat(LIMITE_IDEIA.image_query))
+    expect(cortado).not.toContain("q".repeat(LIMITE_IDEIA.image_query + 1))
+
+    const semEstilo = pedidoFotoIdeia({ ...m, visual_style: null, visual_description: null }, {
+      title: "Pão",
+      image_query: "pão sobre pedra",
+    })
+    expect(semEstilo).not.toContain("Estilo visual")
+    expect(semEstilo).toContain("Paleta da marca")
   })
 
   it("todos os formatos do contrato geram contrato sem erro", () => {

@@ -1,13 +1,14 @@
 "use client"
 
 // The inspiration wall between the hub table and the shortcuts. Four columns of ~284px,
-// search and type filter on top, each idea opens a modal with its details and the save
-// toggle, and "use in the idea" hands the idea to the hub textarea.
+// search and type filter on top, each idea opens a modal with its details, the save toggle
+// and the idea photo (generated through the image door, cached on the row), and "use in the
+// idea" hands the title to the hub textarea.
 
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { toast } from "sonner"
-import { RefreshCwIcon, SearchIcon } from "lucide-react"
+import { ImageIcon, Loader2Icon, RefreshCwIcon, SearchIcon } from "lucide-react"
 import { useT } from "@/components/i18n"
 import {
   Dialog,
@@ -16,7 +17,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { listarIdeiasAction, recarregarIdeiasAction, salvarIdeiaAction } from "@/app/[lang]/(app)/estudio/acoes"
+import {
+  gerarFotoIdeiaAction,
+  listarIdeiasAction,
+  recarregarIdeiasAction,
+  salvarIdeiaAction,
+} from "@/app/[lang]/(app)/estudio/acoes"
 import type { IdeiaView } from "@/server/estudio/ideias"
 import type { KitView } from "@/server/brand-kits"
 import type { ContaLigavel } from "@/app/[lang]/(app)/estudio/marca-dialogo"
@@ -67,7 +73,11 @@ export function Mural({
   const [erro, setErro] = useState<string | null>(() => (usaIniciais ? erroIdeiasInicial : null))
   const [busca, setBusca] = useState("")
   const [tipo, setTipo] = useState<string>(TIPO_TODOS)
-  const [aberta, setAberta] = useState<IdeiaView | null>(null)
+  // Only the id is state; the open idea is derived from the list so a save or a new photo
+  // shows inside the modal without reopening it.
+  const [abertaId, setAbertaId] = useState<string | null>(null)
+  const aberta = ideias?.find((i) => i.id === abertaId) ?? null
+  const [gerandoFotoId, setGerandoFotoId] = useState<string | null>(null)
 
   useEffect(() => {
     if (!marca || !conta || usaIniciais) return
@@ -133,6 +143,21 @@ export function Mural({
         }
       })
       .catch(() => toast.error(t.estudio.muralErroText))
+  }
+
+  const gerarFoto = (ideia: IdeiaView, regerar: boolean) => {
+    if (!marca || gerandoFotoId) return
+    setGerandoFotoId(ideia.id)
+    gerarFotoIdeiaAction({ brandKitId: marca.id, ideiaId: ideia.id, regerar })
+      .then((r) => {
+        if (r.ok) {
+          setIdeias((lista) => lista?.map((i) => (i.id === r.ideia.id ? r.ideia : i)) ?? lista)
+        } else {
+          toast.error(r.error)
+        }
+      })
+      .catch(() => toast.error(t.estudio.muralFotoErro))
+      .finally(() => setGerandoFotoId(null))
   }
 
   if (!marca || !conta) {
@@ -267,9 +292,20 @@ export function Mural({
             <button
               key={i.id}
               type="button"
-              onClick={() => setAberta(i)}
-              className="workspace-surface flex min-w-0 flex-col gap-1.5 rounded-xl border border-border p-3 text-left transition-colors hover:border-foreground/20 hover:bg-muted/40"
+              onClick={() => setAbertaId(i.id)}
+              className="workspace-surface flex min-w-0 flex-col gap-1.5 self-start rounded-xl border border-border p-3 text-left transition-colors hover:border-foreground/20 hover:bg-muted/40"
             >
+              {i.photo_url && (
+                // The provider's URL and the model's shape; the card crop is object-cover.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={i.photo_url}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  className="mb-1 aspect-[4/5] w-full rounded-lg object-cover"
+                />
+              )}
               <span className="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
                 {rotuloTipo(t, i.kind)}
               </span>
@@ -285,7 +321,7 @@ export function Mural({
         <Dialog
           open
           onOpenChange={(aberto: boolean) => {
-            if (!aberto) setAberta(null)
+            if (!aberto) setAbertaId(null)
           }}
         >
           <DialogContent className="grid max-h-[92svh] max-w-lg grid-rows-[auto_minmax(0,1fr)]">
@@ -294,6 +330,19 @@ export function Mural({
               <DialogDescription>{rotuloTipo(t, aberta.kind)}</DialogDescription>
             </DialogHeader>
             <div className="grid gap-2 overflow-y-auto text-sm">
+              {aberta.photo_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={aberta.photo_url}
+                  alt=""
+                  className="max-h-[46svh] w-full rounded-xl object-cover"
+                />
+              ) : (
+                <div className="flex h-24 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-border bg-muted/40 text-xs text-muted-foreground">
+                  <ImageIcon className="size-5" aria-hidden />
+                  <span>{t.estudio.muralFotoVazia}</span>
+                </div>
+              )}
               <div>
                 <span className="text-xs text-muted-foreground">{t.estudio.muralHookLabel}</span>
                 <p>{aberta.hook}</p>
@@ -317,9 +366,26 @@ export function Mural({
               </button>
               <button
                 type="button"
+                onClick={() => gerarFoto(aberta, Boolean(aberta.photo_url))}
+                disabled={gerandoFotoId !== null}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-sm font-semibold transition-colors hover:bg-muted/40 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {gerandoFotoId === aberta.id ? (
+                  <Loader2Icon className="size-4 animate-spin" aria-hidden />
+                ) : (
+                  <ImageIcon className="size-4" aria-hidden />
+                )}
+                {gerandoFotoId === aberta.id
+                  ? t.estudio.muralFotoGerando
+                  : aberta.photo_url
+                    ? t.estudio.muralFotoRegerar
+                    : t.estudio.muralFotoGerar}
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   onUsarIdeia(aberta)
-                  setAberta(null)
+                  setAbertaId(null)
                 }}
                 className="inline-flex h-9 items-center rounded-full border border-border bg-card px-4 text-sm font-semibold transition-colors hover:bg-muted/40"
               >

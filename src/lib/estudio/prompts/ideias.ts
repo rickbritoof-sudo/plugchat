@@ -71,6 +71,34 @@ export function lerSugestoes(texto: string): SugestaoIdeia[] | null {
   return saida.length === IDEIAS_MURAL ? saida : null
 }
 
+/**
+ * The photo of one idea for the mural card: the `image_query` the text door suggested,
+ * wrapped in the brand's visual DNA. Neutral like the card art — the door likes scenes, and
+ * image models still invent lettering — with no headline, no safe zone and no format canvas.
+ * An idea with an empty query falls back to its title so the door is never sent an empty subject.
+ */
+export function pedidoFotoIdeia(
+  m: Marca,
+  ideia: { title: string; image_query: string },
+): string {
+  const consulta =
+    limpar(ideia.image_query, LIMITE_IDEIA.image_query) || limpar(ideia.title, LIMITE_IDEIA.title)
+  const estilo = m.visual_style
+    ? `Estilo visual da marca: ${m.visual_style}${m.visual_description ? ` — ${m.visual_description}` : ""}.`
+    : m.visual_description
+      ? `Estilo visual da marca: ${m.visual_description}.`
+      : null
+  return [
+    // 4:5 is the card's crop: the photo arrives in the shape the mural shows it.
+    `Fotografia editorial em formato 4:5: ${consulta}.`,
+    estilo,
+    `Paleta da marca: ${m.colors.primary}, ${m.colors.secondary}, ${m.colors.accent}.`,
+    "Luz natural, foco nítido, composição limpa, sem texto, sem letras, sem logotipo, sem marca d'água.",
+  ]
+    .filter((l): l is string => Boolean(l))
+    .join(" ")
+}
+
 export function pedidoIdeias(m: Marca, f: Formato): string {
   return [
     contratoDaMarca(m, f),

@@ -2,13 +2,15 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { migrate, openDb, type Db } from "../db"
 import type { Actor } from "../coordinator-agents"
 import { createBrandKit, linkBrandAccounts } from "../brand-kits"
-import { listarIdeias, salvarIdeia } from "./ideias"
-import type { Portas } from "./portas"
+import { gerarFotoIdeia, listarIdeias, salvarIdeia } from "./ideias"
+import { MODELO_CARTAO, type Portas } from "./portas"
 
-/** A door that answers with a valid batch of six suggestions. */
-function porta(respostas: string[] = []) {
+/** A door that answers with a valid batch of six suggestions and queued image URLs. */
+function porta(respostas: string[] = [], imagens: (string | Error)[] = ["https://cdn.example.com/foto-1.png"]) {
   const pedidos: string[] = []
+  const pedidosImagem: { pedido: string; modelo?: string }[] = []
   let i = 0
+  let n = 0
   const portas: Portas = {
     texto: async (pedido) => {
       pedidos.push(pedido)
@@ -17,9 +19,14 @@ function porta(respostas: string[] = []) {
       if (r.startsWith("ERRO:")) throw new Error(r.slice(5))
       return r
     },
-    imagem: async () => "https://cdn.example.com/arte.png",
+    imagem: async (pedido, modelo) => {
+      pedidosImagem.push({ pedido, modelo })
+      const r = imagens[Math.min(n++, imagens.length - 1)]
+      if (r instanceof Error) throw r
+      return r ?? ""
+    },
   }
-  return { portas, pedidos }
+  return { portas, pedidos, pedidosImagem }
 }
 
 const RESPOSTA_VALIDA = JSON.stringify({
@@ -157,5 +164,106 @@ describe("estudio ideias", () => {
 
     const estranho = await salvarIdeia(db, actor, { brandKitId: kit, ideiaId: "00000000-0000-0000-0000-000000000000", salvo: true })
     expect(!estranho.ok && estranho.status).toBe(404)
+  })
+
+  it("gera a foto da ideia com a consulta, grava no banco e a segunda chamada lê o cache", async () => {
+    const { portas, pedidos, pedidosImagem } = porta([RESPOSTA_VALIDA], ["https://cdn.example.com/foto-a.png"])
+    const lista = await listarIdeias(db, actor, { brandKitId: kit }, { portas })
+    if (!lista.ok) throw new Error(lista.message)
+    const ideia = lista.ideias.find((i) => i.title === "Pauta 2")
+    expect(ideia).toBeDefined()
+    expect(ideia?.photo_url).toBeNull()
+    expect(ideia?.photo_meta).toBeNull()
+
+    const foto = await gerarFotoIdeia(db, actor, { brandKitId: kit, ideiaId: ideia!.id }, { portas })
+    expect(foto.ok).toBe(true)
+    if (!foto.ok) throw new Error(foto.message)
+    expect(foto.ideia.photo_url).toBe("https://cdn.example.com/foto-a.png")
+    expect(foto.ideia.photo_meta?.modelo).toBe(MODELO_CARTAO)
+    expect(foto.ideia.photo_meta?.prompt).toContain("Foto 2 sem texto")
+    expect(foto.ideia.photo_meta?.prompt).toContain("sem texto")
+    expect(foto.ideia.photo_meta?.gerado_em).toBeTruthy()
+    expect(pedidosImagem).toHaveLength(1)
+    expect(pedidosImagem[0]?.modelo).toBe(MODELO_CARTAO)
+    // Only the photo door was paid: the mural batch is still the same cached one.
+    expect(pedidos).toHaveLength(1)
+
+    const segunda = await gerarFotoIdeia(db, actor, { brandKitId: kit, ideiaId: ideia!.id }, { portas })
+    expect(segunda.ok).toBe(true)
+    expect(segunda.ok && segunda.ideia.photo_url).toBe("https://cdn.example.com/foto-a.png")
+    expect(pedidosImagem).toHaveLength(1)
+
+    const listada = await listarIdeias(db, actor, { brandKitId: kit }, { portas })
+    if (!listada.ok) throw new Error(listada.message)
+    expect(listada.ideias.find((i) => i.id === ideia!.id)?.photo_url).toBe("https://cdn.example.com/foto-a.png")
+    expect(listada.ideias.find((i) => i.id === ideia!.id)?.photo_meta?.modelo).toBe(MODELO_CARTAO)
+  })
+
+  it("regerar paga a porta de imagem de novo e troca a foto", async () => {
+    const { portas, pedidosImagem } = porta([RESPOSTA_VALIDA], [
+      "https://cdn.example.com/foto-a.png",
+      "https://cdn.example.com/foto-b.png",
+    ])
+    const lista = await listarIdeias(db, actor, { brandKitId: kit }, { portas })
+    if (!lista.ok) throw new Error(lista.message)
+    const ideia = lista.ideias[0]!
+
+    const primeira = await gerarFotoIdeia(db, actor, { brandKitId: kit, ideiaId: ideia.id }, { portas })
+    expect(primeira.ok && primeira.ideia.photo_url).toBe("https://cdn.example.com/foto-a.png")
+    const outra = await gerarFotoIdeia(db, actor, { brandKitId: kit, ideiaId: ideia.id, regerar: true }, { portas })
+    expect(outra.ok).toBe(true)
+    if (!outra.ok) throw new Error(outra.message)
+    expect(outra.ideia.photo_url).toBe("https://cdn.example.com/foto-b.png")
+    expect(pedidosImagem).toHaveLength(2)
+  })
+
+  it("porta de imagem fora do ar responde 502 door_failed e não grava foto", async () => {
+    const { portas } = porta([RESPOSTA_VALIDA], [new Error("porta fora do ar")])
+    const lista = await listarIdeias(db, actor, { brandKitId: kit }, { portas })
+    if (!lista.ok) throw new Error(lista.message)
+    const r = await gerarFotoIdeia(db, actor, { brandKitId: kit, ideiaId: lista.ideias[0]!.id }, { portas })
+    expect(!r.ok && r.status).toBe(502)
+    expect(!r.ok && r.code).toBe("door_failed")
+    const [linha] = await db.query<{ photo_url: string | null; photo_meta: unknown }>(
+      `select photo_url, photo_meta from content_ideas where id = $1`,
+      [lista.ideias[0]!.id],
+    )
+    expect(linha.photo_url).toBeNull()
+    expect(linha.photo_meta).toBeNull()
+  })
+
+  it("porta de imagem sem URL responde 502 bad_answer e não grava foto", async () => {
+    const { portas, pedidosImagem } = porta([RESPOSTA_VALIDA], [""])
+    const lista = await listarIdeias(db, actor, { brandKitId: kit }, { portas })
+    if (!lista.ok) throw new Error(lista.message)
+    const r = await gerarFotoIdeia(db, actor, { brandKitId: kit, ideiaId: lista.ideias[0]!.id }, { portas })
+    expect(!r.ok && r.status).toBe(502)
+    expect(!r.ok && r.code).toBe("bad_answer")
+    expect(pedidosImagem).toHaveLength(1)
+    const [linha] = await db.query<{ photo_url: string | null }>(
+      `select photo_url from content_ideas where id = $1`,
+      [lista.ideias[0]!.id],
+    )
+    expect(linha.photo_url).toBeNull()
+  })
+
+  it("foto de marca ou ideia alheia, inexistente ou inválida responde 404 sem chamar a porta", async () => {
+    const { portas, pedidosImagem } = porta([RESPOSTA_VALIDA])
+    const lista = await listarIdeias(db, actor, { brandKitId: kit }, { portas })
+    if (!lista.ok) throw new Error(lista.message)
+    const ideia = lista.ideias[0]!
+
+    const deOutro = await gerarFotoIdeia(db, outro, { brandKitId: kit, ideiaId: ideia.id }, { portas })
+    expect(!deOutro.ok && deOutro.status).toBe(404)
+
+    const inexistente = await gerarFotoIdeia(
+      db, actor, { brandKitId: kit, ideiaId: "00000000-0000-0000-0000-000000000000" }, { portas },
+    )
+    expect(!inexistente.ok && inexistente.status).toBe(404)
+
+    const invalida = await gerarFotoIdeia(db, actor, { brandKitId: kit, ideiaId: "x" }, { portas })
+    expect(!invalida.ok && invalida.status).toBe(404)
+
+    expect(pedidosImagem).toHaveLength(0)
   })
 })
