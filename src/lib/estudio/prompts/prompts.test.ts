@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
 import { FORMATOS, formatoPorId, type Marca } from "@/lib/brand-contract"
 import {
-  DISPONIBILIDADE_PADRAO, catalogoParaPrompt, contratoDaMarca, lerEdicao, lerIdeias, lerLegenda, lerPerguntas, lerPlano,
-  lerRefino, lerRevisao, marcaComEstilo, pedidoChat, pedidoIdeias, pedidoPlano, pedidoRevisao, templateDisponivel,
+  DISPONIBILIDADE_PADRAO, IDEIAS_MURAL, LIMITE_IDEIA, catalogoParaPrompt, contratoDaMarca, lerEdicao, lerIdeias, lerLegenda, lerPerguntas, lerPlano,
+  lerRefino, lerRevisao, lerSugestoes, marcaComEstilo, pedidoChat, pedidoIdeias, pedidoPlano, pedidoRevisao, pedidoSugestoes, templateDisponivel,
   templatesDisponiveis, templatesPorKindDisponiveis, type Disponibilidade, type PlanoPost,
 } from "./index"
 import { templatePorId } from "@/lib/estudio/doc/templates"
@@ -381,6 +381,70 @@ describe("leitura dos demais prompts", () => {
     expect(lerIdeias(JSON.stringify({ ideias: ["Pão quente às 6h", "Pão quente às 6h", "A massa descansa 36 horas"] }))).toBeNull()
     expect(lerIdeias(JSON.stringify({ ideias: ["Pão quente às 6h", "Café coado na hora"] }))).toBeNull()
     expect(lerIdeias("não é json")).toBeNull()
+  })
+
+  it("mural: seis sugestões com tipo, gancho, motivo e foto; fail-closed fora disso", () => {
+    const pedido = pedidoSugestoes(marcaCheia())
+    expect(pedido).toContain("Marca: Padaria do Bairro")
+    expect(pedido).toContain("exatamente 6 objetos")
+    expect(pedido).toContain("opportunity")
+    expect(pedido).toContain("image_query")
+    expect(pedido).toContain(String(LIMITE_IDEIA.title))
+
+    const seis = Array.from({ length: IDEIAS_MURAL }, (_, i) => ({
+      kind: ["opportunity", "date", "trend", "offer", "opportunity", "trend"][i],
+      title: `  Pauta ${i + 1}  `,
+      hook: `Gancho número ${i + 1} para parar o scroll`,
+      reason: `Motivo número ${i + 1} para publicar agora`,
+      image_query: `Foto ${i + 1} sem texto`,
+    }))
+    const lidas = lerSugestoes(JSON.stringify({ ideias: seis }))
+    expect(lidas).toHaveLength(6)
+    expect(lidas?.[0]).toEqual({
+      kind: "opportunity",
+      title: "Pauta 1",
+      hook: "Gancho número 1 para parar o scroll",
+      reason: "Motivo número 1 para publicar agora",
+      image_query: "Foto 1 sem texto",
+    })
+    expect(lidas?.[3].kind).toBe("offer")
+
+    const capado = lerSugestoes(JSON.stringify({
+      ideias: seis.map((s) => ({
+        ...s,
+        title: "t".repeat(LIMITE_IDEIA.title + 30),
+        hook: "h".repeat(LIMITE_IDEIA.hook + 30),
+        reason: "r".repeat(LIMITE_IDEIA.reason + 30),
+        image_query: "i".repeat(LIMITE_IDEIA.image_query + 30),
+        kind: "inventado",
+      })),
+    }))
+    // Duplicate titles after the cut collapse into one, so six become fewer and fail closed.
+    expect(capado).toBeNull()
+
+    const cortado = lerSugestoes(JSON.stringify({
+      ideias: seis.map((s) => ({
+        ...s,
+        title: `${s.title} ${"x".repeat(LIMITE_IDEIA.title - s.title.length - 1)}`,
+        hook: `h${"y".repeat(LIMITE_IDEIA.hook - 1)}`,
+        reason: `r${"z".repeat(LIMITE_IDEIA.reason - 1)}`,
+        image_query: `i${"w".repeat(LIMITE_IDEIA.image_query - 1)}`,
+        kind: "inventado",
+      })),
+    }))
+    expect(cortado?.every((s) => s.kind === "opportunity")).toBe(true)
+    expect(cortado).toHaveLength(6)
+    for (const s of cortado ?? []) {
+      expect(s.title.length).toBeLessThanOrEqual(LIMITE_IDEIA.title)
+      expect(s.hook.length).toBeLessThanOrEqual(LIMITE_IDEIA.hook)
+      expect(s.reason.length).toBeLessThanOrEqual(LIMITE_IDEIA.reason)
+      expect(s.image_query.length).toBeLessThanOrEqual(LIMITE_IDEIA.image_query)
+    }
+
+    expect(lerSugestoes(JSON.stringify({ ideias: seis.slice(0, 5) }))).toBeNull()
+    expect(lerSugestoes(JSON.stringify({ ideias: [seis[0], ...seis.slice(0, 5)].map((s) => ({ ...s, title: "Igual" })) }))).toBeNull()
+    expect(lerSugestoes(JSON.stringify({ ideias: [null, "texto", ...seis.slice(0, 4)] }))).toBeNull()
+    expect(lerSugestoes("não é json")).toBeNull()
   })
 
   it("todos os formatos do contrato geram contrato sem erro", () => {

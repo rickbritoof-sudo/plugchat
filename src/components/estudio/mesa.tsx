@@ -25,6 +25,7 @@ import {
   ZapIcon,
 } from "lucide-react"
 import { Atalhos } from "@/components/estudio/catalogo"
+import { Mural } from "@/components/estudio/mural"
 import { useT } from "@/components/i18n"
 import {
   DropdownMenu,
@@ -46,6 +47,7 @@ import {
 } from "@/lib/estudio/criacao"
 import { rotaDaCriacao, type ItemId } from "@/lib/estudio/catalogo"
 import type { KitView } from "@/server/brand-kits"
+import type { IdeiaView } from "@/server/estudio/ideias"
 import { MarcaDialogo, type ContaLigavel } from "@/app/[lang]/(app)/estudio/marca-dialogo"
 
 export type MesaEstilo = { id: string; brand_kit_id: string; name: string; is_default: boolean }
@@ -60,6 +62,11 @@ export type MesaProps = {
   imagens: Partial<Record<ItemId, string>>
   marcaInicial: string | null
   ideiaInicial: string
+  /** Ideas of the initial brand, loaded by the page; null when the door failed. */
+  ideiasIniciais: IdeiaView[] | null
+  /** The brand id those initial ideas belong to; null when there is none. */
+  marcaDasIdeias: string | null
+  erroIdeiasInicial: string | null
 }
 
 const ICONE_PRESET: Record<PresetId, typeof ImageIcon> = {
@@ -150,6 +157,9 @@ export function Mesa({
   imagens,
   marcaInicial,
   ideiaInicial,
+  ideiasIniciais,
+  marcaDasIdeias,
+  erroIdeiasInicial,
 }: MesaProps) {
   const { t } = useT()
   const router = useRouter()
@@ -415,6 +425,18 @@ export function Mesa({
           )}
         </form>
       )}
+
+      <Mural
+        marca={marca}
+        conta={contaDaMarca}
+        ideiasIniciais={ideiasIniciais}
+        marcaDasIdeias={marcaDasIdeias}
+        erroIdeiasInicial={erroIdeiasInicial}
+        onUsarIdeia={(ideia) => {
+          setIdeia(ideia.title.slice(0, 240))
+          document.getElementById("mesa-ideia")?.focus()
+        }}
+      />
 
       <Atalhos t={t} marcaId={marca?.id ?? null} ideia={ideia} imagens={imagens} />
     </div>

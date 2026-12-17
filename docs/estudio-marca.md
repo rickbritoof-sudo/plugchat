@@ -1455,33 +1455,43 @@ contraste. É o que roda no CI; o harness é o que se olha.
 ### 17.8 A arte, ligada
 
 O texto e a foto são duas chamadas separadas de propósito: o dono lê a peça antes de gastar
-24 s de imagem. A tela mostra `Gerar arte` só depois que existe copy, e a action
-`gerarArteAction` chama `gerarArte` no servidor. Quando a foto volta, `PecaCanvas` troca o
-preview CSS pelo JPEG que `compor` desenha — a mesma função que o harness mediu.
+as imagens. A tela mostra `Gerar arte` só depois que existe copy, e a action
+`gerarArteAction` chama `gerarArtes` no servidor: uma foto por slide, até quatro slides,
+com dois pedidos de imagem em paralelo. Quando a foto volta, `PecaCanvas` troca o
+preview CSS pelo JPEG que `compor` desenha — a mesma função que o harness mediu. Cada
+slide pode levar seu próprio `image` e `direction`; sem os dois, o pedido cai no contrato
+da ideia.
 
-O claim, em SQL, é o que impede duas abas de pagarem duas fotos:
+O claim, em SQL, é o que impede duas abas de pagarem as mesmas chamadas:
 
 ```sql
 update generation_jobs set status = 'art', error = null
 where id = $1 and user_id = $2
-  and jsonb_array_length(media) = 0
   and (status in ('copy', 'failed')
        or (status = 'art' and updated_at < now() - interval '2 minutes'))
 returning id
 ```
 
-- `media` guarda uma URL só, reaproveitada em todos os slides: carrossel não paga uma foto
-  por slide.
-- Falha da porta devolve o job para `copy` com `error`, sem debitar outra peça do teto.
+- `media` guarda uma URL por slide, até quatro (`MAX_SLIDES_ARTE`), e cada slide desenha a
+  própria foto com fallback no primeiro: `fotoDoSlide` (o slide pendente ou de um job
+  salvo antes das fotos por slide não desenha vazio).
+- Falha parcial preserva as URLs obtidas e deixa só os pendentes; o retry pede só o que
+  falta, e um carrossel de mais de 4 slides paga só as primeiras 4.
+- Falha total da porta devolve o job para `copy` com `error`, sem debitar outra peça do
+  teto.
+- A submissão do dono para um slide comprime no browser até 1 MB por slide
+  (`src/lib/estudio/foto-slide.ts`).
 - Job recém-reivindicado (`art` com menos de 2 min) responde `art_running`; um crash libera
   a reivindicação depois de dois minutos.
 - O canvas roda com debounce de 120 ms, revoga o object URL anterior e o último no unmount;
-  a foto entra com CORS (`crossOrigin` medido em `*`).
+  a foto entra com CORS (`crossOrigin` medido como `*`).
 
-Os testes novos de `jobs.test.ts` (6) cobrem: pedido com marca/cena/formato e "sem letras",
-segunda chamada sem nova foto, falha que volta para `copy` sem cobrar, `copy_required`,
-dono, e `art_running`. Com os 27 do compositor e 19 do contrato, são 62 provas no foco
-(`jobs` + `compose` + `brand-contract`), todas passando.
+Os testes de `jobs.test.ts` (30) cobrem: pedido com contrato da marca, uma foto por slide
+com cena e direção próprias de cada um, teto de quatro slides, falha parcial que guarda as
+URLs obtidas e marca só o pendente, retry que só pede o que falta, falha total que volta
+para `copy` sem cobrar, `copy_required`, dono e `art_running`. Com os 66 do compositor e os
+36 do contrato, são 132 provas no foco (`jobs` + `compose` + `brand-contract`),
+todas passando.
 
 O que ainda não fecha é só o passo 5: o JPEG composto precisa passar pelo upload assinado do
 Blob para virar `media_urls` de um rascunho de Instagram. Sem `BLOB_*` no `.env`, a tela
@@ -1512,7 +1522,8 @@ dimensões, e que o `claim` devolve URL utilizável pelo publicador. É o passo 
 15, ainda sem número medido.
 
 Carrossel segue o mesmo caminho com uma diferença: `comporTodas` desenha um JPEG por slide
-sobre a mesma foto, cada arquivo reserva e sobe sozinho, e o rascunho nasce como `carousel`
+sobre a foto do próprio slide, com fallback no primeiro no lugar do pendente
+(`fotoDoSlide`), cada arquivo reserva e sobe sozinho, e o rascunho nasce como `carousel`
 quando há mais de uma URL. Se qualquer arquivo falhar, os claims já feitos são descartados —
 meio carrossel não vira rascunho. O limite do estúdio é 3 slides; o publicador aceita de 2 a
 10. O formato 1,91:1 continua preso a 1 slide na própria tela.
@@ -2577,6 +2588,71 @@ idioma. Depois dele, os quatro GIF respondem `200 image/gif` com o tamanho certo
   `email.webp`, `naturalWidth` 300/300/300/240, todos completos. Caixa 289 × 217 com
   `object-cover`, sem corte visível no conteúdo. Captura: `docs/estudio-hub-animado.png`.
 - `npx tsc --noEmit`, `npx eslint` e `node --check` limpos nos arquivos tocados.
+
+## 17.21 O mural de inspiração entre a mesa e os atalhos
+
+O hub ganhou uma faixa própria entre a mesa (a tabela de criação) e os atalhos. Ela mostra as
+ideias de inspiração da marca selecionada: seis sugestões por marca, lidas do banco
+(`content_ideas`) quando já existem, geradas pela porta de texto na primeira vez e recarregáveis.
+Cada cartão abre um modal com o gancho, o motivo e a pergunta de imagem; o botão Salvar liga
+`is_saved` e "Usar na ideia" preenche o textarea da mesa.
+
+### 17.21.1 O contrato da porta
+
+`pedidoSugestoes` (em `src/lib/estudio/prompts/ideias.ts`) parte do contrato da marca e pede
+seis objetos no formato estrito `{"ideias":[{"kind","title","hook","reason","image_query"}]}`.
+As regras do leitor são fail-closed: exatamente seis objetos, títulos distintos, `title` com
+no mínimo 3 caracteres, `hook` e `reason` com no mínimo 8 caracteres. Cada campo é
+normalizado (espaços colapsados, sem bordas) e cortado no limite: `title` até 90,
+`hook` até 180, `reason` até 240 e `image_query` até 140. Um `kind` fora da lista vira
+`opportunity`. Resposta fora disso responde `502 bad_answer`; a porta fora do ar responde
+`502 door_failed`.
+
+### 17.21.2 Cache e recarga
+
+`listarIdeias` (em `src/server/estudio/ideias.ts`) valida a propriedade da marca (404 para
+outra pessoa), lê `content_ideas` e, se ainda não há linha, paga a porta e grava seis linhas
+com `source = 'ia'`. A segunda chamada não paga a porta. `recarregar` paga a porta de novo e
+substitui apenas as linhas pendentes (`is_saved = false and is_used = false`); as salvas e as
+usadas ficam na parede.
+
+### 17.21.3 O mural
+
+- Grade de 4 colunas, `max-w-[1184px]` com gap de 16 px, então cada coluna mede 284 px no
+  largura de 1184; abaixo de 640 px cai para 1 coluna, de 640 a 1023 para 2 colunas e
+  a partir de 1024 para 4.
+- Cabeçalho com busca por texto (título, gancho, motivo ou pergunta de imagem) e filtros por
+  tipo (`opportunity`, `date`, `trend`, `offer`, mais `todos`).
+- Cartão: rótulo do tipo, título, gancho e motivo truncados.
+- Modal (base-ui): título, rótulo do tipo, gancho, motivo e pergunta de imagem, botões Salvar
+  (alterna `is_saved`) e "Usar na ideia" (preenche o textarea da mesa com o título).
+- Estados: sem marca, marca sem conta (link para abrir a marca), vazio, erro de porta e
+  carregando (esqueletos). A recarga está no botão do cabeçalho e no painel de erro/vazio.
+
+### 17.21.4 Provas desta fatia
+
+- `npx tsc --noEmit` limpo.
+- `npx eslint` limpo nos arquivos tocados.
+- `npx vitest run src/server/estudio/ideias.test.ts`: 7 testes — cache (segunda chamada não paga
+  a porta), recarga substitui só as pendentes mantendo as salvas, 404 de outra pessoa, 400 de
+  id inválido, 502 `door_failed`, 502 `bad_answer`, salvar (`is_saved`) e id alheio 404.
+- `npx vitest run src/lib/estudio/prompts/prompts.test.ts`: 27 testes, incluindo o leitor do mural
+  (seis sugestões, limites, títulos distintos, fail-closed).
+- Suíte `npx vitest run src/server/estudio src/lib/estudio` (serial) verde.
+- `npx next build` limpo.
+- Medição do layout do mural: 4 colunas de 284 px derivadas do CSS (container 1184, gap 16,
+  4 colunas); em janelas 390 e 768 a grade cai para 1 e 2 colunas. A passada autenticada em
+  390/768/1536 não rodou neste ambiente (o hub exige sessão; sem sessão o `/estudio` redireciona
+  para `/login`).
+
+### 17.21.5 O que ficou para a próxima fatia
+
+- A foto de cada ideia (`image_query`) ainda não é gerada: vira uma peça ou um card quando a
+  fatia de mídia por ideia existir.
+- O `sugerirIdeias` antigo (três pautas para um formato no fluxo de criação) continua no lugar;
+  o mural é um lote distinto por marca.
+- A busca e o filtro ficam no cliente; a parede inteira carrega por marca ao trocar a marca
+  no chip.
 
 
 

@@ -5,6 +5,9 @@ import { Mesa, type MesaEstilo } from "@/components/estudio/mesa"
 import { getDb } from "@/server/db"
 import { cartoesSalvos } from "@/server/estudio/card-images"
 import { restantes } from "@/server/estudio/jobs"
+import { listarIdeias } from "@/server/estudio/ideias"
+import type { IdeiaView } from "@/server/estudio/ideias"
+import type { Actor } from "@/server/coordinator-agents"
 import { pageTitle } from "@/server/i18n"
 import { requireUser } from "@/server/session"
 import { listBrandKits } from "@/server/brand-kits"
@@ -48,6 +51,18 @@ async function Estudio({ searchParams }: { searchParams: PageProps<"/[lang]/estu
   const marcaInicial = typeof sp.marca === "string" ? sp.marca : null
   const ideiaInicial = typeof sp.q === "string" ? sp.q.trim().slice(0, 240) : ""
 
+  // The mural of the initial brand: cached ideas when there are any, otherwise a first
+  // batch through the door. A brand without an account shows the "sem conta" panel.
+  const primeiraMarca = kits.find((k) => k.id === marcaInicial) ?? kits[0] ?? null
+  let ideiasIniciais: IdeiaView[] | null = null
+  let erroIdeiasInicial: string | null = null
+  if (primeiraMarca && contas.some((c) => primeiraMarca.accounts.includes(c.id))) {
+    const actor: Actor = { userId: user.id, keyId: null, keyName: "panel" }
+    const r = await listarIdeias(db, actor, { brandKitId: primeiraMarca.id })
+    if (r.ok) ideiasIniciais = r.ideias
+    else erroIdeiasInicial = r.message
+  }
+
   return (
     <Mesa
       marcas={kits}
@@ -57,6 +72,9 @@ async function Estudio({ searchParams }: { searchParams: PageProps<"/[lang]/estu
       imagens={cartoes.thumb}
       marcaInicial={marcaInicial}
       ideiaInicial={ideiaInicial}
+      ideiasIniciais={ideiasIniciais}
+      marcaDasIdeias={primeiraMarca?.id ?? null}
+      erroIdeiasInicial={erroIdeiasInicial}
     />
   )
 }

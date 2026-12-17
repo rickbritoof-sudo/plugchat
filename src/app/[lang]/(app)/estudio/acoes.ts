@@ -7,6 +7,8 @@ import type { Actor } from "@/server/coordinator-agents"
 import { archiveBrandKit, createBrandKit, getBrandKit, linkBrandAccounts, updateBrandKit } from "@/server/brand-kits"
 import { corpusDoDono, limparOrfaos } from "@/server/estudio/referencias"
 import { completarComIA } from "@/server/estudio/marca-ia"
+import { listarIdeias, salvarIdeia } from "@/server/estudio/ideias"
+import type { IdeiaView } from "@/server/estudio/ideias"
 import {
   CAMPOS_DERIVAVEIS, derivarMarca, fundirMarca,
   type CampoDerivavel, type Local, type Proveniencia,
@@ -222,5 +224,42 @@ export async function analisarMarcaAction(
     nomeSugerido: derivado.nomeSugerido,
     ia: usouIA,
   }
+}
+
+export type IdeiaListResult = { ok: true; ideias: IdeiaView[] } | { ok: false; error: string; code?: string }
+
+/**
+ * The ideias of a brand: cached rows when there are any, otherwise a fresh batch.
+ */
+export async function listarIdeiasAction(input: { brandKitId: string }): Promise<IdeiaListResult> {
+  const { db, actor } = await dono()
+  const r = await listarIdeias(db, actor, { brandKitId: String(input?.brandKitId ?? "").slice(0, 40) })
+  if (!r.ok) return { ok: false, error: r.message, code: r.code }
+  return { ok: true, ideias: r.ideias }
+}
+
+/** The forced reload: a new batch replaces the pending ones, saved and used stay. */
+export async function recarregarIdeiasAction(input: { brandKitId: string }): Promise<IdeiaListResult> {
+  const { db, actor } = await dono()
+  const r = await listarIdeias(db, actor, { brandKitId: String(input?.brandKitId ?? "").slice(0, 40), recarregar: true })
+  if (!r.ok) return { ok: false, error: r.message, code: r.code }
+  return { ok: true, ideias: r.ideias }
+}
+
+export type SalvarIdeiaResult = { ok: true; ideia: IdeiaView } | { ok: false; error: string; code?: string }
+
+export async function salvarIdeiaAction(input: {
+  brandKitId: string
+  ideiaId: string
+  salvo: boolean
+}): Promise<SalvarIdeiaResult> {
+  const { db, actor } = await dono()
+  const r = await salvarIdeia(db, actor, {
+    brandKitId: String(input?.brandKitId ?? "").slice(0, 40),
+    ideiaId: String(input?.ideiaId ?? "").slice(0, 40),
+    salvo: input?.salvo === true,
+  })
+  if (!r.ok) return { ok: false, error: r.message, code: r.code }
+  return { ok: true, ideia: r.ideia }
 }
 
